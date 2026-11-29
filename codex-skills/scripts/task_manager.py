@@ -2415,14 +2415,6 @@ def _run_runtime_command(label: str, command: str) -> dict:
     return _runtime_commands.run_runtime_command(label, command, root=ROOT, cfg=_CFG)
 
 
-def _candidate_worktree_roots(state: dict) -> set[Path]:
-    return _runtime_merge.candidate_worktree_roots(
-        state,
-        root=ROOT,
-        resolve_recorded_path_fn=_resolve_recorded_path,
-    )
-
-
 def _run_git_runtime(args: list[str], *, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     return _runtime_merge.run_git_runtime(args, root=ROOT, timeout=timeout)
 
@@ -2440,16 +2432,11 @@ def _match_worktree_record(recorded_path: str, recorded_branch: str, inventory: 
     )
 
 
-def _cleanup_task_worktree(path_text: str, branch_text: str, inventory: dict) -> dict:
+def _cleanup_task_worktree(task: dict, state: dict) -> dict:
     return _runtime_merge.cleanup_task_worktree(
-        path_text,
-        branch_text,
-        inventory,
+        task,
+        state,
         root=ROOT,
-        load_state_fn=load_state,
-        resolve_recorded_path_fn=_resolve_recorded_path,
-        candidate_worktree_roots_fn=_candidate_worktree_roots,
-        match_worktree_record_fn=_match_worktree_record,
         git_worktree_inventory_fn=_git_worktree_inventory,
         run_git_runtime_fn=_run_git_runtime,
     )
@@ -2458,6 +2445,7 @@ def _cleanup_task_worktree(path_text: str, branch_text: str, inventory: dict) ->
 def cmd_attach(args):
     _runtime_result.cmd_attach(
         args,
+        git_worktree_inventory_fn=_git_worktree_inventory,
         load_state_fn=load_state,
         save_state_fn=save_state,
         ensure_task_runtime_fields_fn=_ensure_task_runtime_fields,
@@ -2500,9 +2488,7 @@ def _recover_runtime(*, prune_orphans: bool = False) -> dict:
         sync_execution_manifest_after_recover_fn=_sync_execution_manifest_after_recover,
         resolve_recorded_path_fn=_resolve_recorded_path,
         display_runtime_path_fn=_display_runtime_path,
-        candidate_worktree_roots_fn=_candidate_worktree_roots,
         match_worktree_record_fn=_match_worktree_record,
-        cleanup_task_worktree_fn=_cleanup_task_worktree,
         git_worktree_inventory_fn=_git_worktree_inventory,
         safe_resolve_fn=_safe_resolve,
         error_type=TaskManagerError,
@@ -2663,7 +2649,7 @@ def main():
     p.add_argument("--json", action="store_true")
 
     p = sub.add_parser("recover", help="Reset stale running tasks and report orphan worktrees")
-    p.add_argument("--prune-orphans", action="store_true")
+    p.add_argument("--prune-orphans", action="store_true", help="Compatibility option. Unclaimed worktrees are reported and retained.")
     p.add_argument("--json", action="store_true")
 
     p = sub.add_parser("merge", help="Merge completed task outputs into the main working tree")

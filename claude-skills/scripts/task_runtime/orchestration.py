@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -32,9 +31,7 @@ def recover_runtime(
     sync_execution_manifest_after_recover_fn: Callable[[dict, list[dict]], None],
     resolve_recorded_path_fn: Callable[[str], Path],
     display_runtime_path_fn: Callable[[Path], str],
-    candidate_worktree_roots_fn: Callable[[dict], set[Path]],
     match_worktree_record_fn: Callable[[str, str, dict], dict | None],
-    cleanup_task_worktree_fn: Callable[[str, str, dict], dict],
     git_worktree_inventory_fn: Callable[[], dict],
     safe_resolve_fn: Callable[[str], Path],
     error_type: type[Exception] = RuntimeError,
@@ -146,39 +143,23 @@ def recover_runtime(
                 active_paths.add(str(resolve_recorded_path_fn(path_text)))
             except OSError:
                 continue
-    orphan_paths: list[str] = []
-    orphan_details: list[dict] = []
-    for root in sorted(candidate_worktree_roots_fn(state)):
-        for child in sorted(root.iterdir()):
-            if not child.is_dir():
-                continue
-            resolved_path = child.resolve()
-            if str(resolved_path) in active_paths:
-                continue
-            path_display = display_runtime_path_fn(resolved_path)
-            orphan_paths.append(path_display)
-            detail = {"worktree_path": path_display, "registered": False, "branch": ""}
-            matched = match_worktree_record_fn(path_display, "", inventory)
-            if matched:
-                detail["registered"] = True
-                detail["branch"] = str(matched.get("branch", "") or "")
-            orphan_details.append(detail)
-            if prune_orphans:
-                if detail["registered"]:
-                    cleanup_task_worktree_fn(path_display, str(detail["branch"] or ""), inventory)
-                else:
-                    try:
-                        shutil.rmtree(child)
-                    except OSError as exc:
-                        detail["cleanup_error"] = str(exc)
+    # The runtime has no ownership record for these entries, even when
+    # pruning was requested. Do not walk a recorded worktree's parent.
+    orphan_details = []
+    for entry in inventory.get("worktrees", [])[1:]:
+        path = Path(entry["path"])
+        display = display_runtime_path_fn(path)
+        if str(path) in active_paths or display == ".":
+            continue
+        orphan_details.append({"worktree_path": display, "registered": True, "branch": entry.get("branch", "")})
 
     save_state_fn(state)
     return {
         "recovered": recovered,
         "active": active,
-        "orphan_worktrees": orphan_paths,
+        "orphan_worktrees": [entry["worktree_path"] for entry in orphan_details],
         "orphan_details": orphan_details,
-        "pruned_orphans": bool(prune_orphans and orphan_paths),
+        "pruned_orphans": False,
         "git_worktrees_available": bool(inventory.get("available")),
     }
 
@@ -195,7 +176,7 @@ def cmd_recover(
         return
     print(f"Recovered {len(payload['recovered'])} task(s); {len(payload['active'])} active worktree(s) remain.")
     if payload["orphan_worktrees"]:
-        print("Orphan worktrees:")
+        print("Unclaimed registered worktrees (retained):")
         for path in payload["orphan_worktrees"]:
             print(f"  - {path}")
 

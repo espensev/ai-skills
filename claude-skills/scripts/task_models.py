@@ -24,6 +24,7 @@ class LaunchRecord(TypedDict, total=False):
 
     worktree_path: str
     branch: str
+    cleanup_attachment: dict[str, str]
     pid: int
     launched_at: str
     recorded_at: str

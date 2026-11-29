@@ -341,7 +341,7 @@ class TestLaunchRecordContract:
     def test_launch_record_annotations(self):
         """LaunchRecord annotations cover all expected fields."""
         annotations = LaunchRecord.__annotations__
-        expected = {"worktree_path", "branch", "pid", "launched_at", "recorded_at"}
+        expected = {"worktree_path", "branch", "cleanup_attachment", "pid", "launched_at", "recorded_at"}
         assert expected == set(annotations.keys())
 
 

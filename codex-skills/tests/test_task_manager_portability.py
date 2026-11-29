@@ -720,7 +720,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(second_state["execution_manifest"]["status"], "verified")
         self.assertEqual(second_state["execution_manifest"]["verify"]["status"], "passed")
 
-    def test_merge_runtime_cleans_up_finished_worktree_directory_and_branch(self):
+    def test_merge_copies_files_and_preserves_unregistered_directory_and_branch(self):
         commands = {
             "compile": "",
             "build": "",
@@ -781,10 +781,11 @@ class TaskManagerPortabilityTests(unittest.TestCase):
             )
 
         self.assertEqual(payload["merged"][0]["id"], "a")
-        self.assertTrue(payload["cleanup"][0]["worktree_removed"])
-        self.assertTrue(payload["cleanup"][0]["branch_removed"])
-        self.assertFalse(worktree.exists())
-        self.assertEqual(branch_list.stdout.strip(), "")
+        self.assertFalse(payload["cleanup"][0]["worktree_removed"])
+        self.assertFalse(payload["cleanup"][0]["branch_removed"])
+        self.assertTrue(worktree.exists())
+        self.assertIn("agent/a", branch_list.stdout)
+        self.assertEqual((self.root / "app.py").read_text(encoding="utf-8"), "VALUE = 'new'\n")
 
     def test_plan_preflight_requires_test_command_for_autonomous_verify(self):
         config_dir = self.root / INSTALL_SKILLS_DIR

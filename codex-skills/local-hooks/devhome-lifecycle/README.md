@@ -341,3 +341,21 @@ Invoke-Pester -Path @(
 
 Live Remember capture for Codex is accepted separately against the
 `remember@remember-dev` plugin; these tests do not exercise it.
+## Claude worktree hooks
+
+On the enrolled controller, run `Install-DevHomeClaudeWorktreeHooks.ps1`
+from the canonical main checkout. It defaults to `CLAUDE_CONFIG_DIR` and
+accepts `-ClaudeHome` for main, alt, account3 and account4. Run it with
+`-Check` to detect file or registration drift and with `-WhatIf` to preview.
+It backs up replaced files under the selected home's `hook-backups/worktree`.
+Claude settings receive both event handlers together. The installer stops for
+an existing foreign worktree handler so that two creators cannot run together.
+
+Creation delegates to DevHome's machine-verified adapter and records the
+session, path, original branch and starting commit in the linked checkout's
+Git administration directory. Removal checks that evidence and the full
+checkout status, including ignored files, before invoking Git's ordinary
+worktree removal and merged-branch deletion. A changed, locked, moved,
+unowned or detached checkout needs manual review. New Claude sessions pick
+up the hook registration. Direct shell invocations of Git still use the
+machine's placement policy.

@@ -173,7 +173,8 @@ if (-not $SkipUnitTests) {
     $LifecyclePackageRoot = Join-Path $RepoRoot "codex-skills\local-hooks\devhome-lifecycle"
     Invoke-Step "DevHome lifecycle portable source contracts" {
         $LifecycleHooksTestPath = Join-Path $LifecyclePackageRoot "tests\DevHome-Hooks.Tests.ps1"
-        $LifecycleHooksResult = Invoke-Pester -Path $LifecycleHooksTestPath -Output Normal -PassThru
+        $ClaudeWorktreeTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeWorktreeHooks.Tests.ps1"
+        $LifecycleHooksResult = Invoke-Pester -Path @($LifecycleHooksTestPath, $ClaudeWorktreeTestPath) -Output Normal -PassThru
         if ($LifecycleHooksResult.FailedCount -ne 0) {
             throw "DevHome lifecycle portable source contracts failed: $($LifecycleHooksResult.FailedCount)"
         }

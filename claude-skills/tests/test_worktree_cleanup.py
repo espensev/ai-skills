@@ -5,6 +5,8 @@ import contextlib
 import io
 import json
 import subprocess
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -12,10 +14,15 @@ import task_manager
 
 
 @pytest.fixture
-def runtime(tmp_path):
-    repo = tmp_path / "repo"
+def runtime(tmp_path, request):
+    # Pytest retains tmp_path across runs. Retire the nested repositories now
+    # so a later workspace inventory cannot mistake them for live checkouts.
+    fixture = tempfile.TemporaryDirectory(dir=tmp_path)
+    request.addfinalizer(fixture.cleanup)
+    root = Path(fixture.name)
+    repo = root / "repo"
     repo.mkdir()
-    shelf = tmp_path / "shelf"
+    shelf = root / "shelf"
     shelf.mkdir()
 
     def git(*args, cwd=repo):

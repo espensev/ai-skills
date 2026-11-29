@@ -46,12 +46,9 @@ class TestIsStaleRunningTask(unittest.TestCase):
 
 
 class TestRecoverRuntimeOrphanCleanup(unittest.TestCase):
-    """M3: orphan worktree cleanup errors should be captured, not silently ignored."""
+    """Only registered linked worktrees can be reported as unclaimed."""
 
-    def _make_kwargs(self, state, tmp, orphan_dir=None):
-        roots = set()
-        if orphan_dir:
-            roots.add(orphan_dir)
+    def _make_kwargs(self, state):
         return {
             "prune_orphans": True,
             "load_state_fn": lambda: state,
@@ -70,22 +67,21 @@ class TestRecoverRuntimeOrphanCleanup(unittest.TestCase):
             "sync_execution_manifest_after_recover_fn": lambda s, r: None,
             "resolve_recorded_path_fn": lambda p: Path(p),
             "display_runtime_path_fn": lambda p: str(p),
-            "candidate_worktree_roots_fn": lambda s: roots,
             "match_worktree_record_fn": lambda *a: None,
-            "cleanup_task_worktree_fn": lambda *a: {"worktree_removed": False, "branch_removed": False},
             "git_worktree_inventory_fn": lambda: {"available": False, "worktrees": []},
             "safe_resolve_fn": lambda p: Path(p),
         }
 
-    def test_orphan_detected(self):
+    def test_unregistered_directory_is_retained(self):
         tmp = Path(tempfile.mkdtemp())
         try:
             orphan = tmp / "orphan_worktree"
             orphan.mkdir()
             state = {"tasks": {}}
-            kwargs = self._make_kwargs(state, tmp, orphan_dir=tmp)
+            kwargs = self._make_kwargs(state)
             result = recover_runtime(**kwargs)
-            self.assertEqual(len(result["orphan_worktrees"]), 1)
+            self.assertEqual(result["orphan_worktrees"], [])
+            self.assertTrue(orphan.is_dir())
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -93,7 +89,7 @@ class TestRecoverRuntimeOrphanCleanup(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         try:
             state = {"tasks": {}}
-            kwargs = self._make_kwargs(state, tmp)
+            kwargs = self._make_kwargs(state)
             result = recover_runtime(**kwargs)
             self.assertEqual(result["orphan_worktrees"], [])
             self.assertEqual(result["recovered"], [])
@@ -136,9 +132,7 @@ class TestRecoverRuntimeStaleRecovery(unittest.TestCase):
             sync_execution_manifest_after_recover_fn=lambda s, r: None,
             resolve_recorded_path_fn=lambda p: Path(p),
             display_runtime_path_fn=lambda p: str(p),
-            candidate_worktree_roots_fn=lambda s: set(),
             match_worktree_record_fn=lambda *a: None,
-            cleanup_task_worktree_fn=lambda *a: {},
             git_worktree_inventory_fn=lambda: {"available": False, "worktrees": []},
             safe_resolve_fn=lambda p: Path(p),
         )

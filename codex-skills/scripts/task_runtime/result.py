@@ -3,12 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
+from .merge import worktree_identity
 from .state import coerce_int
 
 
 def cmd_attach(
     args: Any,
     *,
+    git_worktree_inventory_fn: Callable[[], dict],
     load_state_fn: Callable[[], dict],
     save_state_fn: Callable[[dict], None],
     ensure_task_runtime_fields_fn: Callable[[dict], bool],
@@ -29,6 +31,18 @@ def cmd_attach(
     task["launch"]["worktree_path"] = display_runtime_path_fn(resolved)
     task["launch"]["branch"] = str(getattr(args, "branch", "") or "")
     task["launch"]["recorded_at"] = now_iso_fn()
+    # Result reports and branch-based recovery can change the ordinary launch
+    # fields. Only attach can grant cleanup for this path and branch.
+    launch = task["launch"]
+    launch.pop("cleanup_attachment", None)
+    inventory = git_worktree_inventory_fn()
+    if inventory.get("available") and launch["branch"]:
+        for entry in inventory["worktrees"][1:]:
+            if Path(entry["path"]) == resolved and entry.get("branch") == launch["branch"]:
+                identity = worktree_identity(resolved)
+                if identity:
+                    launch["cleanup_attachment"] = {"path": str(resolved), "branch": launch["branch"], "identity": identity}
+                break
 
     save_state_fn(state)
     payload = {

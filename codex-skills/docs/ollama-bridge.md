@@ -91,7 +91,7 @@ Important limits:
   task state.
 - Raw responses, generated patches, verification logs, and result payloads are
   written to `.codex/ollama/` in the consumer repo for inspection.
-- Codex defaults worktrees to `.worktrees/`, but merge/recover still recognize
-  legacy `.claude/worktrees/` and `.codex/worktrees/` roots when present.
+- The bridge defaults to `.worktrees/`. Recovery uses Git registrations across
+  worktree locations. Merge checks the explicit task attachment before cleanup.
 
 Treat this as an example integration layer, not a core runtime contract.

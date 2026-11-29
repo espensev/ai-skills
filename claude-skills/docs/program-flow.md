@@ -304,6 +304,8 @@ high = "opus"
 6. Save state
 ```
 
+Automatic cleanup requires an explicit `attach` to a registered linked checkout and its named branch. Merge retains the checkout if another task claims it, if it is locked, if it contains tracked, untracked or ignored changes, or if its commits have not reached the receiving HEAD. Older records and detached checkouts remain available for manual review. Inspect `cleanup` in the JSON result for the reason.
+
 **File ownership rule:** When two agents modify the same file, the agent in the
 higher dependency group supersedes the earlier one (its work is assumed to build
 on the dependency chain). If two agents in the same or lower group claim the
@@ -428,8 +430,10 @@ to quantify savings from complexity-based model selection.
 ```
 1. Find tasks stuck in "running" with no live worktree
 2. Reset stale tasks to pending
-3. Report orphan worktrees (worktrees with no matching task)
+3. Report unclaimed Git-registered linked worktrees
 ```
+
+The legacy `--prune-orphans` option also reports and retains unclaimed checkouts. Recovery reads the repository's Git registrations and leaves neighboring directories alone.
 
 ### Reset
 

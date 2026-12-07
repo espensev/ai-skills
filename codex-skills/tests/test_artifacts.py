@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -269,31 +270,32 @@ class TestRenderPlanDoc(unittest.TestCase):
 
 class TestWritePlanDoc(unittest.TestCase):
     def test_calls_render_and_writes(self):
-        def fake_safe_resolve(path):
-            return Path("/fake") / path
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_safe_resolve(path):
+                return Path(tmp) / path
 
-        def fake_plan_doc_path(plan):
-            return f"docs/campaign-{plan['id']}.md"
+            def fake_plan_doc_path(plan):
+                return f"docs/campaign-{plan['id']}.md"
 
-        def fake_render(plan):
-            return "# rendered doc"
+            def fake_render(plan):
+                return "# rendered doc"
 
-        def fake_relative_path(path):
-            return str(path)
+            def fake_relative_path(path):
+                return str(path)
 
-        # Patch atomic_write at module level
-        with mock.patch("task_runtime.artifacts.atomic_write") as mock_aw:
-            write_plan_doc(
-                {"id": "plan-001", "plan_doc": ""},
-                safe_resolve=fake_safe_resolve,
-                plan_doc_path=fake_plan_doc_path,
-                render_plan_doc_fn=fake_render,
-                relative_path=fake_relative_path,
-            )
+            # Patch atomic_write at module level
+            with mock.patch("task_runtime.artifacts.atomic_write") as mock_aw:
+                write_plan_doc(
+                    {"id": "plan-001", "plan_doc": ""},
+                    safe_resolve=fake_safe_resolve,
+                    plan_doc_path=fake_plan_doc_path,
+                    render_plan_doc_fn=fake_render,
+                    relative_path=fake_relative_path,
+                )
 
-        mock_aw.assert_called_once()
-        call_args = mock_aw.call_args
-        self.assertEqual(call_args[0][1], "# rendered doc")
+            mock_aw.assert_called_once()
+            call_args = mock_aw.call_args
+            self.assertEqual(call_args[0][1], "# rendered doc")
 
 
 # ---------------------------------------------------------------------------

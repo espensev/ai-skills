@@ -56,7 +56,7 @@ home override for production account homes.
 
 The package remains outside the portable provider manifests. The
 `devhome-lifecycle@ai-skills` plugin contributes this skill and one startup
-reconciler; the three Codex event groups remain registered only through the
+reconciler; the two Codex event groups remain registered only through the
 installed DevHome projection so they do not execute twice. Handoff Relay is the
 shared Stop implementation installed into both agents.
 

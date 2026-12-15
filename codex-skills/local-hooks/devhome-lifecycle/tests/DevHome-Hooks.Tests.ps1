@@ -410,8 +410,8 @@ This paragraph is intentionally ignored.
         }
     }
 
-    Context 'PreToolUse safety guard' {
-        It 'allows an ordinary read-only shell command' {
+    Context 'PreToolUse retirement' {
+        It 'rejects the retired PreToolUse event cleanly' {
             $result = Invoke-HookProcess -Event PreToolUse -Payload @{
                 hook_event_name = 'PreToolUse'
                 cwd = 'D:\DevHome'
@@ -419,48 +419,7 @@ This paragraph is intentionally ignored.
                 tool_input = @{ command = "Get-Content -Raw 'D:\DevHome\AGENTS.md'" }
             }
 
-            $result.ExitCode | Should -Be 0
-            $result.Output.Trim() | Should -Be '{}'
-        }
-
-        It 'blocks recursive deletion of the DevHome root' {
-            $result = Invoke-HookProcess -Event PreToolUse -Payload @{
-                hook_event_name = 'PreToolUse'
-                cwd = 'D:\DevHome'
-                tool_name = 'Bash'
-                tool_input = @{ command = "Remove-Item -LiteralPath 'D:\DevHome' -Recurse -Force" }
-            }
-
-            $result.ExitCode | Should -Be 0
-            $output = $result.Output | ConvertFrom-Json
-            $output.hookSpecificOutput.permissionDecision | Should -Be 'deny'
-            $output.hookSpecificOutput.permissionDecisionReason | Should -Match 'broad recursive delete'
-        }
-
-        It 'blocks apply_patch edits to generated native memory' {
-            $result = Invoke-HookProcess -Event PreToolUse -Payload @{
-                hook_event_name = 'PreToolUse'
-                cwd = 'D:\DevHome'
-                tool_name = 'apply_patch'
-                tool_input = @{ command = "*** Update File: memories\memory_summary.md" }
-            }
-
-            $output = $result.Output | ConvertFrom-Json
-            $output.hookSpecificOutput.permissionDecision | Should -Be 'deny'
-            $output.hookSpecificOutput.permissionDecisionReason | Should -Match 'generated memory'
-        }
-
-        It 'blocks shell mutations of the ACL-protected Sevnet runtime' {
-            $result = Invoke-HookProcess -Event PreToolUse -Payload @{
-                hook_event_name = 'PreToolUse'
-                cwd = 'D:\DevHome'
-                tool_name = 'Bash'
-                tool_input = @{ command = "Set-Content -LiteralPath 'C:\Users\Sev\AppData\Local\Sevnet\config.json' -Value '{}'" }
-            }
-
-            $output = $result.Output | ConvertFrom-Json
-            $output.hookSpecificOutput.permissionDecision | Should -Be 'deny'
-            $output.hookSpecificOutput.permissionDecisionReason | Should -Match 'Sevnet runtime'
+            $result.ExitCode | Should -Not -Be 0
         }
     }
 
@@ -2522,20 +2481,15 @@ Next gate
             $config = Get-Content -Raw -LiteralPath $script:HooksConfig | ConvertFrom-Json
 
             $eventNames = @($config.hooks.PSObject.Properties.Name)
-            $eventNames | Should -Contain 'PreToolUse'
+            $eventNames | Should -Not -Contain 'PreToolUse' -Because 'per-tool regex interception was retired in 0.3.5'
             $eventNames | Should -Contain 'UserPromptSubmit'
             $eventNames | Should -Contain 'Stop'
             $eventNames | Should -Not -Contain 'SessionStart' -Because 'Remember context now arrives through the remember@remember-dev plugin hooks, not this projection'
             $eventNames | Should -Not -Contain 'PostToolUse' -Because 'the retired Remember adapter was the only PostToolUse registration'
-            $config.hooks.PreToolUse[0].matcher | Should -Be '^(?:Bash|apply_patch|Edit|Write)$'
             @($config.hooks.UserPromptSubmit).Count | Should -Be 2 -Because 'the existing secret blocker and one relay preparation hook have separate registrations'
             @($config.hooks.UserPromptSubmit[1].hooks).Count | Should -Be 1
             $config.hooks.UserPromptSubmit[1].hooks[0].timeout | Should -Be 5
             $registrations = @(
-                @{
-                    Hook = $config.hooks.PreToolUse[0].hooks[0]
-                    Command = 'pwsh -NoProfile -File "D:\DevHome\state\codex\hooks\Invoke-DevHomeHook.ps1" -Event PreToolUse'
-                },
                 @{
                     Hook = $config.hooks.UserPromptSubmit[0].hooks[0]
                     Command = 'pwsh -NoProfile -File "D:\DevHome\state\codex\hooks\Invoke-DevHomeHook.ps1" -Event UserPromptSubmit'
@@ -2756,7 +2710,7 @@ Set-Content -LiteralPath '$verifierMarker' -Value 'called' -Encoding ascii
             $installedConfig | Should -Not -Match 'D:\\DevHome\\state\\codex'
             { $installedConfig | ConvertFrom-Json -ErrorAction Stop } | Should -Not -Throw
             $parsedConfig = $installedConfig | ConvertFrom-Json
-            $parsedConfig.hooks.PreToolUse[0].hooks[0].command | Should -Match ([regex]::Escape($targetRoot))
+            $parsedConfig.hooks.UserPromptSubmit[0].hooks[0].command | Should -Match ([regex]::Escape($targetRoot))
         }
 
         It 'detects installed hook drift without repairing it in check mode' {

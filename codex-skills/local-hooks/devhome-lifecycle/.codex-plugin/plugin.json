@@ -1,6 +1,6 @@
 {
   "name": "devhome-lifecycle",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Keep the verified DevHome lifecycle hooks and Handoff Relay synchronized.",
   "author": {
     "name": "espensev"

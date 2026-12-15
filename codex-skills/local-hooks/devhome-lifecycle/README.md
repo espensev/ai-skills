@@ -22,9 +22,10 @@ reconciler; it does not register a second copy of the behavior hooks below.
 
 | Event | Behavior |
 |---|---|
-| `PreToolUse` | Blocks broad destructive commands and direct writes to generated memory or the ACL-protected Sevnet runtime. |
 | `UserPromptSubmit` | Blocks high-confidence secrets; separately prepares a turn-bound Codex handoff destination. |
 | `Stop` | Runs the compact, evidence-labelled Handoff Relay. |
+
+The legacy `PreToolUse` per-tool PowerShell regex hook was retired in `0.3.5` in favor of native sandbox and OS ACL enforcement.
 
 ## Handoff Relay
 

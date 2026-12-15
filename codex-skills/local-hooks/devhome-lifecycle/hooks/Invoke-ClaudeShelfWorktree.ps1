@@ -60,7 +60,24 @@ switch ($request.hook_event_name) {
         $main = @(Get-CheckoutRegistration $request.cwd)[0]
         $projectShelf = Get-ProjectShelf $main
         $adapter = Join-Path $codeRoot 'DevHome/shell/powershell/scripts/Invoke-ClaudeWorktreeCreate.ps1'
-        $output = @($raw | & pwsh -NoLogo -NoProfile -NonInteractive -File $adapter)
+        $savedIn = [Console]::In
+        $savedOut = [Console]::Out
+        $adapterWriter = [IO.StringWriter]::new()
+        $global:LASTEXITCODE = 0
+        try {
+            [Console]::SetIn([IO.StringReader]::new($raw))
+            [Console]::SetOut($adapterWriter)
+            $pipelineLines = @(& $adapter)
+        }
+        finally {
+            [Console]::SetIn($savedIn)
+            [Console]::SetOut($savedOut)
+            $adapterWriter.Dispose()
+        }
+        $output = @(
+            @($adapterWriter.ToString() -split '\r?\n' | Where-Object { $_ -ne '' }) +
+            @($pipelineLines | ForEach-Object { [string]$_ } | Where-Object { $_ -ne '' })
+        )
         if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1) { throw 'DevHome worktree creation failed.' }
         $lane = Get-PhysicalPath $output[0]
         if ([IO.Path]::GetDirectoryName($lane) -ne $projectShelf) { throw 'Created worktree is outside its project shelf.' }

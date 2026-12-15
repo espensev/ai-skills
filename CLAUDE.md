@@ -25,7 +25,8 @@
   Other skills and package runtime files are authored in their provider
   package. Do not create another full repo-local copy merely for discovery.
 - Treat `codex-skills/local-hooks/devhome-lifecycle/` as the machine-local
-  source for Codex lifecycle hooks and the shared Claude/Codex Handoff Relay.
+  source for Codex lifecycle hooks, the Claude worktree and identity hooks, and
+  the shared Claude/Codex Handoff Relay.
   Keep it outside the portable release and provider install manifests. Its
   plugin cache, DevHome runtime projections, enablement, and hook trust are
   separate operational state; use the source installers rather than editing or

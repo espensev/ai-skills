@@ -24,13 +24,11 @@
     },
     {
       "name": "cc-workflow-builder",
-      "replacement": "native workflows",
-      "provider": "Claude"
+      "replacement": "native workflows"
     },
     {
       "name": "chief-operator",
-      "replacement": "native workflows",
-      "provider": "Claude"
+      "replacement": "native workflows"
     },
     {
       "name": "codebase-design",
@@ -60,8 +58,7 @@
     },
     {
       "name": "docs-clean",
-      "replacement": "docs-sync",
-      "provider": "Claude"
+      "replacement": "docs-sync"
     },
     {
       "name": "documentation-lookup",

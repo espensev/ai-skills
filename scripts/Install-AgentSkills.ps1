@@ -31,13 +31,22 @@ param (
     [switch]$DryRun,
 
     [Parameter(Mandatory=$false)]
-    [switch]$Check
+    [switch]$Check,
+
+    [Parameter(Mandatory=$false)]
+    [switch]$PruneRetiredOnly
 )
 
 $ErrorActionPreference = "Stop"
 
 if ($Check -and ($Force -or $DryRun)) {
     throw "Check cannot be combined with Force or DryRun; it is already read-only"
+}
+if ($PruneRetiredOnly -and ($Check -or $SkillNames -or $AllowSourceOnly -or $Force)) {
+    throw "PruneRetiredOnly cannot be combined with Check, SkillNames, AllowSourceOnly, or Force"
+}
+if ($PruneRetiredOnly -and $CodexLocalPlugin -ne "None") {
+    throw "PruneRetiredOnly cannot be combined with CodexLocalPlugin"
 }
 if ($SkillNames -and $Provider -eq "Both") {
     throw "SkillNames requires a single provider: Codex or Claude"
@@ -697,8 +706,54 @@ $CheckRows = @()
 $LocalPluginResult = $null
 $LocalPluginCheckFailed = $false
 
+function Prune-ProviderRetiredSkills {
+    param (
+        [string]$ProviderName,
+        [string[]]$TargetRoots
+    )
+
+    $Targets = Get-UniquePaths $TargetRoots
+    if ($Targets.Count -eq 0) {
+        throw "$ProviderName has no target skill roots"
+    }
+
+    $Rows = @()
+    foreach ($TargetRoot in $Targets) {
+        $RetiredSkillsPruned = @()
+        if (Test-Path -LiteralPath $TargetRoot -PathType Container) {
+            $RetiredSkillsPruned = @(Remove-RetiredSkillDirectories `
+                -ProviderName $ProviderName `
+                -TargetRoot $TargetRoot `
+                -RetiredSkills $RetiredSkillRecords)
+        }
+        $Rows += [pscustomobject]@{
+            Provider = $ProviderName
+            Target = $TargetRoot
+            Skills = 0
+            SkillsCopied = 0
+            SkillsRepaired = 0
+            SkillsSkipped = 0
+            FilesCopied = 0
+            FilesSkipped = 0
+            DirectoriesCopied = 0
+            DirectoriesRepaired = 0
+            DirectoriesSkipped = 0
+            RetiredSkillsPruned = $RetiredSkillsPruned.Count
+            DryRun = [bool]$DryRun
+            Force = $false
+        }
+    }
+
+    return @($Rows)
+}
+
 if ($Provider -eq "Both" -or $Provider -eq "Codex") {
-    if ($Check) {
+    if ($PruneRetiredOnly) {
+        foreach ($Row in Prune-ProviderRetiredSkills -ProviderName "Codex" -TargetRoots $CodexTargets) {
+            $AllRows += $Row
+        }
+    }
+    elseif ($Check) {
         $CheckRows += @(Test-ProviderPackage -ProviderName "Codex" -PackageDirectory "codex-skills" -TargetRoots $CodexTargets)
     } else {
         foreach ($Row in Sync-ProviderPackage -ProviderName "Codex" -PackageDirectory "codex-skills" -TargetRoots $CodexTargets) {
@@ -728,7 +783,12 @@ if ($Provider -eq "Both" -or $Provider -eq "Codex") {
 }
 
 if ($Provider -eq "Both" -or $Provider -eq "Claude") {
-    if ($Check) {
+    if ($PruneRetiredOnly) {
+        foreach ($Row in Prune-ProviderRetiredSkills -ProviderName "Claude" -TargetRoots $ClaudeTargets) {
+            $AllRows += $Row
+        }
+    }
+    elseif ($Check) {
         $CheckRows += @(Test-ProviderPackage -ProviderName "Claude" -PackageDirectory "claude-skills" -TargetRoots $ClaudeTargets)
     } else {
         foreach ($Row in Sync-ProviderPackage -ProviderName "Claude" -PackageDirectory "claude-skills" -TargetRoots $ClaudeTargets) {

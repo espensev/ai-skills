@@ -9,6 +9,11 @@ param(
     [Parameter(Mandatory = $false)]
     [switch] $AllowTestOnlyTargetRootOverride,
 
+    # Writes only the main-rendered hooks.json into the named existing account
+    # home beside the main root; see Install-DevHomeCodexHooks.ps1.
+    [Parameter(Mandatory = $false)]
+    [string] $Account,
+
     [Parameter(Mandatory = $false)]
     [switch] $Check,
 
@@ -77,6 +82,9 @@ $installerParameters = @{
 }
 if ($AllowTestOnlyTargetRootOverride) {
     $installerParameters.AllowTestOnlyTargetRootOverride = $true
+}
+if ($PSBoundParameters.ContainsKey('Account')) {
+    $installerParameters.Account = $Account
 }
 
 if ($Check) {

@@ -3018,3 +3018,226 @@ Describe 'concurrent-safe hooks.json publication' {
         (Get-Content -Raw -LiteralPath $target) | Should -BeExactly 'created concurrently'
     }
 }
+
+# Engine-neutral on purpose: this block also runs under Windows PowerShell 5.1.
+Describe 'DevHome Codex hooks account mode' -Tag 'AccountMode' {
+    BeforeAll {
+        $script:PackageRoot = Split-Path -Parent $PSScriptRoot
+        $script:Installer = Join-Path $script:PackageRoot 'Install-DevHomeCodexHooks.ps1'
+        $script:Synchronizer = Join-Path $script:PackageRoot 'Sync-DevHomeCodexHooks.ps1'
+
+        function New-AccountFixture {
+            param([string[]] $Accounts = @('alt'))
+
+            $stateRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $mainRoot = Join-Path $stateRoot 'codex'
+            $accountsRoot = Join-Path $stateRoot 'codex-accounts'
+            $null = New-Item -ItemType Directory -Path $mainRoot, $accountsRoot -Force
+            foreach ($name in $Accounts) {
+                $null = New-Item -ItemType Directory -Path (Join-Path $accountsRoot $name) -Force
+            }
+            $marker = Join-Path $stateRoot 'verifier-called.txt'
+            $verifier = Join-Path $stateRoot 'verifier.ps1'
+            [System.IO.File]::WriteAllText($verifier, @"
+Add-Content -LiteralPath '$marker' -Value 'called'
+[pscustomobject]@{
+    status = 'VERIFIED'
+    machineId = 'snd-desk'
+    instanceId = 'ca96d510-7d87-4cec-8e1a-bd8fc3866903'
+}
+"@)
+
+            [pscustomobject]@{
+                StateRoot = $stateRoot
+                MainRoot = $mainRoot
+                AccountsRoot = $accountsRoot
+                Verifier = $verifier
+                VerifierMarker = $marker
+            }
+        }
+
+        function Invoke-FixtureSync {
+            param(
+                [Parameter(Mandatory)] $Fixture,
+                [string] $Account,
+                [switch] $Check
+            )
+
+            $parameters = @{
+                TargetRoot = $Fixture.MainRoot
+                AllowTestOnlyTargetRootOverride = $true
+                VerifierPath = $Fixture.Verifier
+                Check = $Check
+            }
+            if ($PSBoundParameters.ContainsKey('Account')) {
+                $parameters.Account = $Account
+            }
+            & $script:Synchronizer @parameters
+        }
+
+        function Get-TreeSnapshot {
+            param([Parameter(Mandatory)][string] $Root)
+
+            @(
+                Get-ChildItem -LiteralPath $Root -Recurse -Force |
+                    Sort-Object FullName |
+                    ForEach-Object {
+                        if ($_.PSIsContainer) {
+                            $_.FullName
+                        }
+                        else {
+                            '{0}|{1}' -f $_.FullName, [Convert]::ToBase64String(
+                                [System.IO.File]::ReadAllBytes($_.FullName)
+                            )
+                        }
+                    }
+            ) -join "`n"
+        }
+
+        function Invoke-SyncProcess {
+            param([Parameter(Mandatory)][string[]] $Arguments)
+
+            $engine = (Get-Process -Id $PID).Path
+            $outputPath = Join-Path $TestDrive ('sync-{0}.out' -f [guid]::NewGuid().ToString('N'))
+            $errorPath = "$outputPath.err"
+            $process = Start-Process -FilePath $engine `
+                -WindowStyle Hidden `
+                -ArgumentList (@('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script:Synchronizer) + $Arguments) `
+                -RedirectStandardOutput $outputPath `
+                -RedirectStandardError $errorPath `
+                -Wait `
+                -PassThru
+            [pscustomobject]@{
+                ExitCode = $process.ExitCode
+                Error = [System.IO.File]::ReadAllText($errorPath)
+            }
+        }
+    }
+
+    It 'writes the main-rendered hooks.json to the account home and copies no scripts' {
+        $fixture = New-AccountFixture
+        $accountRoot = Join-Path $fixture.AccountsRoot 'alt'
+        $configToml = Join-Path $accountRoot 'config.toml'
+        $tomlText = "[hooks.state.`"stale-entry`"]`ntrusted_hash = `"sha256:abc`"`n"
+        [System.IO.File]::WriteAllText($configToml, $tomlText)
+
+        Invoke-FixtureSync -Fixture $fixture | Out-Null
+        $result = @(Invoke-FixtureSync -Fixture $fixture -Account 'alt')[-1]
+
+        $result.Status | Should -BeExactly 'INSTALLED'
+        $result.Target | Should -BeExactly $accountRoot
+        $result.Files | Should -Be 1
+        $result.TrustReviewRequired | Should -BeTrue
+        $mainBytes = [System.IO.File]::ReadAllBytes((Join-Path $fixture.MainRoot 'hooks.json'))
+        $accountBytes = [System.IO.File]::ReadAllBytes((Join-Path $accountRoot 'hooks.json'))
+        [Convert]::ToBase64String($accountBytes) | Should -BeExactly ([Convert]::ToBase64String($mainBytes))
+        [System.Text.Encoding]::UTF8.GetString($accountBytes) |
+            Should -Match ([regex]::Escape((Join-Path $fixture.MainRoot 'hooks').Replace('\', '\\')))
+        Test-Path -LiteralPath (Join-Path $accountRoot 'hooks') | Should -BeFalse
+        [System.IO.File]::ReadAllText($configToml) | Should -BeExactly $tomlText
+        { Invoke-FixtureSync -Fixture $fixture -Account 'alt' -Check } | Should -Not -Throw
+        (@(Invoke-FixtureSync -Fixture $fixture -Account 'alt' -Check)[-1]).Status | Should -BeExactly 'CURRENT'
+    }
+
+    It 'backs up a drifted account hooks.json before replacing it' {
+        $fixture = New-AccountFixture
+        $accountRoot = Join-Path $fixture.AccountsRoot 'alt'
+        $accountConfig = Join-Path $accountRoot 'hooks.json'
+        [System.IO.File]::WriteAllText($accountConfig, '{"hooks":{}}')
+
+        $result = @(Invoke-FixtureSync -Fixture $fixture -Account 'alt')[-1]
+
+        $result.Status | Should -BeExactly 'INSTALLED'
+        $result.Backup | Should -Not -BeNullOrEmpty
+        $result.Backup.StartsWith((Join-Path $accountRoot 'hook-backups'), [System.StringComparison]::OrdinalIgnoreCase) |
+            Should -BeTrue
+        [System.IO.File]::ReadAllText((Join-Path $result.Backup 'hooks.json')) | Should -BeExactly '{"hooks":{}}'
+        Test-Path -LiteralPath (Join-Path $fixture.MainRoot 'hooks.json') | Should -BeFalse
+    }
+
+    It 'refuses account <Name> before the verifier or any write' -ForEach @(
+        @{ Name = 'missing' }
+        @{ Name = 'main' }
+        @{ Name = 'MAIN' }
+        @{ Name = '..' }
+        @{ Name = '.' }
+        @{ Name = 'alt.old' }
+        @{ Name = 'alt\..\alt' }
+        @{ Name = 'alt/x' }
+        @{ Name = '..\codex' }
+        @{ Name = '2026-12-16' }
+        @{ Name = '' }
+    ) {
+        $fixture = New-AccountFixture -Accounts @('alt', 'main', 'alt.old', '2026-12-16')
+        $before = Get-TreeSnapshot -Root $fixture.StateRoot
+
+        { Invoke-FixtureSync -Fixture $fixture -Account $Name } | Should -Throw '*Refusing Codex account*'
+        { Invoke-FixtureSync -Fixture $fixture -Account $Name -Check } | Should -Throw '*Refusing Codex account*'
+
+        Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeFalse
+        Get-TreeSnapshot -Root $fixture.StateRoot | Should -BeExactly $before
+    }
+
+    It 'refuses an account home that is a reparse point' {
+        $fixture = New-AccountFixture -Accounts @()
+        $outside = Join-Path $fixture.StateRoot 'outside-account'
+        $null = New-Item -ItemType Directory -Path $outside -Force
+        try {
+            $null = New-Item -ItemType Junction -Path (Join-Path $fixture.AccountsRoot 'linked') -Target $outside -ErrorAction Stop
+        }
+        catch {
+            Set-ItResult -Skipped -Because "Junction fixture creation is unavailable: $($_.Exception.Message)"
+            return
+        }
+
+        { Invoke-FixtureSync -Fixture $fixture -Account 'linked' } | Should -Throw '*Refusing Codex account*reparse*'
+        { Invoke-FixtureSync -Fixture $fixture -Account 'linked' -Check } | Should -Throw '*Refusing Codex account*reparse*'
+
+        Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $outside 'hooks.json') | Should -BeFalse
+    }
+
+    It 'reports account drift in check mode without writing' {
+        $fixture = New-AccountFixture
+        $accountRoot = Join-Path $fixture.AccountsRoot 'alt'
+        $accountConfig = Join-Path $accountRoot 'hooks.json'
+
+        { Invoke-FixtureSync -Fixture $fixture -Account 'alt' -Check } | Should -Throw '*drift*hooks.json missing*'
+        Test-Path -LiteralPath $accountConfig | Should -BeFalse
+
+        [System.IO.File]::WriteAllText($accountConfig, '{"hooks":{}}')
+        { Invoke-FixtureSync -Fixture $fixture -Account 'alt' -Check } | Should -Throw '*drift*hooks.json differs*'
+        [System.IO.File]::ReadAllText($accountConfig) | Should -BeExactly '{"hooks":{}}'
+        Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $accountRoot 'hook-backups') | Should -BeFalse
+    }
+
+    It 'exits a drifted check with the same code in account and main mode' {
+        $fixture = New-AccountFixture
+        $common = @('-TargetRoot', $fixture.MainRoot, '-AllowTestOnlyTargetRootOverride', '-VerifierPath', $fixture.Verifier, '-Check', '-Quiet')
+
+        $main = Invoke-SyncProcess -Arguments $common
+        $account = Invoke-SyncProcess -Arguments ($common + @('-Account', 'alt'))
+
+        $main.ExitCode | Should -Not -Be 0
+        $account.ExitCode | Should -Be $main.ExitCode
+        $account.Error | Should -Match 'hooks\.json missing'
+        Test-Path -LiteralPath (Join-Path $fixture.AccountsRoot 'alt\hooks.json') | Should -BeFalse
+    }
+
+    It 'keeps main mode installing the closed hook set into the main home only' {
+        $fixture = New-AccountFixture
+        $before = Get-TreeSnapshot -Root $fixture.AccountsRoot
+
+        $result = @(Invoke-FixtureSync -Fixture $fixture)[-1]
+
+        $result.Status | Should -BeExactly 'INSTALLED'
+        $result.Target | Should -BeExactly $fixture.MainRoot
+        $result.Files | Should -Be 3
+        foreach ($relativePath in @('hooks.json', 'hooks\Invoke-DevHomeHook.ps1', 'hooks\Invoke-HandoffRelay.ps1')) {
+            Test-Path -LiteralPath (Join-Path $fixture.MainRoot $relativePath) -PathType Leaf | Should -BeTrue
+        }
+        Get-TreeSnapshot -Root $fixture.AccountsRoot | Should -BeExactly $before
+        { Invoke-FixtureSync -Fixture $fixture -Check } | Should -Not -Throw
+    }
+}

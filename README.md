@@ -162,8 +162,8 @@ See [docs/ollama-telemetry-integration.md](docs/ollama-telemetry-integration.md)
 
 ### Machine-local lifecycle hooks
 
-The source authority for the DevHome safety hooks and shared
-Claude/Codex **Handoff Relay** hooks is
+The source authority for the DevHome safety hooks, the Claude worktree and
+identity hooks, and the shared Claude/Codex **Handoff Relay** hooks is
 [`codex-skills/local-hooks/devhome-lifecycle`](codex-skills/local-hooks/devhome-lifecycle/README.md).
 It remains outside the portable ready-package manifests and is available as the
 `devhome-lifecycle` choice in the repository's local **AI Skills** Codex

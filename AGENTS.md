@@ -32,7 +32,8 @@
 - Treat `codex-skills/local-hooks/devhome-lifecycle/` as a machine-local source
   authority, not a portable package entry. Keep it out of `release-manifest.json`
   and both provider install manifests; reconcile its Codex plugin/runtime and
-  Claude Handoff Relay projections through their source installers, never by
+  Claude projections (Handoff Relay, worktree and identity hooks) through their
+  source installers, never by
   editing installed copies or Codex hook-trust state. Keep production
   lifecycle state on the same physical DevHome root; ambient
   `CODEX_HOME` is not authority to relocate it.

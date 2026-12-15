@@ -1,7 +1,8 @@
 # DevHome lifecycle hooks
 
 This directory is the source authority for the machine-local Codex lifecycle
-hooks and the shared Claude/Codex **Handoff Relay** used on verified controller
+hooks, the Claude worktree and identity hooks, and the shared Claude/Codex
+**Handoff Relay** used on verified controller
 `snd-desk`. The installed projections are under `D:\DevHome\state\codex` and
 `D:\DevHome\state\claude`; do not develop the runtime copies independently.
 
@@ -336,9 +337,15 @@ runtime-projection contracts:
 ```powershell
 Invoke-Pester -Path @(
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\DevHome-Hooks.Tests.ps1',
-    '.\codex-skills\local-hooks\devhome-lifecycle\tests\DevHome-PluginSync.Tests.ps1'
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\DevHome-PluginSync.Tests.ps1',
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeWorktreeHooks.Tests.ps1',
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeIdentityHook.Tests.ps1'
 ) -Output Detailed
 ```
+
+The identity tests that install into a fixture home or read the real
+identity run only where the installed verifier returns `VERIFIED` for
+`snd-desk`; they skip in portable CI.
 
 Live Remember capture for Codex is accepted separately against the
 `remember@remember-dev` plugin; these tests do not exercise it.
@@ -360,3 +367,32 @@ worktree removal and merged-branch deletion. A changed, locked, moved,
 unowned or detached checkout needs manual review. New Claude sessions pick
 up the hook registration. Direct shell invocations of Git still use the
 machine's placement policy.
+
+## Claude identity hook
+
+`hooks/Invoke-ClaudeSessionIdentity.ps1` runs at Claude `SessionStart` for
+`startup`, `resume`, `clear` and `compact`. It runs the installed machine
+verifier from the LocalApplicationData known folder and adds one line to the
+session context:
+
+```text
+Machine identity VERIFIED: DevMesh <machineId>, Windows name <computerName>, instance <instanceId>. Commands for another machine must name their target.
+```
+
+Only exactly one `VERIFIED` result with all three fields produces that line.
+Any other outcome prints one `Machine identity NOT VERIFIED (<reason>)` line,
+and the hook never falls back to the host name. It always exits 0, so a failed
+check never blocks a session. On the controller it took 732-798 ms over seven
+runs. Including `compact` puts the line back after a summary replaces the
+context.
+
+On the enrolled controller, run `Install-DevHomeClaudeIdentityHook.ps1` from
+the canonical main checkout. It defaults to `CLAUDE_CONFIG_DIR` and accepts
+`-ClaudeHome` for main, alt, account3 and account4. Use `-Check` to detect file
+or registration drift and `-WhatIf` to preview. The installer owns one
+`SessionStart` group, recognized by the hook's file name in its command. Other
+`SessionStart` groups, such as the handoff check, keep their place. It stops on
+a group that mixes its handler with another one. Replaced files are backed up
+under the selected home's `hook-backups/identity`. The registration has no
+`statusMessage`, for the same Grok reason as the Stop registration. New Claude
+sessions pick it up.

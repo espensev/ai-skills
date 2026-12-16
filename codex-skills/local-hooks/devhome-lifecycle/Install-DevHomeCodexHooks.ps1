@@ -6,6 +6,12 @@ param(
     [Parameter(Mandatory = $false)]
     [switch] $AllowTestOnlyTargetRootOverride,
 
+    # Account mode: write only the main-rendered hooks.json into this existing
+    # account home beside the main root; the commands keep running the main
+    # home's hook scripts.
+    [Parameter(Mandatory = $false)]
+    [string] $Account,
+
     [Parameter(Mandatory = $false)]
     [switch] $Check,
 
@@ -118,7 +124,7 @@ function Get-HookDrift {
         $drift.Add('hooks.json differs')
     }
 
-    foreach ($fileName in $OwnedHookFiles) {
+    foreach ($fileName in $InstalledHookFiles) {
         $sourcePath = Join-Path $SourceHooksRoot $fileName
         $targetPath = Join-Path (Join-Path $ResolvedTargetRoot 'hooks') $fileName
         if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) {
@@ -195,9 +201,34 @@ if (
     throw "Refusing alternate hook target '$ResolvedTargetRoot'; lifecycle hooks are pinned to the physical DevHome Codex root '$resolvedDefaultRuntimeRoot'. Use the test-only override only for isolated tests."
 }
 
+# Main mode writes the main home; account mode writes only hooks.json into an
+# account home. Either way the rendered commands name the main home's scripts.
+$DestinationRoot = $ResolvedTargetRoot
+$InstalledHookFiles = $OwnedHookFiles
+if ($PSBoundParameters.ContainsKey('Account')) {
+    if ($Account -notmatch '\A[A-Za-z][A-Za-z0-9-]{0,31}\z') {
+        throw "Refusing Codex account '$Account'; use 1-32 letters, digits, or hyphens, starting with a letter."
+    }
+    if ($Account -ieq 'main') {
+        throw "Refusing Codex account 'main'; the main home is the default target, not an account."
+    }
+    $accountsRoot = Join-Path (Split-Path -Parent $ResolvedTargetRoot) 'codex-accounts'
+    $DestinationRoot = Join-Path $accountsRoot $Account
+    foreach ($path in @($accountsRoot, $DestinationRoot)) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction Ignore
+        if ($item -isnot [System.IO.DirectoryInfo]) {
+            throw "Refusing Codex account '$Account'; its home is not an existing directory: $path"
+        }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Refusing Codex account '$Account'; reparse point in its home path: $path"
+        }
+    }
+    $InstalledHookFiles = @()
+}
+
 $ExpectedConfig = Get-ExpectedHooksConfig -ResolvedTargetRoot $ResolvedTargetRoot
-$InitialDrift = @(Get-HookDrift -ResolvedTargetRoot $ResolvedTargetRoot -ExpectedConfig $ExpectedConfig)
-$PreWriteConfigBytes = Get-HooksConfigBytes -Path (Join-Path $ResolvedTargetRoot 'hooks.json')
+$InitialDrift = @(Get-HookDrift -ResolvedTargetRoot $DestinationRoot -ExpectedConfig $ExpectedConfig)
+$PreWriteConfigBytes = Get-HooksConfigBytes -Path (Join-Path $DestinationRoot 'hooks.json')
 
 if ($Check) {
     if ($InitialDrift.Count -gt 0) {
@@ -207,8 +238,8 @@ if ($Check) {
     [pscustomobject]@{
         Status = 'CURRENT'
         Source = $PackageRoot
-        Target = $ResolvedTargetRoot
-        Files = $OwnedHookFiles.Count + 1
+        Target = $DestinationRoot
+        Files = $InstalledHookFiles.Count + 1
     }
     return
 }
@@ -219,25 +250,25 @@ if ($InitialDrift.Count -eq 0) {
         Status = 'UNCHANGED'
         MachineId = $identity.machineId
         Source = $PackageRoot
-        Target = $ResolvedTargetRoot
+        Target = $DestinationRoot
         Backup = $null
-        Files = $OwnedHookFiles.Count + 1
+        Files = $InstalledHookFiles.Count + 1
     }
     return
 }
 
-if (-not $PSCmdlet.ShouldProcess($ResolvedTargetRoot, 'Install DevHome Codex lifecycle hooks')) {
+if (-not $PSCmdlet.ShouldProcess($DestinationRoot, 'Install DevHome Codex lifecycle hooks')) {
     return
 }
 
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-$backupRoot = Join-Path (Join-Path $ResolvedTargetRoot 'hook-backups') $timestamp
-$targetConfigPath = Join-Path $ResolvedTargetRoot 'hooks.json'
-$targetHooksRoot = Join-Path $ResolvedTargetRoot 'hooks'
+$backupRoot = Join-Path (Join-Path $DestinationRoot 'hook-backups') $timestamp
+$targetConfigPath = Join-Path $DestinationRoot 'hooks.json'
+$targetHooksRoot = Join-Path $DestinationRoot 'hooks'
 $backupCreated = $false
 
-foreach ($relativePath in @('hooks.json') + @($OwnedHookFiles | ForEach-Object { "hooks\$_" })) {
-    $existingPath = Join-Path $ResolvedTargetRoot $relativePath
+foreach ($relativePath in @('hooks.json') + @($InstalledHookFiles | ForEach-Object { "hooks\$_" })) {
+    $existingPath = Join-Path $DestinationRoot $relativePath
     if (-not (Test-Path -LiteralPath $existingPath -PathType Leaf)) {
         continue
     }
@@ -248,20 +279,22 @@ foreach ($relativePath in @('hooks.json') + @($OwnedHookFiles | ForEach-Object {
     $backupCreated = $true
 }
 
-New-Item -ItemType Directory -Path $ResolvedTargetRoot,$targetHooksRoot -Force | Out-Null
+if ($InstalledHookFiles.Count -gt 0) {
+    New-Item -ItemType Directory -Path $DestinationRoot,$targetHooksRoot -Force | Out-Null
+}
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 Set-HooksConfigContent `
     -TargetConfigPath $targetConfigPath `
     -ExpectedExistingBytes $PreWriteConfigBytes `
     -Content $ExpectedConfig `
     -Encoding $utf8NoBom
-foreach ($fileName in $OwnedHookFiles) {
+foreach ($fileName in $InstalledHookFiles) {
     Copy-Item -LiteralPath (Join-Path $SourceHooksRoot $fileName) `
         -Destination (Join-Path $targetHooksRoot $fileName) `
         -Force
 }
 
-$RemainingDrift = @(Get-HookDrift -ResolvedTargetRoot $ResolvedTargetRoot -ExpectedConfig $ExpectedConfig)
+$RemainingDrift = @(Get-HookDrift -ResolvedTargetRoot $DestinationRoot -ExpectedConfig $ExpectedConfig)
 if ($RemainingDrift.Count -gt 0) {
     throw "Codex hook installation did not converge: $($RemainingDrift -join '; ')"
 }
@@ -270,8 +303,8 @@ if ($RemainingDrift.Count -gt 0) {
     Status = 'INSTALLED'
     MachineId = $identity.machineId
     Source = $PackageRoot
-    Target = $ResolvedTargetRoot
+    Target = $DestinationRoot
     Backup = if ($backupCreated) { $backupRoot } else { $null }
-    Files = $OwnedHookFiles.Count + 1
+    Files = $InstalledHookFiles.Count + 1
     TrustReviewRequired = $true
 }

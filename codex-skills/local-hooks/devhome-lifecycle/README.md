@@ -305,6 +305,32 @@ Read-only drift check:
 .\codex-skills\local-hooks\devhome-lifecycle\Sync-DevHomeCodexHooks.ps1 -Check
 ```
 
+### Codex account homes
+
+`-Account <name>` gives a Codex account home the same behavior hooks. It
+writes the main-rendered `hooks.json`, byte for byte what the main home
+receives, to `D:\DevHome\state\codex-accounts\<name>\hooks.json`. Its commands
+keep running the hook scripts in the main home, so account mode copies no
+scripts; refresh the main home first. The accounts folder is derived as the
+sibling `codex-accounts` of the pinned main root, and the name must be 1-32
+letters, digits or hyphens starting with a letter. The home must already exist
+as an ordinary directory, neither it nor the accounts folder may be a reparse
+point, and `main` is refused. Every refusal happens before the verifier runs
+or anything is written.
+
+The verifier gate, `-Check`, the concurrent-write check, backups (under the
+account's `hook-backups`) and the result object work as in main mode. Account
+mode never edits `config.toml` or its `[hooks.state]` trust entries: review
+the hooks in `/hooks` in a fresh session of that account. Nothing refreshes an
+account's `hooks.json` automatically; the plugin's `SessionStart` reconciler
+covers only the main home, so re-run account mode after a hook definition
+changes.
+
+```powershell
+.\codex-skills\local-hooks\devhome-lifecycle\Sync-DevHomeCodexHooks.ps1 -Account alt -Check
+.\codex-skills\local-hooks\devhome-lifecycle\Sync-DevHomeCodexHooks.ps1 -Account alt
+```
+
 ## Install or refresh Claude
 
 The Claude installer uses the same identity gate, installs the shared relay

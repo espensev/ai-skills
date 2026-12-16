@@ -365,7 +365,8 @@ Invoke-Pester -Path @(
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\DevHome-Hooks.Tests.ps1',
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\DevHome-PluginSync.Tests.ps1',
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeWorktreeHooks.Tests.ps1',
-    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeIdentityHook.Tests.ps1'
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeIdentityHook.Tests.ps1',
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeSessionHandoffHook.Tests.ps1'
 ) -Output Detailed
 ```
 
@@ -422,3 +423,24 @@ a group that mixes its handler with another one. Replaced files are backed up
 under the selected home's `hook-backups/identity`. The registration has no
 `statusMessage`, for the same Grok reason as the Stop registration. New Claude
 sessions pick it up.
+
+## Claude SessionStart handoff check
+
+`hooks/Invoke-ClaudeSessionHandoff.ps1` resolves `Test-HandoffNote.ps1` through
+the installed DevHome runtime manifest under `$env:MACHINE_TOOLS_ROOT`. It
+retains the runtime path and manifest checks, forwards Claude's `-Summary`
+argument, and exits 0 when the verifier returns normally without a note.
+An explicit nonzero verifier exit is propagated.
+
+From the canonical main checkout, install or check its projection in the
+selected `CLAUDE_CONFIG_DIR` home:
+
+```powershell
+.\codex-skills\local-hooks\devhome-lifecycle\Install-DevHomeClaudeSessionHandoffHook.ps1
+.\codex-skills\local-hooks\devhome-lifecycle\Install-DevHomeClaudeSessionHandoffHook.ps1 -Check
+```
+
+The installer keeps one `SessionStart` registration for `startup|resume|clear`
+with `-Summary` and a 10-second timeout. It preserves other settings and hook
+groups, backs up replaced files under `hook-backups/session-handoff`, and
+accepts `-ClaudeHome` for enrolled Claude homes. New sessions load the change.

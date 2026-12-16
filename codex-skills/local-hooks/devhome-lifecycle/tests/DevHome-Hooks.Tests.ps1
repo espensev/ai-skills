@@ -3122,8 +3122,10 @@ Add-Content -LiteralPath '$marker' -Value 'called'
         [System.IO.File]::WriteAllText($configToml, $tomlText)
 
         Invoke-FixtureSync -Fixture $fixture | Out-Null
+        Remove-Item -LiteralPath $fixture.VerifierMarker
         $result = @(Invoke-FixtureSync -Fixture $fixture -Account 'alt')[-1]
 
+        Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeTrue -Because 'an account write passes the machine verifier gate'
         $result.Status | Should -BeExactly 'INSTALLED'
         $result.Target | Should -BeExactly $accountRoot
         $result.Files | Should -Be 1
@@ -3152,6 +3154,30 @@ Add-Content -LiteralPath '$marker' -Value 'called'
         $result.Backup.StartsWith((Join-Path $accountRoot 'hook-backups'), [System.StringComparison]::OrdinalIgnoreCase) |
             Should -BeTrue
         [System.IO.File]::ReadAllText((Join-Path $result.Backup 'hooks.json')) | Should -BeExactly '{"hooks":{}}'
+        Test-Path -LiteralPath (Join-Path $fixture.MainRoot 'hooks.json') | Should -BeFalse
+    }
+
+    It 'refuses an account write when the machine verifier does not return VERIFIED' {
+        $fixture = New-AccountFixture
+        $accountRoot = Join-Path $fixture.AccountsRoot 'alt'
+        $accountConfig = Join-Path $accountRoot 'hooks.json'
+        [System.IO.File]::WriteAllText($accountConfig, '{"hooks":{}}')
+        $unverified = Join-Path $fixture.StateRoot 'verifier-unverified.ps1'
+        [System.IO.File]::WriteAllText($unverified, @"
+Add-Content -LiteralPath '$($fixture.VerifierMarker)' -Value 'called'
+[pscustomobject]@{
+    status = 'UNVERIFIED'
+    machineId = 'snd-desk'
+    instanceId = 'ca96d510-7d87-4cec-8e1a-bd8fc3866903'
+}
+"@)
+        $fixture.Verifier = $unverified
+
+        { Invoke-FixtureSync -Fixture $fixture -Account 'alt' } | Should -Throw '*Machine identity mismatch*'
+
+        Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeTrue
+        [System.IO.File]::ReadAllText($accountConfig) | Should -BeExactly '{"hooks":{}}'
+        Test-Path -LiteralPath (Join-Path $accountRoot 'hook-backups') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $fixture.MainRoot 'hooks.json') | Should -BeFalse
     }
 
@@ -3195,6 +3221,26 @@ Add-Content -LiteralPath '$marker' -Value 'called'
 
         Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $outside 'hooks.json') | Should -BeFalse
+    }
+
+    It 'refuses an accounts parent that is a reparse point' {
+        $fixture = New-AccountFixture -Accounts @()
+        $outside = Join-Path $fixture.StateRoot 'outside-accounts'
+        $null = New-Item -ItemType Directory -Path (Join-Path $outside 'alt') -Force
+        Remove-Item -LiteralPath $fixture.AccountsRoot
+        try {
+            $null = New-Item -ItemType Junction -Path $fixture.AccountsRoot -Target $outside -ErrorAction Stop
+        }
+        catch {
+            Set-ItResult -Skipped -Because "Junction fixture creation is unavailable: $($_.Exception.Message)"
+            return
+        }
+
+        { Invoke-FixtureSync -Fixture $fixture -Account 'alt' } | Should -Throw '*Refusing Codex account*reparse*codex-accounts'
+        { Invoke-FixtureSync -Fixture $fixture -Account 'alt' -Check } | Should -Throw '*Refusing Codex account*reparse*codex-accounts'
+
+        Test-Path -LiteralPath $fixture.VerifierMarker | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $outside 'alt\hooks.json') | Should -BeFalse
     }
 
     It 'reports account drift in check mode without writing' {

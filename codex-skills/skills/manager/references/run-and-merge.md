@@ -20,11 +20,13 @@ agents from starting work with broken or incomplete instructions.
 
 ### Reserve and dispatch
 
-1. Reserve only the requested workers with `python scripts/task_manager.py
+1. Check [shared state](../SKILL.md#command-go) before each reservation.
+   Reserve only the requested workers with `python scripts/task_manager.py
    run <letters> --json` (comma-separated IDs). Use `run ready --json` only
-   when all ready workers are in scope. Dispatch new offers from `agents`.
-   For an authorized full campaign, use `go <plan-id> --json` instead and
-   take new offers from `launch.agents`. Both reserve work before dispatch.
+   when the entire roster is in scope. Dispatch new offers from `agents`.
+   For authorized end-to-end execution covering that whole roster,
+   use `go <plan-id> --json` and take new offers from `launch.agents`.
+   Both reserve work before dispatch.
    Queue offers until a slot opens. Never relaunch from `running_agents`.
 
 2. **Attach before dispatch.** Create or verify a unique Git worktree and
@@ -51,9 +53,11 @@ agents from starting work with broken or incomplete instructions.
    slots open, launch the remaining ready agents in the group.
 
 3. Record each worker's `AGENT_RESULT_JSON` with
-   `python scripts/task_manager.py result <letter> --payload '<json>'`.
-   For a bounded run stop after the requested assignments. Only for full
-   execution, poll `python scripts/task_manager.py go <plan-id> --json`.
+   `python scripts/task_manager.py result <letter> --payload '<json>' --json`.
+   For a bounded run stop after the requested assignments. For a mixed
+   roster, filter `next_ready` to approved IDs and repeat step 1 for those
+   workers. Poll `python scripts/task_manager.py go <plan-id> --json` only
+   after confirming the entire roster remains in scope for full execution.
 
 4. Repeat from step 2 for new offers only. After a restart, reconcile
    `recovery.unresolved` against the host's workers and Git inventory.
@@ -76,8 +80,10 @@ agents from starting work with broken or incomplete instructions.
 
 ## Command: `merge`
 
-Use `go` for integration during an authorized full campaign. Use standalone
-`merge` for an explicitly requested merge. Both can write to the receiving
+Use `go` for integration only when the full roster is in scope. For a
+mixed roster or a selected merge, pass a nonempty list of completed IDs,
+for example `python scripts/task_manager.py merge a,b --json`. An empty
+selection or `all` includes every done task. Both commands can write to the receiving
 worktree. For inspection, read the saved manifest as described in
 [the manager entry point](../SKILL.md).
 

@@ -59,8 +59,9 @@ lane prefixes.
 Run `python -I crew.py <campaignDir> freeze --scope scope.json --kit
 <path/to/this/package>`. It writes `manifest.json` (authoritative
 file/identity list) and `units.json` — deterministic, no timestamps — plus
-`build/freeze-receipt.json` with the timestamps, scope digest and per-file
-kit snapshot hashes, and snapshots `scripts/` and `workflows/` into
+`build/freeze-receipt.json` with the timestamp, scope digest, manifest and
+unit plan hashes, and per-file kit hashes. Retain this receipt for `close`.
+The command snapshots `scripts/` and `workflows/` into
 `<campaignDir>/build/kit/` preserving the package layout
 (`build/kit/scripts/crew.py`, `build/kit/workflows/*.dwf.ts`). Workflows are
 always launched from that snapshot
@@ -163,12 +164,12 @@ and continue with native lanes writing the same verdict formats.
 A run with no settled step for 30 minutes is a stop-and-report condition:
 check the run by id with `GetWorkflowRun` (list tools can miss runs across
 cwd drift), diagnose, then either `ResumeWorkflowRun` after the cause is
-resolved or a fresh launch that adopts on-disk verdicts. Reuse only valid,
-completed verdicts for the matching record, as defined in
-`references/lifecycle.md`. Do not repair a staging verdict file whose owning actor node is
-still running; sweep only settled nodes. Prefer a fresh `CreateWorkflow` over
+resolved or a fresh launch that adopts on-disk verdicts. Match `unitId`,
+`lens` or `candidateId` to the requested record before reusing a verdict.
+See `references/lifecycle.md` for each tier's completion rules. Repair
+staging files only after their actors settle. Prefer a fresh `CreateWorkflow` over
 `AmendWorkflow` when underlying files changed: amend cache can replay a stale
-`world` read. A record whose latest failed verdict has `attempts >= 3` is
+`world` read. A breadth unit whose latest failed verdict has `attempts >= 3` is
 `terminal-failed`: excluded by `--pending`, reported by `status`, and a
 stop-and-report condition — stop re-dispatching it and escalate. Failed
 attempts accumulate even when the verdict file itself is garbage: a verdict

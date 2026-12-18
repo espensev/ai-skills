@@ -258,6 +258,8 @@ def read_lens_verdict(campaign, set_name, lens_name):
             v = json.load(fh)
         if not isinstance(v, dict) or v.get("status") not in ("completed", "failed"):
             raise ValueError("bad status")
+        if v.get("lens") != lens_name:
+            raise ValueError("verdict lens %r does not match %r" % (v.get("lens"), lens_name))
         detail["status"] = v["status"]
         candidates = []
         for c in v.get("candidates") or []:
@@ -312,7 +314,8 @@ def read_confirm_verdict(campaign, candidate_id):
     try:
         with open(path, "r", encoding="utf-8-sig") as fh:
             v = json.load(fh)
-        if isinstance(v, dict) and v.get("verdict") in CONFIRM_VERDICTS:
+        if (isinstance(v, dict) and v.get("candidateId") == candidate_id
+                and v.get("verdict") in CONFIRM_VERDICTS):
             return {"status": "valid", "verdict": v["verdict"], "doc": v}
         return {"status": "invalid", "verdict": None, "doc": v}
     except OSError:
@@ -1153,8 +1156,11 @@ def cmd_close(campaign, args):
     if len(units_doc["units"]) != manifest["totals"]["units"]:
         blocking.append("units.json count differs from frozen manifest")
     receipt_path = os.path.join(campaign, "build", "freeze-receipt.json")
-    if os.path.isfile(receipt_path):
+    try:
         receipt = load_json(receipt_path, "freeze receipt")
+    except Fail as exc:
+        blocking.append(str(exc))
+    else:
         for name, key in (("manifest.json", "manifestSha256"), ("units.json", "unitsSha256")):
             if not isinstance(receipt, dict) or receipt.get(key) != sha256_file(os.path.join(campaign, name)):
                 blocking.append("%s differs from freeze receipt" % name)

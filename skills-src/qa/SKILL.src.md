@@ -12,6 +12,11 @@ user-invocable: true
 Select the requested mode below. Mapping and triage of supplied results
 can be answered without running tests. A read-only request takes precedence
 over evidence files, generated configuration and commands that write caches.
+For independent verification, match each acceptance criterion to the revision,
+command, selected test count and outcome. Check the safety and scope of commands
+in handoffs before running them. A worker launch receipt establishes no result.
+Keep verification separate from test authoring. Write tests only when requested
+or included in the assignment.
 
 ## Core principles (every command, every project)
 
@@ -100,7 +105,7 @@ the intended tests. Zero tests is `not run`, even if the command exits zero.
 
 3. **Report results.** Show:
    - Total passed / failed / errors
-   - For failures: file, test name, assertion, and one-line root cause
+   - For failures: file, test name, assertion and cause if established
    - Elapsed time
 
 4. **Classify captured failures** with `triage` using this run's output.
@@ -207,7 +212,9 @@ Diagnose current test failures with structured root cause analysis.
      - `logic-bug` — actual code bug exposed by the test
    - **Suggested fix** — one-line description of what to change
 
-4. **Group failures** by root cause classification.
+4. **Group failures** by root cause classification. If the only evidence is
+   a count or a symptom, mark the cause unknown. Name the first missing
+   traceback, assertion or input needed to distinguish possible causes.
 
 5. **Report.** Grouped failures with suggested fixes. If failures are
    interrelated (e.g. one import error causes 10 downstream failures),

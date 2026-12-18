@@ -70,9 +70,11 @@ assign dependencies and exclusive file ownership. Follow
 [references/planning-handoff.md](references/planning-handoff.md) for the
 commands, feedback inputs and degraded-analysis handling.
 
-Keep the plan JSON authoritative. Derive the campaign document and prepare
-the requested spec drafts. Return the draft for plan-only work or pending
-review. For a read-only design, outline the plan inline without running
+If the request limits writes to a draft or spec file, save it only there.
+Skip `plan create`, which syncs shared tasks and writes plan artifacts.
+For a backend plan, keep the plan JSON authoritative. Derive the campaign
+document and prepare the requested spec drafts. Return the draft for
+plan-only work or pending review. For a read-only design, outline the plan inline without running
 stateful commands. Only proceed to approval and task registration when
 authorized.
 
@@ -81,6 +83,19 @@ authorized.
 Use `$manager go <description>` for authorized end-to-end execution. Backend
 `go <plan-id> --json` can approve a draft, register tasks, reserve workers,
 merge and verify. Never use it just to inspect status or run one phase.
+
+Before registration and **each** backend `go`, including polls, compare the
+approved IDs, dependencies and owned files with `[paths].state`, all
+`agent-*-*.md` specs in `[paths].specs` and the configured tracker. Resolve
+collisions before proceeding. The plan ID selects the plan. Backend `go`
+can recover workers, reserve every ready task and merge all eligible done
+tasks across the shared roster.
+
+When unrelated assignments coexist, skip `go`. Use explicit IDs for
+both `run` and `merge` and [verify the selected work](references/verify.md)
+directly. Even `run a` syncs all specs and tracker entries and can remove
+unreferenced tasks with missing specs. If a refresh would disturb unrelated
+work, hold that operation and report the affected IDs.
 
 Follow [references/go-pipeline.md](references/go-pipeline.md). Analyze,
 plan, approve and execute the authorized plan, fill the generated specs,
@@ -94,12 +109,13 @@ Validate each selected spec before reserving work. Require a concrete
 unclear ownership or blocked dependencies before launching.
 
 - For a bounded launch use `run a,b --json` with the requested letters.
-  Use `run ready --json` only if every ready worker is in scope. Read new
+  Use `run ready --json` only if the entire roster is in scope. Read new
   offers from `agents`.
   For `$manager next`, backend `next` reports candidates.
   Launch only workers authorized to advance. A question about what is next
   belongs to `status`.
-- For a full campaign, poll `go <plan-id> --json` after recording results.
+- For a full campaign covering the entire roster, poll `go <plan-id> --json`
+  after recording results and repeating the scope check.
   Dispatch only new offers in `launch.agents`. Reconcile pending reservations
   before any retry.
 - Create or verify each isolated worktree and record `attach` before dispatch.
@@ -113,7 +129,8 @@ full campaign loop, model selection, recovery and conflict handling.
 
 ## Command: `merge`
 
-Preflight all sources and destinations together. Stop on overlapping claims,
+Use `merge a,b --json` for selected workers. Omitting IDs selects all done
+tasks. Preflight all sources and destinations together. Stop on overlapping claims,
 local changes to a target or a failed backup. Preserve unrelated work and
 reconcile conflicts explicitly. A standalone `merge` changes the working tree.
 Inspect the saved manifest for a status question.

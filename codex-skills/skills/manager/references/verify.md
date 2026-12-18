@@ -7,6 +7,12 @@ any time).
 Read the provider context's `project.toml` for the project's build/test/compile
 commands.
 
+Backend `verify <plan-id> --json` performs recovery and sync, evaluates
+**all** task and merge statuses, and writes the shared execution manifest.
+For a mixed roster, run the configured checks directly and inspect the
+selected tasks' results and merge records. Report those findings separately
+from any backend gate. Leave unrelated records intact.
+
 ### Phase 1: Build + compile checks
 
 Run the compile command from `[commands].compile` in project.toml (with `{files}`
@@ -31,12 +37,11 @@ failing assertion. Do not proceed to Phase 3 until builds and tests are green
 Get the canonical exit criteria from the plan JSON:
 
 ```bash
-python scripts/task_manager.py plan criteria --json
+python scripts/task_manager.py plan criteria <plan-id> --json
 ```
 
-This returns the exit criteria from the latest valid executed/approved plan.
-Surface those criteria in the verification report as the canonical acceptance
-checklist for the campaign.
+Check the returned `plan_id` against the requested campaign. Use that plan's
+criteria as the acceptance checklist in the verification report.
 
 If `plan criteria` fails, report that no valid canonical plan is available for
 exit-criteria verification. Do not reconstruct exit criteria from markdown.
@@ -54,6 +59,9 @@ drift, tracker inconsistencies, and conventions docs that no longer match the
 codebase.
 
 ### Phase 5: Stale state cleanup
+
+Refresh only when the full roster is in scope and sync is authorized.
+Otherwise inspect the saved state directly.
 
 ```bash
 python scripts/task_manager.py sync

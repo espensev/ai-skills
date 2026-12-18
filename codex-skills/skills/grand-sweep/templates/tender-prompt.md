@@ -53,7 +53,7 @@ For each listed campaign, in order:
    - Get pending records with `python -I crew.py <campaignDir> units <lane>
      --pending --limit 5` / `lenses <set> --pending` / `candidates
      --min-severity medium --pending --limit 20`. `--pending` already
-     excludes adopted records and terminal failures; a record whose latest
+     excludes adopted records and terminal failures. A breadth unit whose latest
      failed verdict has `attempts >= 3` is terminal-failed and is never
      re-dispatched — note it in the campaign `STATE.md` incident log and
      move on.
@@ -61,12 +61,14 @@ For each listed campaign, in order:
      drivers use: verify each file's sha256 before reviewing and mark the
      verdict `failed`/`input-changed` on mismatch; cite `path:line` with
      quoted evidence; no style opinions; escape all backslashes when writing
-     JSON; the only write is the verdict file; resume check first — if a
-     **valid completed verdict** file already exists (parses as JSON,
-     `unitId` matches, `status` is `completed`), return it and do not redo
-     the work; if a failed one exists, increment `attempts` in the file you
-     write; no machine-sensitive commands and no machine identity verifier
-     runs.
+     JSON. Write only the verdict file. Do not run machine-sensitive
+     commands or the machine identity verifier.
+   - Check for a **valid completed verdict** before reviewing. Reuse a
+     parsed JSON object for breadth or lenses only when `status` is
+     `completed`. Match `unitId` for breadth and `lens` for lens reviews.
+     For confirmation require the matching `candidateId` and a `verdict`
+     of `confirmed`, `refuted`, `inconclusive` or `duplicate`. Increment
+     `attempts` when replacing a failed breadth verdict.
    - Write verdicts to the same paths the drivers use:
      `staging/breadth/<lane>/<unitId>.json`,
      `staging/lens/<set>/<lens>.json`,

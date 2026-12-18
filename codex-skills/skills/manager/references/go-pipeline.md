@@ -8,7 +8,9 @@ and any required approval. For an authorized autonomous campaign, proceed in ord
    Check the plan, approval state and generated specs. Resume at the first
    unfinished step for an existing campaign.
 2. **Reserve and attach.** After approval, registration and spec validation,
-   use `go <plan-id> --json` to reserve work. Attach each new offer to its
+   recheck [roster and scope](../SKILL.md#command-go) before every
+   `go <plan-id> --json`, including polls. For a mixed roster, skip backend
+   `go` and select explicit IDs for launch and merge. Attach each new offer to its
    verified worktree before dispatch. Follow the full campaign loop in
    [run-and-merge.md](run-and-merge.md).
 3. **Integrate and verify.** The backend can merge and verify as the campaign

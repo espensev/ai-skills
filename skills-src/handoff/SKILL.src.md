@@ -58,6 +58,10 @@ If no usable state exists, report that gap. Ask what to resume only when
 a requested continuation depends on the answer. Continue independent
 work the current request makes clear.
 
+For an explicit file, read the relevant passage before judging its claims.
+If unavailable, say which input is missing. A recent commit message alone
+cannot tell you what the handoff asked for or whether a blocker cleared.
+
 ---
 
 ## 3. Verify the claims the next action relies on
@@ -68,7 +72,7 @@ not be checked and why.
 
 | Claim shape | Check |
 |---|---|
-| "landed at `<sha>`" / "committed" / "merged" | `git show --stat <sha>` and current branch ancestry |
+| "landed at `<sha>`" / "committed" / "merged" | Verify the intended target ref and check `git merge-base --is-ancestor <sha> <target>`. For squash, rebase or later revert, inspect the resulting change and current behavior. |
 | "branch `<name>` is in flight" | `git branch -a`, `git log --oneline <name> -5` {{dash}} merged? abandoned? |
 | "file `<path>` has Y" | read the file, or compare its recorded hash {{dash}} it may have moved |
 | "installed behavior matches source" | the actual runtime, selected configuration, and source/runtime hashes |
@@ -86,7 +90,9 @@ facts before actions that depend on them. A source test or administrative
 probe does not prove interactive runtime adoption. Preserve unrelated dirty
 work.
 
-Report stale state and any limits on verification. Correct the store only
+For a stale blocker, name the old claim, the evidence that supersedes it
+and the remaining action. A launched worker or queued check is still pending
+until its outcome is available. Correct the store only
 as part of an authorized follow-on task.
 
 ## 4. Reconcile and continue

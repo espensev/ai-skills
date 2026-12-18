@@ -47,7 +47,7 @@ Commit only approved paths and hunks. Preserve all unrelated work in place.
 
 1. **Survey the working tree:**
    ```bash
-   git status --short
+   git status --short --branch
    git diff --stat HEAD
    ```
 
@@ -98,7 +98,8 @@ Commit only approved paths and hunks. Preserve all unrelated work in place.
 
 6. **Verify the actual commit.** Confirm the parent matches the starting HEAD.
    Compare the entire committed diff with the saved patch, including paths,
-   modes and hunks. Confirm unrelated index and working changes are intact.
+   modes and hunks. A diffstat alone cannot prove patch identity.
+   Confirm unrelated index and working changes are intact.
    On any mismatch stop before pushing, preserve the state and report the drift.
 
    ```bash

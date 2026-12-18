@@ -178,7 +178,8 @@ function confirmAsk(candidate: CandidateRecord): string {
     "(4) Escape every backslash when writing JSON (or use forward slashes) so the file stays valid JSON.\n" +
     "(5) Resume check: if your verdict file at " + verdictPathOf(candidate.id) +
     " already exists and parses as JSON with candidateId " + candidate.id +
-    " and a verdict set, return that object as your answer without redoing the work.\n" +
+    " and verdict exactly one of confirmed, refuted, inconclusive, duplicate, return that object. " +
+    "Otherwise repeat the check and replace the invalid verdict.\n" +
     "(6) Write your verdict JSON to " + verdictPathOf(candidate.id) +
     " with keys candidateId, verdict, duplicateOf, reasoning, evidence, counterevidence, adjustedSeverity. " +
     "Then return the same object as your typed answer (verdict, duplicateOf, reasoning, evidence, counterevidence, adjustedSeverity).\n" +

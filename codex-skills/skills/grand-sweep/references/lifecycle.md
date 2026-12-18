@@ -98,12 +98,11 @@ is read-only until the remediation gates pass.
   `AmendWorkflow` when underlying files changed (engine-traps #5). Never
   resume a superseded predecessor; never repair staging files of running
   nodes.
-- Attempt accounting: a reviewer that finds an existing failed verdict for
-  its record increments `attempts` (default 1 when absent) in the file it
-  writes. A verdict file with no `unitId` counts as failed
-  (`unitId-missing`); malformed or failed verdicts accumulate attempts in a
-  sidecar `<unitId>.attempts` file, so garbage still reaches terminal-failed
-  at 3. A record whose latest failed verdict has `attempts >= 3` is
+- A breadth reviewer who finds an existing failed verdict increments
+  `attempts` (default 1 when absent) in the file they write. A verdict
+  with no `unitId` counts as failed (`unitId-missing`). Reading a malformed
+  verdict or a failed verdict without a positive attempt count increments
+  the `<unitId>.attempts` sidecar. A unit with `attempts >= 3` after failure is
   `terminal-failed`: excluded by `--pending`, reported separately by
   `status`, listed by `close`, and never re-dispatched — escalate instead.
 - Cross-session reality: another session's runs cannot be stopped or amended
@@ -152,7 +151,9 @@ is read-only until the remediation gates pass.
 
 Closure checklist (`close` enforces; every item reported pass/fail):
 
-1. The unit plan matches the frozen manifest and any recorded freeze hashes.
+1. `build/freeze-receipt.json` is readable. Its `manifestSha256` and
+   `unitsSha256` match `manifest.json` and `units.json` respectively.
+   A missing or damaged receipt blocks closure even for `PARTIAL`.
    Each lane has units and none are pending or retryable. Terminal failures
    are listed with reasons and require a `PARTIAL` verdict.
 2. Every declared lens set exists and every lens has a completed verdict.
@@ -165,12 +166,19 @@ Closure checklist (`close` enforces; every item reported pass/fail):
 7. `build/verdict.json` exists with `verdict` in `PASS|FAIL|PARTIAL` and a
    `verdictDoc` path that exists.
 
-**Valid completed verdict** — the single normative definition for every
-writer (workflow subagents and native tender lanes alike): the file parses as
-JSON, `unitId` matches, and `status` is `completed`. Any other existing file
-is a failed attempt — including a file with no `unitId` (recorded as
-`unitId-missing`). Failed attempts accumulate in the verdict's `attempts`
-field or its `<unitId>.attempts` sidecar.
+**Valid completed verdict** — Workflow and native reviewers can reuse a
+staged JSON object only when its identity and outcome match the tier below.
+
+| Staged file | Required identity | Required outcome |
+|---|---|---|
+| `staging/breadth/<lane>/<unitId>.json` | Matching `unitId` | `status` is `completed` |
+| `staging/lens/<set>/<lens>.json` | Matching `lens` | `status` is `completed` |
+| `staging/confirm/<candidateId>.json` | Matching `candidateId` | `verdict` is `confirmed`, `refuted`, `inconclusive` or `duplicate` |
+
+Invalid lens verdicts and confirmations remain eligible for `--pending`.
+They block closure for every lens and every medium/high candidate. Only
+breadth units use the `attempts` count and `<unitId>.attempts` sidecar
+described in Phase 3.
 
 Candidate identity = normalized `where` path + line + the first 120
 characters of normalized `what`; `path:line`, `path:line:col`, `./path:line`

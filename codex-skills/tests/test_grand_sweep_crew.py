@@ -168,8 +168,8 @@ class GrandSweepKitFixture:
     def write_confirm(self, candidate, verdict):
         target = self.campaign / "staging" / "confirm" / (candidate + ".json")
         target.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(candidate, dict):
-            target.write_text(json.dumps(candidate), encoding="utf-8", newline="\n")
+        if isinstance(verdict, dict):
+            target.write_text(json.dumps(verdict), encoding="utf-8", newline="\n")
             return
         target.write_text(
             json.dumps({
@@ -672,6 +672,40 @@ class TestGrandSweepCrew(unittest.TestCase):
         self.assertIn("lens-verdicts", done.stderr)
         self.assertIn("seam", done.stderr)
 
+    def test_invalid_lens_identity_stays_pending_and_blocks_close(self):
+        self.test_close_passes_on_closed_fixture()
+        for identity in ({}, {"lens": "two"}):
+            with self.subTest(identity=identity):
+                self.fx.write_lens_verdict("seam", "one", {
+                    **identity, "status": "completed", "candidates": [],
+                    "clean": [], "notCovered": [], "summary": "ok"})
+                pending = run_crew(self.fx.campaign, "lenses", "seam", "--pending")
+                self.assertEqual([lens["name"] for lens in json.loads(pending.stdout)["lenses"]], ["one"])
+                status = json.loads(run_crew(self.fx.campaign, "status").stdout)
+                self.assertFalse(status["lensesComplete"])
+                done = run_crew(self.fx.campaign, "close")
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("seam/one (failed)", done.stderr)
+                self.assertFalse(json.loads(done.stdout)["coverageComplete"])
+
+    def test_invalid_confirmation_identity_stays_pending_and_blocks_close(self):
+        self.test_close_passes_on_closed_fixture()
+        expected_id = candidate_id("src/a.py:1", WHAT)
+        other_id = candidate_id("src/c.py:1", WHAT)
+        for identity in ({}, {"candidateId": other_id}):
+            with self.subTest(identity=identity):
+                self.fx.write_confirm(expected_id, {**identity, "verdict": "confirmed"})
+                pending = run_crew(self.fx.campaign, "candidates", "--min-severity", "medium", "--pending")
+                self.assertEqual([c["id"] for c in json.loads(pending.stdout)["candidates"]], [expected_id])
+                agg = json.loads(run_crew(self.fx.campaign, "confirmagg").stdout)
+                self.assertEqual(agg["invalid"], 1)
+                status = json.loads(run_crew(self.fx.campaign, "status").stdout)
+                self.assertFalse(status["confirmComplete"])
+                done = run_crew(self.fx.campaign, "close")
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(expected_id, done.stderr)
+                self.assertFalse(json.loads(done.stdout)["coverageComplete"])
+
     def test_close_rejects_empty_lane(self):
         self.test_close_passes_on_closed_fixture()
         path = self.fx.campaign / "units.json"
@@ -704,6 +738,22 @@ class TestGrandSweepCrew(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn("units.json differs from freeze receipt", done.stderr)
         self.assertFalse(json.loads(done.stdout)["coverageComplete"])
+
+    def test_close_requires_readable_freeze_receipt(self):
+        self.test_close_passes_on_closed_fixture()
+        receipt = self.fx.campaign / "build" / "freeze-receipt.json"
+        receipt.unlink()
+        for content in (None, "{truncated"):
+            with self.subTest(content=content):
+                if content is not None:
+                    receipt.write_text(content, encoding="utf-8")
+                done = run_crew(self.fx.campaign, "close")
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("freeze-receipt.json", done.stderr)
+                checklist = json.loads(done.stdout)
+                self.assertFalse(checklist["pass"])
+                self.assertFalse(checklist["coverageComplete"])
+                self.assertEqual(len(checklist["items"]), 7)
 
     def test_close_requires_partial_for_lens_coverage_gap(self):
         self.test_close_passes_on_closed_fixture()
@@ -1241,6 +1291,7 @@ class TestWorkflowStaticContract(unittest.TestCase):
         confirm = self._read("confirm.dwf.ts")
         self.assertIn("Frozen source root: ", confirm)
         self.assertIn("counterevidence", confirm)
+        self.assertIn("verdict exactly one of confirmed, refuted, inconclusive, duplicate", confirm)
         self.assertIn("none found", confirm)
         self.assertIn("path:line", confirm)
         # Probes are real probes: no resume-skip clause in any probe ask.

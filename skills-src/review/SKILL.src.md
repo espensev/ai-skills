@@ -55,7 +55,9 @@ to assess the document itself.
 3. For a diff, trace each meaningful hunk through callers and direct tests.
    Prioritize public contracts, persistence, authorization, configuration,
    deployment and build behavior. Show the input or condition that exposes
-   the defect and how the proposed change affects the result.
+   the defect. Cite the affected path on the proposed side of the diff.
+   Give expected and proposed behavior for the same input and distinguish
+   predictions from executed results.
 4. For a document, read it in full and compare its promises with the brief.
    Verify checkable claims about paths, commits, flags and status. Cite the
    document line and the source that confirms or contradicts it. Separate

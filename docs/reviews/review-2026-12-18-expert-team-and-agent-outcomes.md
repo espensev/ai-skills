@@ -3,8 +3,9 @@
 This review measures what the Grok `expert-team` crew, the Claude standing
 agents and the Claude skills did in recorded sessions. It follows the
 [same-day evidence review](review-2026-12-18-skills-agents.md), which covered
-the scorers and fixtures. Two source changes came out of it. Everything else
-is a proposal or an open decision.
+the scorers and fixtures. Two source changes came out of it at first. The
+expert-team changes followed the same day, once the owner approved them.
+Everything else is an open decision.
 
 ## What changed in source
 
@@ -106,8 +107,8 @@ What held up:
 3. **Headless runs refuse shell calls.** 20 calls returned "No user is
    available to approve this command". All 20 were under headless parents,
    which launched 87 of the 180 children. Primary sessions had none.
-4. **The catalog cuts off the exclusions.** Grok renders 409 characters of
-   the description. It stops at "for /imp…". The exclusions for `review` and
+4. **The catalog cuts off the exclusions.** Grok's catalog entry is 409
+   characters, 394 of them description. It stops at "for /imp…". The exclusions for `review` and
    `chief-operator` never reach the model. `chief-operator` is retired and does
    not exist in Grok. Grok now also has `deep-audit` and `review` installed,
    and this skill claims "deep audit" and "PASS 0" as triggers.
@@ -129,24 +130,36 @@ What held up:
 9. **One of two auditor runs wrote no audit state.** The 2026-10-19 run used
    four auditors and wrote nothing under `.audit/crew/`.
 
-### Proposed changes, not applied
+### Changes applied
 
-`GROK_HOME` is a live root and these files have no source in this repository.
+The owner approved these on 2026-12-18. The skill and its agents now live in
+`grok-skills/`. Commit `1a72cda` holds the text as it was installed and
+`ef67d58` holds the changes. The files were copied to `GROK_HOME` from
+`ef67d58`, and each installed file matched it byte for byte. `grok inspect`
+lists the skill once, with a 369-character description, and all six agents.
+No crew run has used the new text, and the catalog rendering can only be
+confirmed at the next session start. The previous files, the zip and the
+unzip reference are in `archived-skills/expert-team-20261218` under
+`GROK_HOME`.
 
-- Add a diff variant of the skeptic prompt that returns
-  `holds: true | false | unverified`. Treat `unverified` and a blocked skeptic
-  as not passed. Keep `real` for findings only.
-- Replace the git-only rule with "read-only commands only: no writes,
-  installs, or changes to services, tasks, the registry or git state". Tell
-  children that a refused command goes in `not_done` and is not evidence.
-- Shorten the description so the exclusions fit in 409 characters. Drop
-  `chief-operator`. Give "deep audit" to `deep-audit` and keep "crew audit of a
-  named root".
-- State that every builder result gets a verify wave, including test-only
-  fixes. Make the skeptic's `next` one specification.
-- Remove `unzip-skill.md` and the zip. Put the skill and agents under version
-  control.
-- Leave the "exactly this shape" rule alone. A leading sentence did no harm.
+- A builder's change is judged with `holds: true | false | unverified`, which
+  defaults to `unverified`. An unverified or blocked skeptic is not a pass.
+  `real` stays for findings and claims.
+- Read-only children may run git reads, `Get-*` and `Test-Path`. They may not
+  run `Set-`, `New-`, `Remove-`, `Start-`, `Stop-` or `Register-` commands,
+  redirect output or install anything. A refused command goes in `not_done`.
+- The parent passes resolved paths. Headless runs refused 20 of 322 shell
+  calls, and 10 of the 67 that read an environment variable. Grok's
+  permission rules cause the refusals and were left alone.
+- The description fits the 394 characters the catalog showed. It drops
+  `chief-operator`, leaves runtime audits to `deep-audit`, and keeps "crew
+  audit of a root". No recorded prompt said "deep audit" or "PASS 0".
+- Every builder result gets a verify wave, including test-only fixes. The
+  skeptic's `next` has one specification. Audit state is written before the
+  first spawn.
+- The "exactly this shape" rule is unchanged. A leading sentence did no harm.
+- `crew-run.rhai` is unchanged and is not versioned here. Its skeptics judge
+  findings and still answer `real`.
 
 ## Claude standing agents
 
@@ -197,8 +210,9 @@ had no runs.
 
 ## Open decisions
 
-1. Apply the expert-team proposals in `GROK_HOME`, and choose where the skill
-   and crew agents are versioned.
+1. Decide whether `crew-run.rhai` joins the skill in `grok-skills/`, and
+   whether Grok's permission rules should allow read-only queries in headless
+   runs.
 2. Install HEAD skills into the Claude and Codex roots, and copy the six agent
    definitions. Nothing measured here describes HEAD until that happens.
 3. This session's Bash tool guidance says to run `/verify` before each

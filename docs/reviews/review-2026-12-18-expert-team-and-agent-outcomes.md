@@ -31,8 +31,10 @@ skill loaded was not examined.
 These are the `scripts/measure_hook_cost.py --days 30` figures. Every request
 was model-selected and loaded without error. The prompts before `handoff`,
 `review`, `land` and `memory-management` requests matched their descriptions.
-Four skills had no requests. These records cannot show whether a need for
-them was missed.
+Four skills had no requests. `diagnosing-bugs` and `docs-sync` are switched
+off in the selected Claude `skillOverrides`, which explains two of them. For
+`qa` and `skill-authoring` these records cannot show whether a need was
+missed.
 
 ## Method and limits
 
@@ -192,8 +194,9 @@ unzip reference are in `archived-skills/expert-team-20261218` under
 - The installed `system-fixer` describes a OneDrive layout this machine no
   longer has. It had no runs. HEAD corrects it.
 
-The HEAD definitions answer the failures seen here. They are not installed,
-and the skill installer leaves agents alone.
+The HEAD definitions answer the failures seen here. The installed `builder`
+also carried a local edit that told it to use `verify` for every change. That
+edit was in no commit.
 
 ## Codex
 
@@ -213,8 +216,14 @@ had no runs.
 1. Decide whether `crew-run.rhai` joins the skill in `grok-skills/`, and
    whether Grok's permission rules should allow read-only queries in headless
    runs.
-2. Install HEAD skills into the Claude and Codex roots, and copy the six agent
-   definitions. Nothing measured here describes HEAD until that happens.
+2. Done on 2026-12-18 from `41c60e1`. `Install-AgentSkills.ps1 -Force`
+   refreshed 11 Claude and 17 Codex skills, `verify` went to its two roots,
+   and the six agent definitions were copied by hand. The installer check, the
+   root comparison and `compare_claude_agents.py` all passed. None of the 56
+   replaced files had local edits. The replaced files are in a `backups`
+   folder under `CLAUDE_CONFIG_DIR` and in `archived-skills` under
+   `CODEX_HOME`. The Codex agent files were left alone. Sessions already
+   running keep the agents they started with.
 3. This session's Bash tool guidance says to run `/verify` before each
    commit, and `verify` is the only skill with that name. Requests titled
    "pre-commit check" point the same way. The instruction was not found in the

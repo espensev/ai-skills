@@ -122,10 +122,17 @@ Minimum artifacts:
 - Remediation plan: goal, exit criteria, roster, dependency graph, ownership,
   conflict zones, risks, verification, and docs updates.
 - Agent packets: one file per lane plus reviewer/verifier packets.
-- Independent plan review: PASS/FAIL before implementation.
+- Independent plan review with a recorded PASS before implementation.
 
-For the detailed checklist and packet templates, read
-`references/pass0-and-gates.md` when running a full campaign.
+Read [the checklist and packet templates](references/pass0-and-gates.md)
+when preparing assignments or judging returns. If the user reserves review
+before dispatch, prepare the packets locally and launch zero workers until
+that gate clears. Keep records inline when writes are prohibited.
+
+Separate work status from the verdict. A completed review can return FAIL.
+Require evidence for each criterion, including what was inspected for a
+clean review. Reconcile coverage against PASS 0 and withhold PASS if
+required evidence is missing or stale.
 
 ## Lane Design Rules
 

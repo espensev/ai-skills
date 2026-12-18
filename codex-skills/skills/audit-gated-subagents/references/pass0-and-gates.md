@@ -21,6 +21,12 @@ Collect:
 Do not overclaim a full call graph unless tooling actually produced one. Say
 when consumers are inferred.
 
+Record the agreed roots, exclusions, base revision (`git rev-parse HEAD`)
+and overlapping dirty paths. Before dispatch, resolve each proposed path
+against that scope. Reject paths that escape through traversal or links.
+Keep outside dependencies as scope notes. If the revision or relevant
+uncommitted work changes, refresh the affected parts of the map.
+
 ## Marker Scan
 
 Search for:
@@ -71,12 +77,16 @@ Verdict: PASS | FAIL | FOLLOW-UP REQUIRED
 
 1. Severity - finding title
    Evidence: file:line, command output, artifact path.
+   Independent check: confirmed | refuted | unverified, with evidence or gap.
    Impact:
    Recommendation:
 
 ## Safety And Dirty-Tree Notes
 
 ## Inventory Summary
+
+| Mapped root | Deep / sampled / excluded / pending | Evidence or reason | Next check |
+|---|---|---|---|
 
 ## Deferred Work
 
@@ -88,6 +98,8 @@ Verdict: PASS | FAIL | FOLLOW-UP REQUIRED
 ```markdown
 # Agent <Letter>: <Name>
 
+## Role and Question
+## Base Revision and Target Diff or Artifact
 ## Scope
 ## Dependencies
 ## Output Files
@@ -102,6 +114,49 @@ Verdict: PASS | FAIL | FOLLOW-UP REQUIRED
 
 Every editing packet needs exact owned files. Every reviewer packet needs the
 artifacts it must read and the verdict it must produce.
+
+Only the controller dispatches. Choose the smallest set of roles that
+answers the questions. Give each reviewer one dimension, such as correctness
+or failure recovery. Read-only reviewers can inspect the same files. Writers
+need disjoint ownership.
+
+| Assignment | What to ask for |
+|---|---|
+| Mapper | Inventory roots, consumers, hotspots, exclusions and dirty paths. Cite the inventory before proposing findings. |
+| Reviewer | Read the named targets. For each issue cite the trigger, consequence and source location. |
+| Builder | After approval, change only owned files and show the focused check and its result. |
+| Verifier | Inspect the actual diff, rerun permitted checks independently and judge each agreed criterion. |
+| Skeptic | Try to disprove a material claim against the same source. Cite a guard, counterexample or other decisive evidence. |
+
+## Lane Return
+
+Use this shape for review notes. Preserve the existing runtime result format.
+
+```text
+Role, question and revision
+Work status | complete / partial / blocked
+Paths inspected and paths changed (none changed for read-only work)
+Criterion or claim | verdict | file:line or command, exit code and output excerpt
+Skipped work, risks and next action
+```
+
+The controller checks the evidence before advancing.
+
+- Use FAIL for a demonstrated blocking violation. Use FOLLOW-UP REQUIRED
+  when proof is incomplete and no blocking violation has been established.
+  Both keep the gate closed. PASS requires evidence for all exit criteria.
+- Accept "no findings" only with the inspected paths or searches and their
+  results. Ask for the specific missing evidence if a return is incomplete.
+  A timeout, empty return or unsupported assertion leaves that work pending.
+- For a disputed or consequential finding, give an independent reviewer the
+  claim, scope, criteria and source locations. Withhold the builder's rationale
+  and other reviewers' conclusions. Check the strongest contrary evidence.
+  Record confirmed, refuted or unverified. Missing proof leaves a claim
+  unverified. A confirmed symptom can still have an unproven cause.
+- Reconcile every mapped root with the inventory table. Explain sampling
+  and exclusions. Keep pending work and unresolved material claims visible
+  even when the review budget runs out. Withhold PASS for gaps in required
+  coverage or verification. Recheck affected criteria after changes.
 
 ## Independent Review Gates
 

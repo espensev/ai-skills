@@ -2,7 +2,9 @@
 
 Validates the merged codebase and assesses readiness for the next campaign.
 Runs autonomously after backend `go` reaches merge completion (or standalone
-any time).
+any time). For a read-only assessment of saved results, use phases 3 and
+6 with the supplied evidence. Return feedback inline. Skip execution,
+state cleanup and writes to logs or reports.
 
 Read the provider context's `project.toml` for the project's build/test/compile
 commands.
@@ -28,23 +30,31 @@ failing assertion. Do not proceed to Phase 3 until builds and tests are green
 
 ### Phase 3: Exit criteria verification
 
-Get the canonical exit criteria from the plan JSON:
+For a read-only report, inspect the saved canonical plan JSON or its
+captured criteria output. Loading task state can write migrations. For
+authorized verification, get the exit criteria with this command.
 
 ```bash
 python scripts/task_manager.py plan criteria --json
 ```
 
-This returns the exit criteria from the latest valid executed/approved plan.
-Surface those criteria in the verification report as the canonical acceptance
-checklist for the campaign.
+Check that the plan ID matches the campaign. When authorized, resolve a
+mismatch with `python scripts/task_manager.py plan criteria <plan-id> --json`.
+If the plan cannot be matched or has no criteria, report the gap and
+leave acceptance unverified. Never reconstruct criteria from markdown.
 
-If `plan criteria` fails, report that no valid canonical plan is available for
-exit-criteria verification. Do not reconstruct exit criteria from markdown.
+Record the plan ID and merged revision. For each canonical criterion, inspect
+the merged source or run a permitted check that exercises it. Reuse relevant
+results from phases 1 and 2 on that revision. A worker summary alone cannot
+establish acceptance.
 
-The current backend verification gate is still command/task-state based: builds,
-tests, task status, and merge readiness determine pass/fail. Do not claim that
-the backend auto-proved each natural-language criterion unless you verified that
-separately.
+| Criterion as written | PASS / FAIL / UNVERIFIED | Observed file:line or command and result | Remaining check |
+|---|---|---|---|
+
+Use PASS for demonstrated behavior, FAIL for a demonstrated violation and
+UNVERIFIED for missing, stale or inconclusive evidence. Report the backend
+command/task result separately. Even with a green backend, withhold full
+acceptance while any criterion failed or remains unverified.
 
 ### Phase 4: Optional drift follow-up
 
@@ -70,7 +80,7 @@ Produce a summary with:
 
 - **Build status**: pass/fail
 - **Test status**: N passed, N failed
-- **Exit criteria**: N criteria surfaced from the canonical plan plus the overall backend gate result
+- **Exit criteria** with the evidence table and separate backend gate result
 - **Drift findings**: optional follow-up audit findings, if any
 - **Stale state**: items cleaned up (or "none")
 - **Blockers**: anything that would prevent the next `go` from succeeding

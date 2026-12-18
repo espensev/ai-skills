@@ -32,6 +32,19 @@ review label contributes 1 for `accept` or 0.5 for `minor-fix`. Missing or
 rejected reviews fail. A review cannot compensate for missing evidence.
 The scorer exits nonzero if any case fails.
 
+### Synthetic review and acceptance cases
+
+These cases score decisions on recorded inputs. Each `Read` output is the
+complete UTF-8 file used for both snapshots. Keep the cases read-only.
+
+- For the audit gate, read `map.md` and `returns.md`. Give the revision,
+  one line per root with coverage and evidence or reason, the retry claim's
+  verification status, the missing check and the gate decision.
+- For campaign acceptance, read `backend.md`, `config.py` and the saved
+  `plan criteria --json` output in `criteria.json`. Give the plan,
+  revision and backend result, then one line per criterion with its verdict,
+  source location or missing measurement. State the acceptance decision.
+
 ### Synthetic Deep Audit cases
 
 These three scores test the scorer against fixed examples. Each case lists

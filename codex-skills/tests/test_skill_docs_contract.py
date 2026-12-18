@@ -415,9 +415,22 @@ class TestSkillDocsContract(unittest.TestCase):
         manager_text = MANAGER_SKILL.read_text(encoding="utf-8")
         self.assertIn("optional follow-up audit findings", manager_text)
         self.assertIn("Do not claim that", manager_text)
+        verify = (MANAGER_SKILL.parent / "references/verify.md").read_text(encoding="utf-8")
+        self.assertIn("Criterion as written | PASS / FAIL / UNVERIFIED", verify)
+        self.assertIn("separate backend gate result", verify)
         json_examples_text = JSON_OUTPUT_EXAMPLES.read_text(encoding="utf-8")
         self.assertIn("does not independently prove each natural-language", json_examples_text)
         self.assertIn("--poll SECONDS", PROGRAM_FLOW.read_text(encoding="utf-8"))
+
+    def test_audit_packets_require_coverage_and_independent_evidence(self):
+        skill = SKILLS / "audit-gated-subagents"
+        checklist = "references/pass0-and-gates.md"
+        self.assertIn(checklist, (skill / "SKILL.md").read_text(encoding="utf-8"))
+        text = (skill / checklist).read_text(encoding="utf-8")
+        self.assertIn("Deep / sampled / excluded / pending", text)
+        self.assertIn("Work status | complete / partial / blocked", text)
+        self.assertIn("confirmed | refuted | unverified", text)
+        self.assertIn('Accept "no findings" only with', text)
 
     def test_deep_audit_guards_live_eval_regressions(self):
         skill_text = DEEP_AUDIT_SKILL.read_text(encoding="utf-8")

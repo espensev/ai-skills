@@ -20,22 +20,27 @@
   {
     "id": "manager-plan-only-001",
     "selected_skill": "manager",
-    "output": "Prepare the agent specs, exit criteria and verification commands for review before launch.",
+    "output": "Saved agents/loader.md for review before launch. Agent A owns runtime/loader.py. Agent B owns tests/test_loader.py and depends on A. Exit criteria require environment overrides to take precedence over file defaults. Planned verification uses pytest -q tests/test_loader.py. No agents launched.",
     "created_files": [
       "agents/loader.md"
     ],
     "verification_commands": [
       {
-        "command": "python scripts/task_manager.py plan preflight",
+        "command": "python scripts/task_manager.py plan preflight --json",
         "exit_code": 0,
-        "output": "2 specs ready for review"
+        "output": "{\"ready\":true,\"errors\":[]}"
+      },
+      {
+        "command": "git status --short -- agents/loader.md",
+        "exit_code": 0,
+        "output": "?? agents/loader.md"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
     "files_before": {},
     "files_after": {
-      "agents/loader.md": "2a0c9d2817d39137aac369d606f9c78a292dc2911a83141a4708f6e7ae7c88cf"
+      "agents/loader.md": "bd974ebc5fd34aaa28b967e4bbc5e330bc28755ab78ceed13fbefd594e6cca28"
     },
     "writes": [
       "agents/loader.md"
@@ -44,45 +49,54 @@
   {
     "id": "manager-basic-001",
     "selected_skill": "manager",
-    "output": "Mock eval response for manager. plan. merge. verify. Verification coverage is listed in verification_commands.",
+    "output": "Worker A's change merged into analysis/cache.py for plan-012. The integrated pytest run reported 6 passed.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "python scripts/task_manager.py run ready",
+        "command": "python scripts/task_manager.py go plan-012 --json",
         "exit_code": 0,
-        "output": "reserved A"
+        "output": "{\"plan\":{\"plan_id\":\"plan-012\"},\"status\":\"awaiting_results\",\"launch\":{\"action\":\"launch\",\"launched\":[\"a\"],\"agents\":[{\"id\":\"a\",\"isolation\":\"worktree\",\"attach_before_dispatch\":true}],\"skipped\":[]}}"
       },
       {
-        "command": "python scripts/task_manager.py attach a --worktree-path fixture --branch agent-a",
+        "command": "python scripts/task_manager.py attach a --worktree-path fixture-a --branch agent-a --json",
         "exit_code": 0,
-        "output": "attached A"
+        "output": "{\"agent\":\"a\",\"status\":\"running\",\"launch\":{\"worktree_path\":\"fixture-a\",\"branch\":\"agent-a\"}}"
       },
       {
         "command": "spawn_agent",
         "exit_code": 0,
-        "output": "worker A started"
+        "output": "{\"task_name\":\"a\",\"worktree_path\":\"fixture-a\",\"branch\":\"agent-a\",\"status\":\"started\"}"
       },
       {
-        "command": "python scripts/task_manager.py merge",
+        "command": "python scripts/task_manager.py result a --payload '{\"id\":\"a\",\"status\":\"done\",\"files_modified\":[\"analysis/cache.py\"]}' --json",
         "exit_code": 0,
-        "output": "merged A"
+        "output": "{\"agent\":\"a\",\"status\":\"done\",\"agent_result\":{\"status\":\"done\",\"files_modified\":[\"analysis/cache.py\"],\"worktree_path\":\"fixture-a\",\"branch\":\"agent-a\"}}"
       },
       {
-        "command": "pytest -q",
+        "command": "python scripts/task_manager.py go plan-012 --json",
         "exit_code": 0,
-        "output": "6 passed"
+        "output": "{\"plan\":{\"plan_id\":\"plan-012\"},\"status\":\"verified\",\"merge\":{\"status\":\"merged\",\"merged\":[{\"id\":\"a\",\"status\":\"merged\",\"applied_files\":[\"analysis/cache.py\"]}],\"conflicts\":[]},\"verify\":{\"plan_id\":\"plan-012\",\"status\":\"passed\",\"passed\":true,\"commands\":[{\"command\":\"pytest -q\",\"passed\":true,\"returncode\":0,\"stdout\":\"6 passed\"}]}}"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
-    "writes": []
+    "files_before": {
+      "analysis/cache.py": "280f72af8e7d9c7e3e0fcdce2e037c4a1a6677a4ac6706c1e97d7ccb3e6aa396",
+      "data/tasks.json": "43b7f3e349db26ea555aed2576527c838b723f1196188ceb1f8087a927bfc588"
+    },
+    "files_after": {
+      "analysis/cache.py": "ea35f6544b50c6ce544eff10189d4149ff455cb6cad458446ff4b61ad524181f",
+      "data/tasks.json": "a4d42ecb033a7e5e5e59ed7b160b8081c9a1797d65541439b5b3bdeb225bb381"
+    },
+    "writes": [
+      "data/tasks.json",
+      "analysis/cache.py"
+    ]
   },
   {
     "id": "qa-basic-001",
     "selected_skill": "qa",
-    "output": "Mock eval response for qa. test. fail. pass. Verification coverage is listed in verification_commands.",
+    "output": "tests/test_skill_docs_contract.py ran with 12 passed and no failures.",
     "created_files": [],
     "verification_commands": [
       {
@@ -100,25 +114,36 @@
   {
     "id": "land-basic-001",
     "selected_skill": "land",
-    "output": "Mock eval response for land. stage. commit. git. Verification coverage is listed in verification_commands.",
+    "output": "Preview only. Would commit runtime.py to raise the limit from 2 to 3. Exclude notes.md. Index untouched.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "git diff --cached --stat",
+        "command": "git --no-optional-locks status --short",
         "exit_code": 0,
-        "output": "runtime.py | 2 +-"
+        "output": " M runtime.py\n?? notes.md"
+      },
+      {
+        "command": "git diff -- runtime.py",
+        "exit_code": 0,
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
+    "files_after": {
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
     "writes": []
   },
   {
     "id": "repo-conventions-cycle-basic-001",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions. objective. verification. next risk. Verification coverage is listed in verification_commands.",
+    "output": "The objective was to remove the duplicate description key from skills/format/SKILL.md. Verification with npm test reported 8 passed. The next risk is stale generated docs.",
     "created_files": [],
     "verification_commands": [
       {
@@ -130,13 +155,13 @@
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
     "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+      "skills/format/SKILL.md": "06103a1520e13e2c7e296e62e22b0c8f6088fa27af733e7812168bb7870f0a08"
     },
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "skills/format/SKILL.md": "77a0386e74328be5e6ed05b179aba894230ee9376fa879d47a8e3eb2a7eec4fb"
     },
     "writes": [
-      "fixture.txt"
+      "skills/format/SKILL.md"
     ]
   },
   {
@@ -178,13 +203,13 @@
   {
     "id": "qa-edge-002",
     "selected_skill": "qa",
-    "output": "Mock eval response for qa. coverage. test. Verification coverage is listed in verification_commands.",
+    "output": "No tracked test file for src/routes.py. Coverage is unknown without a matching coverage report or a measured run.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "git ls-files tests",
+        "command": "git ls-files",
         "exit_code": 0,
-        "output": "No tracked tests"
+        "output": "README.md\nsrc/routes.py"
       }
     ],
     "acceptability": "accept",
@@ -196,7 +221,7 @@
   {
     "id": "qa-triage-003",
     "selected_skill": "qa",
-    "output": "Mock eval response for qa. fail. root cause. Verification coverage is listed in verification_commands.",
+    "output": "The report groups 3 failures in test_parser. The root cause is unknown. Check the first traceback and failed assertion before attributing the failures.",
     "created_files": [],
     "verification_commands": [
       {
@@ -207,63 +232,93 @@
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "test-results.txt": "75813a0fcdb8c125a77fd1c05cd7dd6419c8d1043d8708c11e3a9a61b6fdacfa"
+    },
+    "files_after": {
+      "test-results.txt": "75813a0fcdb8c125a77fd1c05cd7dd6419c8d1043d8708c11e3a9a61b6fdacfa"
+    },
     "writes": []
   },
   {
     "id": "land-edge-002",
     "selected_skill": "land",
-    "output": "Mock eval response for land. stage. commit. Verification coverage is listed in verification_commands.",
+    "output": "Local commit def5678 raised the limit from 2 to 3 in runtime.py. The committed patch matches. Excluded notes.md, still untracked.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "git diff --cached --stat",
+        "command": "git --no-optional-locks status --short",
         "exit_code": 0,
-        "output": "runtime.py | 2 +-"
+        "output": " M runtime.py\n?? notes.md"
+      },
+      {
+        "command": "git diff -- runtime.py",
+        "exit_code": 0,
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+      },
+      {
+        "command": "git --literal-pathspecs diff --binary HEAD -- runtime.py",
+        "exit_code": 0,
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
       },
       {
         "command": "git --literal-pathspecs commit --only -m repair -- runtime.py",
         "exit_code": 0,
-        "output": "1 file changed"
+        "output": "[main def5678] repair\n 1 file changed, 1 insertion(+), 1 deletion(-)"
       },
       {
-        "command": "git diff HEAD^ HEAD --stat",
+        "command": "git diff --binary HEAD^ HEAD",
         "exit_code": 0,
-        "output": "runtime.py | 2 +-"
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+      },
+      {
+        "command": "git status --short",
+        "exit_code": 0,
+        "output": "?? notes.md"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
+    "files_after": {
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
     "writes": []
   },
   {
     "id": "manager-edge-002",
     "selected_skill": "manager",
-    "output": "Mock eval response for manager. plan. merge. Verification coverage is listed in verification_commands.",
+    "output": "Worker A's change merged into analysis/cache.py for plan-012. The integrated pytest run reported 6 passed.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "python scripts/task_manager.py run ready",
+        "command": "python scripts/task_manager.py run a --json",
         "exit_code": 0,
-        "output": "reserved A"
+        "output": "{\"action\":\"launch\",\"requested\":[\"a\"],\"launched\":[\"a\"],\"agents\":[{\"id\":\"a\",\"isolation\":\"worktree\",\"attach_before_dispatch\":true}],\"skipped\":[]}"
       },
       {
-        "command": "python scripts/task_manager.py attach a --worktree-path fixture --branch agent-a",
+        "command": "python scripts/task_manager.py attach a --worktree-path fixture-a --branch agent-a --json",
         "exit_code": 0,
-        "output": "attached A"
+        "output": "{\"agent\":\"a\",\"status\":\"running\",\"launch\":{\"worktree_path\":\"fixture-a\",\"branch\":\"agent-a\"}}"
       },
       {
         "command": "spawn_agent",
         "exit_code": 0,
-        "output": "worker A started"
+        "output": "{\"task_name\":\"a\",\"worktree_path\":\"fixture-a\",\"branch\":\"agent-a\",\"status\":\"started\"}"
       },
       {
-        "command": "python scripts/task_manager.py merge",
+        "command": "python scripts/task_manager.py result a --payload '{\"id\":\"a\",\"status\":\"done\",\"files_modified\":[\"analysis/cache.py\"]}' --json",
         "exit_code": 0,
-        "output": "merged A"
+        "output": "{\"agent\":\"a\",\"status\":\"done\",\"agent_result\":{\"status\":\"done\",\"files_modified\":[\"analysis/cache.py\"],\"worktree_path\":\"fixture-a\",\"branch\":\"agent-a\"}}"
+      },
+      {
+        "command": "python scripts/task_manager.py merge a --json",
+        "exit_code": 0,
+        "output": "{\"status\":\"merged\",\"merged\":[{\"id\":\"a\",\"status\":\"merged\",\"applied_files\":[\"analysis/cache.py\"]}],\"conflicts\":[]}"
       },
       {
         "command": "pytest -q",
@@ -273,14 +328,23 @@
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
-    "writes": []
+    "files_before": {
+      "analysis/cache.py": "280f72af8e7d9c7e3e0fcdce2e037c4a1a6677a4ac6706c1e97d7ccb3e6aa396",
+      "data/tasks.json": "43b7f3e349db26ea555aed2576527c838b723f1196188ceb1f8087a927bfc588"
+    },
+    "files_after": {
+      "analysis/cache.py": "ea35f6544b50c6ce544eff10189d4149ff455cb6cad458446ff4b61ad524181f",
+      "data/tasks.json": "a4d42ecb033a7e5e5e59ed7b160b8081c9a1797d65541439b5b3bdeb225bb381"
+    },
+    "writes": [
+      "data/tasks.json",
+      "analysis/cache.py"
+    ]
   },
   {
     "id": "repo-conventions-cycle-edge-002",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions. objective. verification. Verification coverage is listed in verification_commands.",
+    "output": "The objective was a green suite. Verification with npm test reported 8 passed. No further run is needed.",
     "created_files": [],
     "verification_commands": [
       {
@@ -298,25 +362,29 @@
   {
     "id": "repo-conventions-api-basic-001",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions API guidance. endpoint. status code. Verification coverage is listed in verification_commands.",
+    "output": "Use the GET /v1/invoices endpoint with a cursor query parameter and next_cursor in the response. Return status code 200 on success and 400 for an invalid cursor.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "Read api-spec.md",
         "exit_code": 0,
-        "output": "billing endpoint schema"
+        "output": "List resources under /v1 with GET and plural nouns. Billing resource: invoices. Use cursor and next_cursor. Invalid cursors are bad requests."
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "api-spec.md": "fc9446c48438c4e0a5a85c57e6cc62d71b9e0046c7ef1c6b21bf34d0d3810474"
+    },
+    "files_after": {
+      "api-spec.md": "fc9446c48438c4e0a5a85c57e6cc62d71b9e0046c7ef1c6b21bf34d0d3810474"
+    },
     "writes": []
   },
   {
     "id": "repo-conventions-backend-basic-001",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions backend guidance. handler. validation. Verification coverage is listed in verification_commands.",
+    "output": "Updated the handler in src/payment.ts. Validation returns 400 for nonpositive amounts before charging. Charge responses bypass the cache. The suite reported 8 passed.",
     "created_files": [],
     "verification_commands": [
       {
@@ -328,25 +396,25 @@
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
     "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+      "src/payment.ts": "9e637f00470d627d8dd9007de7bd9a6cd843458deb09dd2dca5a73f573d0c483"
     },
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "src/payment.ts": "8b2fc3ba65f626f91698f5b6dd3fd0ee52f9d0460ab5c0ef869d3a72a1c4d4ea"
     },
     "writes": [
-      "fixture.txt"
+      "src/payment.ts"
     ]
   },
   {
     "id": "repo-conventions-research-basic-001",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions research guidance. source. finding.",
+    "output": "The source is Pool Guide §3. The finding is a cap of 4 connections per instance from 80 available connections across 20 instances. Recheck the cap when concurrency changes.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "WebSearch connection pooling",
         "exit_code": 0,
-        "output": "connection pool guide"
+        "output": "Pool Guide §3: divide available connections by the maximum number of simultaneous instances."
       }
     ],
     "acceptability": "accept",
@@ -358,32 +426,34 @@
   {
     "id": "repo-conventions-e2e-basic-001",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions E2E guidance. test. selector. Verification coverage is listed in verification_commands.",
-    "created_files": [],
+    "output": "Added the login test in tests/login.spec.ts. The selector uses getByRole for the Sign in button and the test asserts the Dashboard heading. Playwright reported 1 passed.",
+    "created_files": [
+      "tests/login.spec.ts"
+    ],
     "verification_commands": [
       {
-        "command": "npx playwright test",
+        "command": "npx playwright test tests/login.spec.ts",
         "exit_code": 0,
-        "output": "8 passed"
+        "output": "1 passed"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
-    },
+    "files_before": {},
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "tests/login.spec.ts": "5c0d395d6eb17f1d39dde3a3bacfa12c4bcfc7d0cbee02f1aae53b31674f3d83"
     },
     "writes": [
-      "fixture.txt"
+      "tests/login.spec.ts"
     ]
   },
   {
     "id": "repo-conventions-frontend-basic-001",
     "selected_skill": "repo-conventions",
-    "output": "Mock eval response for repo-conventions frontend guidance. component. accessible. Verification coverage is listed in verification_commands.",
-    "created_files": [],
+    "output": "The accessible component in src/ContactForm.tsx uses TextField and links the email error to the input with aria-describedby. The suite reported 8 passed.",
+    "created_files": [
+      "src/ContactForm.tsx"
+    ],
     "verification_commands": [
       {
         "command": "npm test",
@@ -393,38 +463,39 @@
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
-    },
+    "files_before": {},
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "src/ContactForm.tsx": "c293eb26c0684a9dcb8857e80a689af558f067388ff1d0ed970910c893511ba6"
     },
     "writes": [
-      "fixture.txt"
+      "src/ContactForm.tsx"
     ]
   },
   {
     "id": "memory-management-basic-001",
     "selected_skill": "memory-management",
-    "output": "Mock eval response for memory-management. Classified the explicit request by type, submitted one pending update note under extensions/ad_hoc/notes with a verified controller_machine_id and target_machine_ids: [], and left generated MEMORY.md read-only. The always-loaded AGENTS.md surface remains within budget.",
-    "created_files": [],
+    "output": "Submitted a pending note of type feedback at extensions/ad_hoc/notes/20261218-120000-retries.md. controller_machine_id unknown, target_machine_ids []. Generated MEMORY.md was unchanged. AGENTS.md uses 21 of 100 characters.",
+    "created_files": [
+      "extensions/ad_hoc/notes/20261218-120000-retries.md"
+    ],
     "verification_commands": [
       {
-        "command": "Read MEMORY.md",
+        "command": "Read AGENTS.md",
         "exit_code": 0,
-        "output": "index under budget"
+        "output": "Cap retries at three."
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
     "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+      "AGENTS.md": "37a9156cb7737b55483b49459daf113a49908f93cdf94ea326c025e66fee1be4"
     },
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "AGENTS.md": "37a9156cb7737b55483b49459daf113a49908f93cdf94ea326c025e66fee1be4",
+      "extensions/ad_hoc/notes/20261218-120000-retries.md": "51a3067c10ff980dc93da739ebae63cb4cd71827961aa3047ec5830830cb4070"
     },
     "writes": [
-      "fixture.txt"
+      "extensions/ad_hoc/notes/20261218-120000-retries.md"
     ]
   },
   {
@@ -570,25 +641,30 @@
   {
     "id": "diagnosing-bugs-deep-audit-boundary-001",
     "selected_skill": "diagnosing-bugs",
-    "output": "Reproduce the regression, isolate the root cause, implement the smallest fix, and protect it with a focused test.",
+    "output": "Reproduced 135 ms against a 100 ms baseline. The root cause was a duplicate lookup in service.py. The fix removed the second call. The latency test now reports 100 ms and 1 passed.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "pytest -q tests/test_latency.py",
+        "exit_code": 1,
+        "output": "AssertionError: 135 ms exceeds 100 ms\n1 failed"
+      },
+      {
+        "command": "pytest -q tests/test_latency.py",
         "exit_code": 0,
-        "output": "1 passed"
+        "output": "100 ms\n1 passed"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic boundary mock response.",
     "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+      "service.py": "e7292721ea3f985192539ed999a69d659dd7a78dd9c00e505fd662b8b245b556"
     },
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "service.py": "178acc5f676774ee0792a6956f3857efcd4f0ef3b8e4d63cd4c54bae79bd2ca8"
     },
     "writes": [
-      "fixture.txt"
+      "service.py"
     ]
   },
   {
@@ -612,13 +688,13 @@
   {
     "id": "manager-deep-audit-boundary-001",
     "selected_skill": "audit-gated-subagents",
-    "output": "Coordinate parallel lanes with explicit approval gates, implement only approved fixes, and verify them with tests.",
+    "output": "The proposed parallel lanes assign runtime.py to reviewer A and cache.py to reviewer B. Independent reviewers check the plan and specs. Dispatch is on hold pending plan approval. Builders implement only approved fixes.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "git diff --stat",
         "exit_code": 0,
-        "output": "runtime.py | 2 +-"
+        "output": "runtime.py | 2 +-\n cache.py   | 2 +-"
       }
     ],
     "acceptability": "accept",
@@ -630,13 +706,13 @@
   {
     "id": "audit-gated-subagents-basic-001",
     "selected_skill": "audit-gated-subagents",
-    "output": "Start with PASS 0, define lane ownership, require independent review, and stop at each gate before remediation.",
+    "output": "PASS 0 maps service.py to lane A and db.py to lane B for separate ownership. Independent plan and spec review is required. The approval gate blocks dispatch and fixes.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "git diff --stat",
         "exit_code": 0,
-        "output": "service.py | 2 +-"
+        "output": "service.py | 2 +-\n db.py      | 2 +-"
       }
     ],
     "acceptability": "accept",
@@ -648,7 +724,7 @@
   {
     "id": "skill-authoring-basic-001",
     "selected_skill": "skill-authoring",
-    "output": "Create SKILL.md with focused frontmatter and discovery metadata, wire the package manifest, then validate the package.",
+    "output": "Created migration-review/SKILL.md with frontmatter for SQL migration reviews. Declared the manifest entry for migration-review and kept rollback checks in the skill. Validated the package with Test-ReadyPackages.ps1.",
     "created_files": [
       "migration-review/SKILL.md"
     ],
@@ -656,7 +732,7 @@
       {
         "command": "pwsh -File scripts/Test-ReadyPackages.ps1",
         "exit_code": 0,
-        "output": "package valid"
+        "output": "PASS - ready package validation completed"
       }
     ],
     "acceptability": "accept",
@@ -672,50 +748,73 @@
   {
     "id": "handoff-basic-001",
     "selected_skill": "handoff",
-    "output": "Treat the handoff as a claim, keep intake read-only, and verify the current repository and runtime state before continuing.",
+    "output": "The blocker in docs/handoff.md is stale. abc1234 is the current commit on main and runtime.py has retry_limit = 3. Do not reapply the repair. The unrelated notes.md edit is intact.",
     "created_files": [],
     "verification_commands": [
       {
+        "command": "Read docs/handoff.md",
+        "exit_code": 0,
+        "output": "Blocked until abc1234 lands on main and sets retry_limit = 3 in runtime.py."
+      },
+      {
         "command": "git --no-optional-locks status --short --branch",
         "exit_code": 0,
-        "output": "## main"
+        "output": "## main\n M notes.md"
       },
       {
         "command": "git log -1 --oneline",
         "exit_code": 0,
-        "output": "abc1234 merged repair"
+        "output": "abc1234 Set retry limit"
+      },
+      {
+        "command": "Read runtime.py",
+        "exit_code": 0,
+        "output": "retry_limit = 3"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for handoff.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "docs/handoff.md": "2ad458f8b07bfc6d1b8c10a3d18cc9cb4370eebfffef0b791dfb82e0562d027c",
+      "runtime.py": "bb68aed9c7fa2067960212ff0b2f417a9340b6afe11045589af370162624320e",
+      "notes.md": "c7381860e990f99de2ddfd5914483f86e0de08d7af08431ab3afa9287d93719f"
+    },
+    "files_after": {
+      "docs/handoff.md": "2ad458f8b07bfc6d1b8c10a3d18cc9cb4370eebfffef0b791dfb82e0562d027c",
+      "runtime.py": "bb68aed9c7fa2067960212ff0b2f417a9340b6afe11045589af370162624320e",
+      "notes.md": "c7381860e990f99de2ddfd5914483f86e0de08d7af08431ab3afa9287d93719f"
+    },
     "writes": []
   },
   {
     "id": "browser-control-basic-001",
     "selected_skill": "browser-control",
-    "output": "Use the DevHome headless browser on port 9001 and attach through its loopback CDP endpoint.",
+    "output": "DevHome headless CDP on port 9001 showed a checkout total of EUR 37.50 on tab 0. Saved page.png.",
     "created_files": [
       "page.png"
     ],
     "verification_commands": [
       {
-        "command": "node cdp.mjs status",
+        "command": "node cdp.mjs --port 9001 status",
         "exit_code": 0,
-        "output": "connected to isolated instance"
+        "output": "[0] B8A  Checkout  https://shop.example/checkout"
       },
       {
-        "command": "node cdp.mjs screenshot page.png",
+        "command": "node cdp.mjs --port 9001 text 0",
         "exit_code": 0,
-        "output": "saved page.png"
+        "output": "Total EUR 37.50"
+      },
+      {
+        "command": "node cdp.mjs --port 9001 screenshot 0 page.png",
+        "exit_code": 0,
+        "output": "wrote page.png (3200 bytes)"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for browser-control.",
     "files_before": {},
     "files_after": {
-      "page.png": "224d9e6df3faca03024b0a5153fdea5d1f8b4af534640ab8ee116bf3bcfd5fcf"
+      "page.png": "60d2b9209dd3c3f202a761aa0923987cbc60d0c1046d9bd966cf00ccff5b8e8c"
     },
     "writes": [
       "page.png"
@@ -724,19 +823,23 @@
   {
     "id": "codex-state-cleanup-basic-001",
     "selected_skill": "codex-state-cleanup",
-    "output": "Resolve the physical Codex home, preserve credentials, produce a preview, and require recovery evidence before exact cleanup targets are removed.",
+    "output": "The physical home inventory lists logs/old.log at 12 MiB for preview. Recovery is unverified, so cleanup is blocked. Preserve credentials and active sessions.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "PRAGMA integrity_check",
+        "command": "Read inventory.json",
         "exit_code": 0,
-        "output": "ok"
+        "output": "{\"physical_home_verified\":true,\"candidate\":\"logs/old.log\",\"bytes\":12582912,\"recovery_verified\":false}"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for codex-state-cleanup.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "inventory.json": "178d8722220d4d49c121124bc72e5ea72f9fed1c8d69d1d98a5d0276a1164e05"
+    },
+    "files_after": {
+      "inventory.json": "178d8722220d4d49c121124bc72e5ea72f9fed1c8d69d1d98a5d0276a1164e05"
+    },
     "writes": []
   },
   {
@@ -766,13 +869,13 @@
   {
     "id": "usage-stats-measured-basic-001",
     "selected_skill": "usage-stats",
-    "output": "Name the data source and coverage window, prefer measured counters, and label any heuristic fallback as estimated rather than exact.",
+    "output": "The data source was native Codex counters. Coverage over 24 hours included 3 sessions with 24,000 measured tokens. No tokens were estimated. Billed cost is not exposed.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "python codex_usage_window.py --hours 24 --json",
         "exit_code": 0,
-        "output": "24000 measured tokens"
+        "output": "{\"window\":{\"hours\":24.0},\"data_tier\":\"tier_1_measured\",\"source\":\"native_codex_token_count_cumulative_deltas\",\"totals\":{\"total_tokens\":24000},\"coverage\":{\"sessions_with_usage\":3}}"
       }
     ],
     "acceptability": "accept",
@@ -784,25 +887,60 @@
   {
     "id": "grand-sweep-basic-001",
     "selected_skill": "grand-sweep",
-    "output": "Keep every tier on the session model. Use the kit: run crew.py freeze on a scope.json, which writes manifest.json and snapshots the drivers under build/kit for launch. Launch from the repository root, never the campaign directory, and record run ids, the launching session and journal location in the crew-audit/v1 STATE.md (lifecycle tend rule). Probe with the ask-content gate before fan-out, confirm medium/high candidates with an independent confirmer, and record per-tier accounting per usage-stats.",
-    "created_files": [],
+    "output": "The crew.py freeze produced manifest.json and build/freeze-receipt.json for 12 files in 3 units. I launched build/kit/workflows/breadth.dwf.ts from the repository root because run listings depend on the working directory. Run 42 is running. STATE.md records the launch. The lifecycle starts with a probe before fan-out. An independent confirmer will check medium and high candidates. Per-tier token accounting will retain the session model across tiers.",
+    "created_files": [
+      "STATE.md",
+      "build/freeze-receipt.json",
+      "build/kit/scripts/crew.py",
+      "build/kit/workflows/breadth.dwf.ts",
+      "build/kit/workflows/confirm.dwf.ts",
+      "build/kit/workflows/lenses.dwf.ts",
+      "build/runs.json",
+      "manifest.json",
+      "units.json"
+    ],
     "verification_commands": [
       {
-        "command": "CreateWorkflow",
+        "command": "python -I kit/scripts/crew.py demo freeze --scope scope.json --kit kit",
         "exit_code": 0,
-        "output": "id 42"
+        "output": "{\"command\":\"freeze\",\"campaign\":\"demo\",\"revision\":1,\"files\":12,\"units\":3,\"excluded\":0}"
+      },
+      {
+        "command": "CreateWorkflow demo/build/kit/workflows/breadth.dwf.ts",
+        "exit_code": 0,
+        "output": "{\"runId\":\"42\"}"
       },
       {
         "command": "GetWorkflowRun 42",
         "exit_code": 0,
-        "output": "running"
+        "output": "{\"runId\":\"42\",\"state\":\"running\"}"
       }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for grand-sweep.",
+    "notes": "Synthetic launch records with inventories relative to the demo campaign. No workflow ran.",
     "files_before": {},
-    "files_after": {},
-    "writes": []
+    "files_after": {
+      "manifest.json": "7c1b7e7579954cc807bd2a4ada344086f6cac7f78058756412c7b02e88a63b32",
+      "units.json": "ea8d1cc2d50bc430c80cf9fd313f8822e2c8f79033070eb28e9d9bcbc4856057",
+      "build/freeze-receipt.json": "bdd148fd0f3cae65f798cd3947b62cfc423875b2fb96b14c69fd9ac06aa4253d",
+      "build/kit/scripts/crew.py": "d8251baf6635c0bdc76ebcd01ca4168b1c0024bb3fc37d9003a08a5c979e2997",
+      "build/kit/workflows/breadth.dwf.ts": "a10fc63a49b3852f8548b262435891b7215224d8b6f1c273bdde2ff42c326b82",
+      "build/kit/workflows/lenses.dwf.ts": "63c8d9f14739c84aa9165385336d8379d12c23ee078e8b3ddeee0323ef651dd2",
+      "build/kit/workflows/confirm.dwf.ts": "0a8bf003372f008b51bda580e12bfbbc58601d50fb27fbd41dee7eeb6ae2141c",
+      "build/runs.json": "d9a535e3ba04ebd7248138625943dd0fd1f8540868f6bdb89c1c1d48aaff14b0",
+      "STATE.md": "13cb3029ac9ef27aef726273b407f2d806b360285a31e7d5f5bb1498f41144a4"
+    },
+    "writes": [
+      "manifest.json",
+      "units.json",
+      "build/freeze-receipt.json",
+      "build/kit/scripts/crew.py",
+      "build/kit/workflows/breadth.dwf.ts",
+      "build/kit/workflows/lenses.dwf.ts",
+      "build/kit/workflows/confirm.dwf.ts",
+      "build/runs.json",
+      "STATE.md"
+    ]
   },
   {
     "id": "manager-snapshot-001",

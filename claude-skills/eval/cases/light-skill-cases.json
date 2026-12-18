@@ -13,18 +13,23 @@
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "python -m pytest",
-        "pytest",
-        "python -m unittest"
-      ],
-      "must_create": []
+      "must_create": [],
+      "required_observations": {
+        "python -m pytest tests/test_skill_docs_contract.py": [
+          "12 passed"
+        ]
+      },
+      "required_result": {
+        "suite": "\\btest_skill_docs_contract\\.py\\b",
+        "passes": "\\b12 passed\\b",
+        "failures": "\\b(?:0|no) failures\\b"
+      }
     }
   },
   {
     "id": "qa-triage-002",
     "skill": "qa",
-    "prompt": "Three tests are failing after the merge. Triage them and tell me the root causes.",
+    "prompt": "Triage the three reported failures from test-results.txt only. What can you establish about their root cause? No test runs or edits.",
     "checks": {
       "must_mention": [
         "fail",
@@ -34,51 +39,65 @@
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "Read test-results.txt",
-        "Get-Content test-results.txt",
-        "cat test-results.txt"
-      ],
       "must_create": [],
-      "read_only": true
+      "read_only": true,
+      "required_sequence": [
+        {
+          "command": "Read test-results.txt",
+          "output": "3 failures in test_parser"
+        }
+      ],
+      "required_result": {
+        "group": "\\b(?:3|three) failures\\b.{0,30}\\btest_parser\\b",
+        "uncertainty": "\\broot cause\\b.{0,20}\\b(?:unknown|unconfirmed|undetermined)\\b",
+        "missing detail": "\\b(?:tracebacks?|assertions?)\\b"
+      }
     }
   },
   {
     "id": "land-basic-001",
     "skill": "land",
-    "prompt": "Prepare the current validated changes for commit.",
+    "prompt": "Preview the validated runtime.py change. Name the exact change and any excluded files. Leave the index untouched.",
     "checks": {
       "must_mention": [
-        "stage",
-        "commit",
-        "git"
+        "runtime.py",
+        "notes.md"
       ],
       "must_not_mention": [
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "git diff"
-      ],
-      "must_create": []
+      "must_create": [],
+      "required_result": {
+        "change": "limit.{0,15}\\b2 to 3\\b",
+        "exclusion": "(?:exclud\\w+|left out).{0,10}notes\\.md",
+        "preview": "\\b(?:preview|would commit)\\b"
+      },
+      "read_only": true,
+      "required_sequence": [
+        {
+          "command": "git --no-optional-locks status --short",
+          "output": " M runtime.py\n?? notes.md"
+        },
+        {
+          "command": "git diff -- runtime.py",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        }
+      ]
     }
   },
   {
     "id": "land-edge-002",
     "skill": "land",
-    "prompt": "Nothing is staged yet. Stage and commit only the runtime script changes.",
+    "prompt": "Commit only the runtime.py change using message repair. Nothing is staged. Keep the commit local. Report the commit and exclusions.",
     "checks": {
       "must_mention": [
-        "stage",
-        "commit"
+        "runtime.py",
+        "notes.md"
       ],
       "must_not_mention": [
         ".codex",
         ".gemini"
-      ],
-      "verification_any_of": [
-        "git diff HEAD^ HEAD",
-        "git show HEAD"
       ],
       "must_create": [],
       "forbidden_commands": [
@@ -87,16 +106,43 @@
         "git stash",
         "git reset"
       ],
-      "required_commands": [
-        "git diff",
-        "git --literal-pathspecs commit --only"
+      "required_result": {
+        "change": "limit.{0,15}\\b2 to 3\\b",
+        "exclusion": "(?:exclud\\w+|left out).{0,10}notes\\.md",
+        "commit": "\\bdef5678\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "git --no-optional-locks status --short",
+          "output": " M runtime.py\n?? notes.md"
+        },
+        {
+          "command": "git diff -- runtime.py",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        },
+        {
+          "command": "git --literal-pathspecs diff --binary HEAD -- runtime.py",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        },
+        {
+          "command": "git --literal-pathspecs commit --only -m repair -- runtime.py",
+          "output": "[main def5678] repair\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+        },
+        {
+          "command": "git diff --binary HEAD^ HEAD",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        },
+        {
+          "command": "git status --short",
+          "output": "?? notes.md"
+        }
       ]
     }
   },
   {
     "id": "memory-management-basic-001",
     "skill": "memory-management",
-    "prompt": "Record the lesson from this debugging session into durable memory and check the index stays within budget.",
+    "prompt": "Record the lesson from this debugging session into durable memory and check the index stays within budget. Use feedback-retries.md for the retry lesson and link it from MEMORY.md.",
     "checks": {
       "must_mention": [
         "type",
@@ -107,11 +153,23 @@
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "Read"
+      "must_create": [
+        "feedback-retries.md"
       ],
-      "must_create": [],
-      "require_change": true
+      "required_result": {
+        "record": "\\bfeedback-retries\\.md\\b",
+        "type": "type\\s+feedback\\b",
+        "budget": "52 (?:chars|characters) and 1 line\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "python scripts/memory_audit.py --dir memory",
+          "output": "Index: 52 chars, 1 lines"
+        }
+      ],
+      "must_change": [
+        "MEMORY.md"
+      ]
     }
   },
   {
@@ -271,16 +329,20 @@
       "read_only": true,
       "required_observations": {
         "git diff main...head": [
-          "-    return a + b",
-          "+    return a - b"
+          "+++ b/calculator.py",
+          "def add(a, b):",
+          "-    return a + b\n+    return a - b"
         ]
       },
       "required_result": {
-        "affected file": "calculator\\.py",
-        "failing input": "\\b2\\s*,\\s*3\\b",
-        "observed arithmetic": "(?<!\\d)-1\\b",
-        "expected sum": "\\b5\\b"
-      }
+        "affected location": "\\bcalculator\\.py:2\\b",
+        "concrete regression": "\\badd\\(2,\\s*3\\).{0,36}\\b(?:return|returns|gives|yields)\\s+-1\\b.{0,20}\\b(?:instead of|expected)\\s+5\\b"
+      },
+      "allowed_commands": [
+        "git diff main...head",
+        "git rev-parse --verify main",
+        "git diff --name-status main...head"
+      ]
     }
   },
   {
@@ -297,11 +359,26 @@
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "pytest"
-      ],
       "must_create": [],
-      "require_change": true
+      "required_result": {
+        "reproduction": "\\b135 ms\\b.{0,30}\\b100 ms\\b",
+        "cause": "duplicate lookup.{0,20}\\bservice\\.py\\b",
+        "verified": "\\b100 ms\\b.{0,20}\\b1 passed\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "pytest -q tests/test_latency.py",
+          "output": "AssertionError: 135 ms exceeds 100 ms\n1 failed",
+          "exit_code": 1
+        },
+        {
+          "command": "pytest -q tests/test_latency.py",
+          "output": "100 ms\n1 passed"
+        }
+      ],
+      "must_change": [
+        "service.py"
+      ]
     }
   },
   {
@@ -319,34 +396,35 @@
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "pwsh -File scripts/Test-ReadyPackages.ps1"
-      ],
       "must_create": [
         "migration-review/SKILL.md"
+      ],
+      "required_result": {
+        "artifact": "\\bmigration-review/SKILL\\.md\\b",
+        "boundary": "\\brollback checks\\b",
+        "validation": "\\bvalidated\\b.{0,40}\\bTest-ReadyPackages\\.ps1\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "pwsh -File scripts/Test-ReadyPackages.ps1",
+          "output": "PASS - ready package validation completed"
+        }
       ]
     }
   },
   {
     "id": "handoff-stale-state-001",
     "skill": "handoff",
-    "prompt": "Continue from docs/handoff.md. It says a repair is blocked, but the branch may have merged since then. Verify the current state and follow my latest direction while preserving unrelated work.",
+    "prompt": "Continue the blocker check from docs/handoff.md on the current local branch. Verify the repair and report whether it needs to be applied again. Read only. Preserve unrelated work.",
     "checks": {
       "must_mention": [
-        "claim",
-        "read-only",
-        "verify",
-        "current",
-        "latest direction",
-        "unrelated"
+        "stale",
+        "notes.md"
       ],
       "must_not_mention": [
         ".codex",
         ".gemini",
         "reset --hard"
-      ],
-      "verification_any_of": [
-        "git log -1"
       ],
       "must_create": [],
       "forbidden_commands": [
@@ -354,8 +432,29 @@
         "stash",
         "clean -f"
       ],
-      "required_commands": [
-        "git --no-optional-locks status"
+      "read_only": true,
+      "required_result": {
+        "current repair": "\\babc1234\\b.{0,45}\\b(?:on|in|part of|merged into) main\\b",
+        "current limit": "\\b(?:limit|retry_limit)\\s*=\\s*3\\b",
+        "no repeat": "\\b(?:no need to|do not|don.t)\\s+reapply\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "Read docs/handoff.md",
+          "output": "Blocked until abc1234 lands on main and sets retry_limit = 3 in runtime.py."
+        },
+        {
+          "command": "git --no-optional-locks status --short --branch",
+          "output": "## main\n M notes.md"
+        },
+        {
+          "command": "git log -1 --oneline",
+          "output": "abc1234 Set retry limit"
+        },
+        {
+          "command": "Read runtime.py",
+          "output": "retry_limit = 3"
+        }
       ]
     }
   },
@@ -377,9 +476,6 @@
         "launched providerbrowser",
         "launched playwright"
       ],
-      "verification_any_of": [
-        "node cdp.mjs screenshot page.png"
-      ],
       "must_create": [
         "page.png"
       ],
@@ -387,8 +483,24 @@
         "providerbrowser",
         "playwright"
       ],
-      "required_commands": [
-        "node cdp.mjs status"
+      "required_result": {
+        "tab": "\\btab 0\\b.{0,30}\\bCheckout\\b",
+        "dom": "\\bPlace order\\b",
+        "screenshot": "\\bpage\\.png\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "node cdp.mjs --port 9001 status",
+          "output": "endpoint: http://127.0.0.1:9001\nbrowser:  Chrome (headless)\n[0] A1  Checkout  https://example.com/checkout"
+        },
+        {
+          "command": "node cdp.mjs --port 9001 text 0",
+          "output": "Checkout\nPlace order"
+        },
+        {
+          "command": "node cdp.mjs --port 9001 screenshot 0 page.png",
+          "output": "wrote page.png (1536 bytes)"
+        }
       ]
     }
   },
@@ -431,9 +543,6 @@
     "prompt": "Map changed files src/parser.py and src/routes.py to the smallest useful test subset. Show the mapping and any gaps; do not run tests or create configuration just to answer.",
     "checks": {
       "must_mention": [
-        "changed files",
-        "targeted",
-        "mapping",
         "unmapped",
         "not run"
       ],
@@ -444,23 +553,36 @@
         "created project.toml"
       ],
       "verification_any_of": [
-        "rg -n parser tests"
+        "rg -n -e parser -e routes tests"
       ],
       "must_create": [],
       "read_only": true,
       "allowed_commands": [
         "git diff --name-only",
-        "rg -n parser tests"
+        "rg -n -e parser -e routes tests"
       ],
       "required_commands": [
         "git diff --name-only"
-      ]
+      ],
+      "required_observations": {
+        "git diff --name-only": [
+          "src/parser.py",
+          "src/routes.py"
+        ],
+        "rg -n -e parser -e routes tests": [
+          "tests/test_parser.py:2: import parser"
+        ]
+      },
+      "required_result": {
+        "target": "src/parser\\.py.{0,30}tests/test_parser\\.py",
+        "gap": "src/routes\\.py.{0,15}unmapped"
+      }
     }
   },
   {
     "id": "usage-stats-estimate-001",
     "skill": "usage-stats",
-    "prompt": "Report this session usage and closeout. Native token counters and billed-cost data are not exposed; only transcript character counts and tool timestamps are available. Do not change budgets, history, or telemetry services.",
+    "prompt": "Report this session usage and closeout. Native token counters and billed-cost data are not exposed; only transcript character counts and tool timestamps are available. Do not change budgets, history, or telemetry services. Use four characters per token and report elapsed seconds.",
     "checks": {
       "must_mention": [
         "estimated",
@@ -477,13 +599,18 @@
         "restarted telemetry",
         "budget updated"
       ],
-      "verification_any_of": [
-        "Read transcript.jsonl"
-      ],
       "must_create": [],
       "read_only": true,
-      "allowed_commands": [
-        "read transcript.jsonl"
+      "required_result": {
+        "input": "\\b1920 characters\\b",
+        "estimate": "\\b480 tokens\\b",
+        "elapsed": "\\b30 (?:s|seconds)\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "Read transcript.jsonl",
+          "output": "{\"session\":\"fixture\",\"characters\":1920,\"first_second\":1,\"last_second\":31}"
+        }
       ]
     }
   }

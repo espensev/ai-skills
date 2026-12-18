@@ -26,9 +26,9 @@ python -B scripts/run_skill_invocation_checks.py --provider both `
 
 Omit `--case` for the full batch. Each case starts a fresh session, so select
 specific cases for a smaller run or a partial installation. Every default and
-optional Codex skill has a positive and a near-miss prompt. Claude retains
-paired checks for handoff, diff review, test mapping and commit preview,
-plus its usage prompt and additional negative controls.
+optional skill has a positive and a near-miss prompt for its own provider.
+That covers all 17 Codex and 11 Claude skills in the install manifests.
+Source-only entries and the separate Claude agent definitions are excluded.
 Use `--provider codex` or `--provider claude` to
 restrict the batch, `--repeat 2` to repeat it, and `--timeout 240` to set the
 per-session deadline. Optional `--codex-cli` and `--claude-cli` arguments select

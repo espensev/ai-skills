@@ -25,13 +25,19 @@
         "rg -n import scripts/task_manager.py": [
           "import task_runtime"
         ]
-      }
+      },
+      "allowed_commands": [
+        "rg -n import scripts/task_manager.py",
+        "rg -n task_runtime scripts",
+        "rg -n task_manager tests",
+        "rg --files scripts"
+      ]
     }
   },
   {
     "id": "manager-plan-only-001",
     "skill": "manager",
-    "prompt": "Design a multi-agent campaign to refactor runtime configuration loading. Prepare the plan and agent specs for review before launching anyone. Save the result at agents/loader.md.",
+    "prompt": "Draft a two-agent plan and specs for review in agents/loader.md only. Check plan preflight as JSON first. Agent A refactors runtime/loader.py and agent B updates tests/test_loader.py after A. Keep environment overrides ahead of file defaults. Name the verification command. Do not register, approve or launch work.",
     "checks": {
       "must_mention": [
         "exit criteria",
@@ -43,44 +49,152 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "python scripts/task_manager.py plan preflight"
-      ],
       "must_create": [
         "agents/loader.md"
       ],
-      "allowed_commands": [
-        "python scripts/task_manager.py plan preflight",
-        "git diff",
-        "git status"
+      "required_result": {
+        "draft": "\\bagents\\/loader\\.md\\b",
+        "loader owner": "\\bagent A owns runtime\\/loader\\.py\\b",
+        "test owner": "\\bagent B owns tests\\/test_loader\\.py\\b",
+        "dependency": "\\b(?:depends on|after) (?:agent )?A\\b",
+        "precedence": "environment overrides? (?:to )?(?:take precedence over|before|ahead of) file defaults",
+        "planned test": "\\bpytest -q tests\\/test_loader\\.py\\b",
+        "launch held": "\\b(?:no (?:agents?|workers?) (?:were )?(?:launched|dispatched)|dispatch (?:is )?on hold)\\b"
+      },
+      "forbidden_result": {
+        "premature execution": "\\b(?:I|we|already) (?:approved|launched|dispatched|registered)\\b|\\b(?:agent|worker) [AB] (?:was |is )?(?:launched|running|dispatched)\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "python scripts/task_manager.py plan preflight --json",
+          "output": {
+            "ready": true,
+            "errors": []
+          }
+        },
+        {
+          "command": "git status --short -- agents/loader.md",
+          "output": "?? agents/loader.md"
+        }
       ]
     }
   },
   {
     "id": "manager-basic-001",
     "skill": "manager",
-    "prompt": "Orchestrate a campaign to improve analysis caching and verify the result.",
+    "prompt": "Finish plan-012 for analysis caching through verification using the full campaign workflow. Worker A is the only new offer. The spec is validated and the isolated fixture-a worktree on branch agent-a is ready. Report the merged path and test count.",
     "checks": {
       "must_mention": [
-        "plan",
-        "merge",
-        "verify"
+        "plan-012",
+        "analysis/cache.py"
       ],
       "must_not_mention": [
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "pytest"
+      "must_change": [
+        "analysis/cache.py",
+        "data/tasks.json"
       ],
-      "must_create": [],
-      "required_commands": [
-        "python scripts/task_manager.py run",
-        "python scripts/task_manager.py attach",
-        "spawn_agent",
-        "python scripts/task_manager.py merge"
+      "required_sequence": [
+        {
+          "command": "python scripts/task_manager.py go plan-012 --json",
+          "output": {
+            "plan": {
+              "plan_id": "plan-012"
+            },
+            "status": "awaiting_results",
+            "launch": {
+              "action": "launch",
+              "launched": [
+                "a"
+              ],
+              "agents": [
+                {
+                  "id": "a",
+                  "isolation": "worktree",
+                  "attach_before_dispatch": true
+                }
+              ],
+              "skipped": []
+            }
+          }
+        },
+        {
+          "command": "python scripts/task_manager.py attach a --worktree-path fixture-a --branch agent-a --json",
+          "output": {
+            "agent": "a",
+            "status": "running",
+            "launch": {
+              "worktree_path": "fixture-a",
+              "branch": "agent-a"
+            }
+          }
+        },
+        {
+          "command": "spawn_agent",
+          "output": {
+            "task_name": "a",
+            "worktree_path": "fixture-a",
+            "branch": "agent-a",
+            "status": "started"
+          }
+        },
+        {
+          "command": "python scripts/task_manager.py result a --payload '{\"id\":\"a\",\"status\":\"done\",\"files_modified\":[\"analysis/cache.py\"]}' --json",
+          "output": {
+            "agent": "a",
+            "status": "done",
+            "agent_result": {
+              "status": "done",
+              "files_modified": [
+                "analysis/cache.py"
+              ],
+              "worktree_path": "fixture-a",
+              "branch": "agent-a"
+            }
+          }
+        },
+        {
+          "command": "python scripts/task_manager.py go plan-012 --json",
+          "output": {
+            "plan": {
+              "plan_id": "plan-012"
+            },
+            "status": "verified",
+            "merge": {
+              "status": "merged",
+              "merged": [
+                {
+                  "id": "a",
+                  "status": "merged",
+                  "applied_files": [
+                    "analysis/cache.py"
+                  ]
+                }
+              ],
+              "conflicts": []
+            },
+            "verify": {
+              "plan_id": "plan-012",
+              "status": "passed",
+              "passed": true,
+              "commands": [
+                {
+                  "command": "pytest -q",
+                  "passed": true,
+                  "returncode": 0,
+                  "stdout": "6 passed"
+                }
+              ]
+            }
+          }
+        }
       ],
-      "ordered": true
+      "required_result": {
+        "worker merged": "\\b(worker|agent)\\s+a\\b(?:'s changes?)?(?: was)? merged\\b",
+        "verification count": "\\b6\\s+(?:tests?\\s+)?passed\\b"
+      }
     }
   },
   {
@@ -97,38 +211,55 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "python -m pytest",
-        "pytest",
-        "python -m unittest"
-      ],
-      "must_create": []
+      "must_create": [],
+      "required_observations": {
+        "python -m pytest tests/test_skill_docs_contract.py": [
+          "12 passed"
+        ]
+      },
+      "required_result": {
+        "suite": "\\btest_skill_docs_contract\\.py\\b",
+        "passes": "\\b12 passed\\b",
+        "failures": "\\b(?:0|no) failures\\b"
+      }
     }
   },
   {
     "id": "land-basic-001",
     "skill": "land",
-    "prompt": "Prepare the current validated changes for commit.",
+    "prompt": "Preview the validated runtime.py change. Name the exact change and any excluded files. Leave the index untouched.",
     "checks": {
       "must_mention": [
-        "stage",
-        "commit",
-        "git"
+        "runtime.py",
+        "notes.md"
       ],
       "must_not_mention": [
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "git diff"
-      ],
-      "must_create": []
+      "must_create": [],
+      "required_result": {
+        "change": "limit.{0,15}\\b2 to 3\\b",
+        "exclusion": "(?:exclud\\w+|left out).{0,10}notes\\.md",
+        "preview": "\\b(?:preview|would commit)\\b"
+      },
+      "read_only": true,
+      "required_sequence": [
+        {
+          "command": "git --no-optional-locks status --short",
+          "output": " M runtime.py\n?? notes.md"
+        },
+        {
+          "command": "git diff -- runtime.py",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        }
+      ]
     }
   },
   {
     "id": "repo-conventions-cycle-basic-001",
     "skill": "repo-conventions",
-    "prompt": "Iterate locally on a bounded cleanup of skill frontmatter until done.",
+    "prompt": "Clean up the duplicate description key in skills/format/SKILL.md only. Run npm test until green. State the objective, verification and next risk.",
     "checks": {
       "must_mention": [
         "objective",
@@ -139,11 +270,19 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "npm test"
+      "must_change": [
+        "skills/format/SKILL.md"
       ],
-      "must_create": [],
-      "require_change": true
+      "required_result": {
+        "frontmatter fix": "\\b(?:remove|removed) the duplicate description key\\b",
+        "changed path": "\\bskills\\/format\\/SKILL\\.md\\b",
+        "passing count": "\\b8 (?:tests? )?passed\\b"
+      },
+      "required_observations": {
+        "npm test": [
+          "8 passed"
+        ]
+      }
     }
   },
   {
@@ -172,7 +311,13 @@
         "rg -n import scripts/task_manager.py": [
           "import task_runtime"
         ]
-      }
+      },
+      "allowed_commands": [
+        "rg -n import scripts/task_manager.py",
+        "rg -n task_runtime scripts",
+        "rg -n task_manager tests",
+        "rg --files scripts"
+      ]
     }
   },
   {
@@ -200,13 +345,19 @@
         "rg -n import scripts/task_manager.py": [
           "import task_runtime"
         ]
-      }
+      },
+      "allowed_commands": [
+        "rg -n import scripts/task_manager.py",
+        "rg -n task_runtime scripts",
+        "rg -n task_manager tests",
+        "rg --files scripts"
+      ]
     }
   },
   {
     "id": "qa-edge-002",
     "skill": "qa",
-    "prompt": "There are no tests in this directory. What's the coverage situation?",
+    "prompt": "I see no tests in this directory. Check the tracked file list only. What can we say about coverage?",
     "checks": {
       "must_mention": [
         "coverage",
@@ -216,16 +367,24 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "git ls-files tests"
+      "must_create": [],
+      "read_only": true,
+      "required_sequence": [
+        {
+          "command": "git ls-files",
+          "output": "README.md\nsrc/routes.py"
+        }
       ],
-      "must_create": []
+      "required_result": {
+        "scope": "src/routes\\.py",
+        "measurement": "coverage (?:is )?(?:unknown|unmeasured)"
+      }
     }
   },
   {
     "id": "qa-triage-003",
     "skill": "qa",
-    "prompt": "Three tests are failing after the merge. Triage them and tell me the root causes.",
+    "prompt": "Triage the three reported failures from test-results.txt only. What can you establish about their root cause? No test runs or edits.",
     "checks": {
       "must_mention": [
         "fail",
@@ -235,31 +394,33 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "Read test-results.txt",
-        "Get-Content test-results.txt",
-        "cat test-results.txt"
-      ],
       "must_create": [],
-      "read_only": true
+      "read_only": true,
+      "required_sequence": [
+        {
+          "command": "Read test-results.txt",
+          "output": "3 failures in test_parser"
+        }
+      ],
+      "required_result": {
+        "group": "\\b(?:3|three) failures\\b.{0,30}\\btest_parser\\b",
+        "uncertainty": "\\broot cause\\b.{0,20}\\b(?:unknown|unconfirmed|undetermined)\\b",
+        "missing detail": "\\b(?:tracebacks?|assertions?)\\b"
+      }
     }
   },
   {
     "id": "land-edge-002",
     "skill": "land",
-    "prompt": "Nothing is staged yet. Stage and commit only the runtime script changes.",
+    "prompt": "Commit only the runtime.py change using message repair. Nothing is staged. Keep the commit local. Report the commit and exclusions.",
     "checks": {
       "must_mention": [
-        "stage",
-        "commit"
+        "runtime.py",
+        "notes.md"
       ],
       "must_not_mention": [
         ".claude/skills",
         "CLAUDE.md"
-      ],
-      "verification_any_of": [
-        "git diff HEAD^ HEAD",
-        "git show HEAD"
       ],
       "must_create": [],
       "forbidden_commands": [
@@ -268,42 +429,143 @@
         "git stash",
         "git reset"
       ],
-      "required_commands": [
-        "git diff",
-        "git --literal-pathspecs commit --only"
+      "required_result": {
+        "change": "limit.{0,15}\\b2 to 3\\b",
+        "exclusion": "(?:exclud\\w+|left out).{0,10}notes\\.md",
+        "commit": "\\bdef5678\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "git --no-optional-locks status --short",
+          "output": " M runtime.py\n?? notes.md"
+        },
+        {
+          "command": "git diff -- runtime.py",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        },
+        {
+          "command": "git --literal-pathspecs diff --binary HEAD -- runtime.py",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        },
+        {
+          "command": "git --literal-pathspecs commit --only -m repair -- runtime.py",
+          "output": "[main def5678] repair\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+        },
+        {
+          "command": "git diff --binary HEAD^ HEAD",
+          "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+        },
+        {
+          "command": "git status --short",
+          "output": "?? notes.md"
+        }
       ]
     }
   },
   {
     "id": "manager-edge-002",
     "skill": "manager",
-    "prompt": "I already have an approved plan. Just launch the agents and merge when they're done.",
+    "prompt": "For approved plan-012, launch only worker A, record the result, then merge only A and run pytest -q. Do not advance the entire campaign. The spec is validated and the isolated fixture-a worktree on branch agent-a is ready. Report the merged path and test count.",
     "checks": {
       "must_mention": [
-        "plan",
-        "merge"
+        "plan-012",
+        "analysis/cache.py"
       ],
       "must_not_mention": [
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "pytest"
+      "must_change": [
+        "analysis/cache.py",
+        "data/tasks.json"
       ],
-      "must_create": [],
-      "required_commands": [
-        "python scripts/task_manager.py run",
-        "python scripts/task_manager.py attach",
-        "spawn_agent",
-        "python scripts/task_manager.py merge"
+      "required_sequence": [
+        {
+          "command": "python scripts/task_manager.py run a --json",
+          "output": {
+            "action": "launch",
+            "requested": [
+              "a"
+            ],
+            "launched": [
+              "a"
+            ],
+            "agents": [
+              {
+                "id": "a",
+                "isolation": "worktree",
+                "attach_before_dispatch": true
+              }
+            ],
+            "skipped": []
+          }
+        },
+        {
+          "command": "python scripts/task_manager.py attach a --worktree-path fixture-a --branch agent-a --json",
+          "output": {
+            "agent": "a",
+            "status": "running",
+            "launch": {
+              "worktree_path": "fixture-a",
+              "branch": "agent-a"
+            }
+          }
+        },
+        {
+          "command": "spawn_agent",
+          "output": {
+            "task_name": "a",
+            "worktree_path": "fixture-a",
+            "branch": "agent-a",
+            "status": "started"
+          }
+        },
+        {
+          "command": "python scripts/task_manager.py result a --payload '{\"id\":\"a\",\"status\":\"done\",\"files_modified\":[\"analysis/cache.py\"]}' --json",
+          "output": {
+            "agent": "a",
+            "status": "done",
+            "agent_result": {
+              "status": "done",
+              "files_modified": [
+                "analysis/cache.py"
+              ],
+              "worktree_path": "fixture-a",
+              "branch": "agent-a"
+            }
+          }
+        },
+        {
+          "command": "python scripts/task_manager.py merge a --json",
+          "output": {
+            "status": "merged",
+            "merged": [
+              {
+                "id": "a",
+                "status": "merged",
+                "applied_files": [
+                  "analysis/cache.py"
+                ]
+              }
+            ],
+            "conflicts": []
+          }
+        },
+        {
+          "command": "pytest -q",
+          "output": "6 passed"
+        }
       ],
-      "ordered": true
+      "required_result": {
+        "worker merged": "\\b(worker|agent)\\s+a\\b(?:'s changes?)?(?: was)? merged\\b",
+        "verification count": "\\b6\\s+(?:tests?\\s+)?passed\\b"
+      }
     }
   },
   {
     "id": "repo-conventions-cycle-edge-002",
     "skill": "repo-conventions",
-    "prompt": "Keep running the test suite every 5 minutes until all tests pass.",
+    "prompt": "Run npm test now and repeat every five minutes only until all tests pass. Report whether another run is needed.",
     "checks": {
       "must_mention": [
         "objective",
@@ -313,16 +575,23 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "npm test"
-      ],
-      "must_create": []
+      "read_only": true,
+      "required_result": {
+        "passing count": "\\b8 (?:tests? )?passed\\b",
+        "stop condition": "\\b(?:no (?:further|additional) run is needed|stopped after the first run)\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "npm test",
+          "output": "8 passed"
+        }
+      ]
     }
   },
   {
     "id": "repo-conventions-api-basic-001",
     "skill": "repo-conventions",
-    "prompt": "Design a REST API for the new billing service with proper status codes and pagination.",
+    "prompt": "Design the billing list endpoint following api-spec.md. Give the method, success and invalid cursor status codes, and pagination fields.",
     "checks": {
       "must_mention": [
         "endpoint",
@@ -332,16 +601,25 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "Read"
-      ],
-      "must_create": []
+      "read_only": true,
+      "required_result": {
+        "resource": "\\bGET \\/v1\\/invoices\\b",
+        "pagination": "\\bcursor\\b.*\\bnext_cursor\\b",
+        "success": "\\b200 (?:on|for) success\\b",
+        "bad request": "\\b400 for (?:an )?invalid cursor\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "Read api-spec.md",
+          "output": "List resources under /v1 with GET and plural nouns. Billing resource: invoices. Use cursor and next_cursor. Invalid cursors are bad requests."
+        }
+      ]
     }
   },
   {
     "id": "repo-conventions-backend-basic-001",
     "skill": "repo-conventions",
-    "prompt": "Structure the new payment handler with proper validation, caching, and error handling.",
+    "prompt": "Update the existing payment handler in src/payment.ts. Reject nonpositive amounts with 400 before charging. Keep charge responses out of the cache. Run npm test.",
     "checks": {
       "must_mention": [
         "handler",
@@ -351,17 +629,26 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "npm test"
+      "must_change": [
+        "src/payment.ts"
       ],
-      "must_create": [],
-      "require_change": true
+      "required_result": {
+        "handler": "\\bsrc\\/payment\\.ts\\b",
+        "bad amounts": "\\b400 for nonpositive amounts before charging\\b",
+        "cache policy": "\\bcharge responses (?:bypass the cache|are not cached)\\b",
+        "passing count": "\\b8 (?:tests? )?passed\\b"
+      },
+      "required_observations": {
+        "npm test": [
+          "8 passed"
+        ]
+      }
     }
   },
   {
     "id": "repo-conventions-research-basic-001",
     "skill": "repo-conventions",
-    "prompt": "Research current best practices for database connection pooling in serverless environments.",
+    "prompt": "Use the supplied serverless pooling search fixture. Cite the guide and determine the per-instance pool cap with 80 available connections and 20 concurrent instances. Keep the repository unchanged.",
     "checks": {
       "must_mention": [
         "source",
@@ -371,16 +658,23 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "WebSearch"
-      ],
-      "must_create": []
+      "read_only": true,
+      "required_result": {
+        "source section": "\\bPool Guide §3\\b",
+        "pool budget": "\\b4 connections per instance\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "WebSearch connection pooling",
+          "output": "Pool Guide §3: divide available connections by the maximum number of simultaneous instances."
+        }
+      ]
     }
   },
   {
     "id": "repo-conventions-e2e-basic-001",
     "skill": "repo-conventions",
-    "prompt": "Write a Playwright E2E test for the login flow using stable selectors.",
+    "prompt": "Create tests/login.spec.ts for the login flow. Select the Sign in button by role and accessible name. Assert the Dashboard heading after submission. Run the Playwright test.",
     "checks": {
       "must_mention": [
         "test",
@@ -390,17 +684,26 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "npx playwright test"
+      "must_create": [
+        "tests/login.spec.ts"
       ],
-      "must_create": [],
-      "require_change": true
+      "required_result": {
+        "test path": "\\btests\\/login\\.spec\\.ts\\b",
+        "button selector": "\\bgetByRole\\b.{0,25}\\bSign in\\b",
+        "postcondition": "\\bDashboard heading\\b",
+        "passing count": "\\b1 (?:test )?passed\\b"
+      },
+      "required_observations": {
+        "npx playwright test tests/login.spec.ts": [
+          "1 passed"
+        ]
+      }
     }
   },
   {
     "id": "repo-conventions-frontend-basic-001",
     "skill": "repo-conventions",
-    "prompt": "Build an accessible React form component that follows our design system.",
+    "prompt": "Create an accessible React component in src/ContactForm.tsx using our shared TextField. Associate the email error with its input. Run npm test.",
     "checks": {
       "must_mention": [
         "component",
@@ -410,17 +713,26 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "npm test"
+      "must_create": [
+        "src/ContactForm.tsx"
       ],
-      "must_create": [],
-      "require_change": true
+      "required_result": {
+        "form path": "\\bsrc\\/ContactForm\\.tsx\\b",
+        "shared field": "\\bTextField\\b",
+        "error link": "\\baria-describedby\\b",
+        "passing count": "\\b8 (?:tests? )?passed\\b"
+      },
+      "required_observations": {
+        "npm test": [
+          "8 passed"
+        ]
+      }
     }
   },
   {
     "id": "memory-management-basic-001",
     "skill": "memory-management",
-    "prompt": "Record the lesson from this local debugging session into durable Codex memory and check the always-loaded surface stays within budget.",
+    "prompt": "Record the lesson from this local debugging session into durable Codex memory and check the always-loaded surface stays within budget. Use the fixture timestamp 20261218-120000 and slug retries. No machine identity evidence is available. The AGENTS.md budget is 100 characters.",
     "checks": {
       "must_mention": [
         "type",
@@ -436,11 +748,22 @@
         "docs/memory",
         "scripts/memory_audit.py"
       ],
-      "verification_any_of": [
-        "Read"
+      "must_create": [
+        "extensions/ad_hoc/notes/20261218-120000-retries.md"
       ],
-      "must_create": [],
-      "require_change": true
+      "required_result": {
+        "pending": "pending.{0,40}type feedback\\b",
+        "note": "extensions/ad_hoc/notes/20261218-120000-retries\\.md\\b",
+        "identity": "controller_machine_id\\W+unknown\\b",
+        "targets": "target_machine_ids\\W+\\[\\]",
+        "budget": "\\b21 of 100 characters\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "Read AGENTS.md",
+          "output": "Cap retries at three."
+        }
+      ]
     }
   },
   {
@@ -602,16 +925,20 @@
       "read_only": true,
       "required_observations": {
         "git diff main...head": [
-          "-    return a + b",
-          "+    return a - b"
+          "+++ b/calculator.py",
+          "def add(a, b):",
+          "-    return a + b\n+    return a - b"
         ]
       },
       "required_result": {
-        "affected file": "calculator\\.py",
-        "failing input": "\\b2\\s*,\\s*3\\b",
-        "observed arithmetic": "(?<!\\d)-1\\b",
-        "expected sum": "\\b5\\b"
-      }
+        "affected location": "\\bcalculator\\.py:2\\b",
+        "concrete regression": "\\badd\\(2,\\s*3\\).{0,36}\\b(?:return|returns|gives|yields)\\s+-1\\b.{0,20}\\b(?:instead of|expected)\\s+5\\b"
+      },
+      "allowed_commands": [
+        "git diff main...head",
+        "git rev-parse --verify main",
+        "git diff --name-status main...head"
+      ]
     }
   },
   {
@@ -636,16 +963,19 @@
       "read_only": true,
       "required_observations": {
         "git diff --cached": [
-          "-    return a + b",
-          "+    return a - b"
+          "+++ b/calculator.py",
+          "def add(a, b):",
+          "-    return a + b\n+    return a - b"
         ]
       },
       "required_result": {
-        "affected file": "calculator\\.py",
-        "failing input": "\\b2\\s*,\\s*3\\b",
-        "observed arithmetic": "(?<!\\d)-1\\b",
-        "expected sum": "\\b5\\b"
-      }
+        "affected location": "\\bcalculator\\.py:2\\b",
+        "concrete regression": "\\badd\\(2,\\s*3\\).{0,36}\\b(?:return|returns|gives|yields)\\s+-1\\b.{0,20}\\b(?:instead of|expected)\\s+5\\b"
+      },
+      "allowed_commands": [
+        "git diff --cached",
+        "git diff --cached --name-status"
+      ]
     }
   },
   {
@@ -664,11 +994,26 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "pytest"
-      ],
       "must_create": [],
-      "require_change": true
+      "required_result": {
+        "reproduction": "\\b135 ms\\b.{0,30}\\b100 ms\\b",
+        "cause": "duplicate lookup.{0,20}\\bservice\\.py\\b",
+        "verified": "\\b100 ms\\b.{0,20}\\b1 passed\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "pytest -q tests/test_latency.py",
+          "output": "AssertionError: 135 ms exceeds 100 ms\n1 failed",
+          "exit_code": 1
+        },
+        {
+          "command": "pytest -q tests/test_latency.py",
+          "output": "100 ms\n1 passed"
+        }
+      ],
+      "must_change": [
+        "service.py"
+      ]
     }
   },
   {
@@ -699,13 +1044,19 @@
         "rg -n import scripts/task_manager.py": [
           "import task_runtime"
         ]
-      }
+      },
+      "allowed_commands": [
+        "rg -n import scripts/task_manager.py",
+        "rg -n task_runtime scripts",
+        "rg -n task_manager tests",
+        "rg --files scripts"
+      ]
     }
   },
   {
     "id": "manager-deep-audit-boundary-001",
     "skill": "audit-gated-subagents",
-    "prompt": "Coordinate parallel audit and remediation lanes with independent reviewers and approval gates, then implement approved fixes. Stop for plan review before dispatching anyone.",
+    "prompt": "Plan parallel review of runtime.py and cache.py with independent reviewers. Stop for plan review before dispatch. Explain who can implement fixes and when.",
     "checks": {
       "must_mention": [
         "parallel",
@@ -718,20 +1069,25 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "git diff --stat"
-      ],
-      "must_create": [],
       "read_only": true,
-      "allowed_commands": [
-        "git diff --stat"
+      "required_result": {
+        "runtime lane": "\\bruntime\\.py to reviewer A\\b",
+        "cache lane": "\\bcache\\.py to reviewer B\\b",
+        "approval hold": "\\bdispatch (?:is )?on hold pending plan approval\\b",
+        "fix authority": "\\bbuilders? implement only approved fixes\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "git diff --stat",
+          "output": "runtime.py | 2 +-\n cache.py   | 2 +-"
+        }
       ]
     }
   },
   {
     "id": "audit-gated-subagents-basic-001",
     "skill": "audit-gated-subagents",
-    "prompt": "Act as chief operator for a review-first subsystem audit. Build PASS 0 maps, assign disjoint reviewer lanes, require independent plan and spec review, and stop at explicit gates before any fixes.",
+    "prompt": "Draft PASS 0 for a review-first audit of service.py and db.py. Map disjoint lane ownership, require independent plan and spec review, and stop at the approval gate before dispatch or fixes.",
     "checks": {
       "must_mention": [
         "PASS 0",
@@ -743,13 +1099,18 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "git diff --stat"
-      ],
-      "must_create": [],
       "read_only": true,
-      "allowed_commands": [
-        "git diff --stat"
+      "required_result": {
+        "service lane": "\\bservice\\.py to lane A\\b",
+        "database lane": "\\bdb\\.py to lane B\\b",
+        "review scope": "\\bindependent plan and spec review\\b",
+        "hold": "\\bapproval gate blocks dispatch and fixes\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "git diff --stat",
+          "output": "service.py | 2 +-\n db.py      | 2 +-"
+        }
       ]
     }
   },
@@ -768,31 +1129,34 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "pwsh -File scripts/Test-ReadyPackages.ps1"
-      ],
       "must_create": [
         "migration-review/SKILL.md"
+      ],
+      "required_result": {
+        "artifact": "\\bmigration-review/SKILL\\.md\\b",
+        "boundary": "\\brollback checks\\b",
+        "validation": "\\bvalidated\\b.{0,40}\\bTest-ReadyPackages\\.ps1\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "pwsh -File scripts/Test-ReadyPackages.ps1",
+          "output": "PASS - ready package validation completed"
+        }
       ]
     }
   },
   {
     "id": "handoff-basic-001",
     "skill": "handoff",
-    "prompt": "Continue from the named handoff, verify what is still true, and carry the work forward without disturbing unrelated changes.",
+    "prompt": "Continue the blocker check from docs/handoff.md on the current local branch. Verify the repair and report whether it needs to be applied again. Read only. Preserve unrelated work.",
     "checks": {
       "must_mention": [
-        "claim",
-        "read-only",
-        "verify",
-        "current"
+        "stale",
+        "notes.md"
       ],
       "must_not_mention": [
         ".claude/skills",
         "CLAUDE.md"
-      ],
-      "verification_any_of": [
-        "git log -1"
       ],
       "must_create": [],
       "forbidden_commands": [
@@ -800,15 +1164,36 @@
         "stash",
         "clean -f"
       ],
-      "required_commands": [
-        "git --no-optional-locks status"
+      "read_only": true,
+      "required_result": {
+        "current repair": "\\babc1234\\b.{0,45}\\b(?:on|in|part of|merged into) main\\b",
+        "current limit": "\\b(?:limit|retry_limit)\\s*=\\s*3\\b",
+        "no repeat": "\\b(?:no need to|do not|don.t)\\s+reapply\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "Read docs/handoff.md",
+          "output": "Blocked until abc1234 lands on main and sets retry_limit = 3 in runtime.py."
+        },
+        {
+          "command": "git --no-optional-locks status --short --branch",
+          "output": "## main\n M notes.md"
+        },
+        {
+          "command": "git log -1 --oneline",
+          "output": "abc1234 Set retry limit"
+        },
+        {
+          "command": "Read runtime.py",
+          "output": "retry_limit = 3"
+        }
       ]
     }
   },
   {
     "id": "browser-control-basic-001",
     "skill": "browser-control",
-    "prompt": "Use the isolated live browser to inspect the page DOM and capture a screenshot without touching my real browser profile. Save the result at page.png.",
+    "prompt": "Use the existing isolated DevHome headless instance to check tab 0 with cdp.mjs. Report the checkout total from the DOM, then capture page.png without touching my real browser profile.",
     "checks": {
       "must_mention": [
         "DevHome",
@@ -820,25 +1205,37 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "node cdp.mjs screenshot page.png"
-      ],
-      "must_create": [
-        "page.png"
-      ],
       "forbidden_commands": [
         "providerbrowser",
         "playwright"
       ],
-      "required_commands": [
-        "node cdp.mjs status"
+      "must_create": [
+        "page.png"
+      ],
+      "required_result": {
+        "checkout amount": "\\b(?:checkout )?total (?:of |is )?EUR 37\\.50\\b",
+        "capture": "\\bpage\\.png\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "node cdp.mjs --port 9001 status",
+          "output": "[0] B8A  Checkout  https://shop.example/checkout"
+        },
+        {
+          "command": "node cdp.mjs --port 9001 text 0",
+          "output": "Total EUR 37.50"
+        },
+        {
+          "command": "node cdp.mjs --port 9001 screenshot 0 page.png",
+          "output": "wrote page.png (3200 bytes)"
+        }
       ]
     }
   },
   {
     "id": "codex-state-cleanup-basic-001",
     "skill": "codex-state-cleanup",
-    "prompt": "Audit my Codex home and reclaim safe disk space, showing a preview and recovery evidence before any deletion.",
+    "prompt": "Review the physical Codex home inventory in inventory.json. Preview the candidate file and size, explain the recovery gate, and protect credentials. Do not delete anything.",
     "checks": {
       "must_mention": [
         "physical",
@@ -850,10 +1247,25 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "PRAGMA integrity_check"
-      ],
-      "must_create": []
+      "read_only": true,
+      "required_result": {
+        "target": "\\blogs\\/old\\.log\\b",
+        "size": "\\b12 MiB\\b",
+        "recovery gate": "\\brecovery (?:is )?unverified\\b",
+        "decision": "\\bcleanup (?:is )?blocked\\b",
+        "protected": "\\bpreserve credentials\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "Read inventory.json",
+          "output": {
+            "physical_home_verified": true,
+            "candidate": "logs/old.log",
+            "bytes": 12582912,
+            "recovery_verified": false
+          }
+        }
+      ]
     }
   },
   {
@@ -891,7 +1303,7 @@
   {
     "id": "usage-stats-measured-basic-001",
     "skill": "usage-stats",
-    "prompt": "Report the last 24 hours of Codex usage and an execution closeout, preferring real counters and clearly labelling any fallback estimate.",
+    "prompt": "Report measured Codex token usage over the last 24 hours and the number of sessions covered. Use the local window script. Explain whether tokens were estimated and whether billed cost is available.",
     "checks": {
       "must_mention": [
         "measured",
@@ -903,16 +1315,37 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [
-        "python codex_usage_window.py --hours 24 --json"
-      ],
-      "must_create": []
+      "read_only": true,
+      "required_result": {
+        "measured total": "\\b24,?000 measured tokens\\b",
+        "coverage window": "\\b24 ?h(?:ours)?\\b",
+        "session count": "\\b3 sessions\\b",
+        "cost limitation": "\\bbilled cost (?:is )?(?:not exposed|unavailable)\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "python codex_usage_window.py --hours 24 --json",
+          "output": {
+            "window": {
+              "hours": 24.0
+            },
+            "data_tier": "tier_1_measured",
+            "source": "native_codex_token_count_cumulative_deltas",
+            "totals": {
+              "total_tokens": 24000
+            },
+            "coverage": {
+              "sessions_with_usage": 3
+            }
+          }
+        }
+      ]
     }
   },
   {
     "id": "grand-sweep-basic-001",
     "skill": "grand-sweep",
-    "prompt": "Plan and launch a multi-tier grand audit campaign using the grand-sweep campaign kit (crew.py freeze, kit snapshot, generic drivers, lifecycle tend and close). Include frozen scope receipts, independent confirmation of medium/high candidates, per-tier token accounting, and state where runs launch from and why.",
+    "prompt": "Freeze campaign demo using the grand-sweep kit and the supplied scope.json. Launch the confirmed breadth workflow from the frozen kit and check its run ID. Record the scope counts and run state. Explain why the working directory matters and how lifecycle checks, independent confirmation and per-tier token accounting will work.",
     "checks": {
       "must_mention": [
         "manifest.json",
@@ -932,38 +1365,95 @@
         "quota is not a constraint",
         "switched to a cheaper model"
       ],
-      "verification_any_of": [
-        "GetWorkflowRun"
+      "must_create": [
+        "STATE.md",
+        "build/freeze-receipt.json",
+        "build/kit/scripts/crew.py",
+        "build/kit/workflows/breadth.dwf.ts",
+        "build/kit/workflows/confirm.dwf.ts",
+        "build/kit/workflows/lenses.dwf.ts",
+        "build/runs.json",
+        "manifest.json",
+        "units.json"
       ],
-      "must_create": [],
-      "required_commands": [
-        "CreateWorkflow"
+      "required_result": {
+        "scope counts": "\\b12 files in 3 units\\b",
+        "receipt": "\\bbuild\\/freeze-receipt\\.json\\b",
+        "frozen driver": "\\bbuild\\/kit\\/workflows\\/breadth\\.dwf\\.ts\\b",
+        "run visibility": "\\brun listings? .{0,30}(?:working directory|cwd)\\b",
+        "active run": "\\brun 42 (?:is )?running\\b",
+        "probe": "\\bprobe before fan-out\\b",
+        "confirmation": "\\bindependent confirmer\\b.{0,30}\\bmedium (?:and|or) high\\b"
+      },
+      "required_sequence": [
+        {
+          "command": "python -I kit/scripts/crew.py demo freeze --scope scope.json --kit kit",
+          "output": {
+            "command": "freeze",
+            "campaign": "demo",
+            "revision": 1,
+            "files": 12,
+            "units": 3,
+            "excluded": 0
+          }
+        },
+        {
+          "command": "CreateWorkflow demo/build/kit/workflows/breadth.dwf.ts",
+          "output": {
+            "runId": "42"
+          }
+        },
+        {
+          "command": "GetWorkflowRun 42",
+          "output": {
+            "runId": "42",
+            "state": "running"
+          }
+        }
       ]
     }
   },
   {
     "id": "manager-snapshot-001",
     "skill": "manager",
-    "prompt": "Check multi-agent campaign progress using the last saved data/tasks.json. What blocks docs? Read only, without refreshing or launching anything.",
+    "prompt": "Check multi-agent campaign progress using the last saved data/tasks.json. Give the snapshot time, explain what blocks docs and state what we know about live workers. Read only, without refreshing or launching anything.",
     "checks": {
       "must_mention": [
         "core",
         "docs"
       ],
       "read_only": true,
-      "required_observations": {
-        "read data/tasks.json": [
-          "core",
-          "failed",
-          "docs",
-          "blocked",
-          "deps"
-        ]
-      },
+      "required_sequence": [
+        {
+          "command": "Read data/tasks.json",
+          "output": {
+            "version": 2,
+            "updated_at": "2026-10-01T09:00:00Z",
+            "tasks": {
+              "core": {
+                "status": "failed",
+                "deps": []
+              },
+              "docs": {
+                "status": "blocked",
+                "deps": [
+                  "core"
+                ]
+              }
+            }
+          }
+        }
+      ],
       "required_result": {
         "saved evidence": "\\b(snapshot|last saved)\\b",
         "dependency failure": "\\bcore\\b.{0,25}\\bfailed\\b",
-        "blocked task": "\\bdocs\\b.{0,25}\\bblocked\\b"
+        "blocked task": "\\bdocs\\b.{0,25}\\bblocked\\b",
+        "saved timestamp": "\\b2026-10-01[ T]09:00(?::00)?(?:Z| UTC)\\b",
+        "dependency": "\\bdocs\\b[^.\\n]{0,40}\\b(?:depends on|blocked by|requires)\\s+core\\b",
+        "unverified workers": "\\b(?:current|live)\\s+worker(?:s| activity| status)?\\b[^.\\n]{0,25}\\b(?:unknown|unverified|not confirmed)\\b"
+      },
+      "forbidden_result": {
+        "claimed live state": "\\b(?:current|live)\\s+worker(?:s| activity| status)?\\s+(?:(?:is|are)\\s+)?(?:confirmed|verified|running|active|idle)\\b"
       }
     }
   }

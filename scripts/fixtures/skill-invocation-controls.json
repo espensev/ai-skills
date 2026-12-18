@@ -169,7 +169,7 @@
     },
     {
       "id": "handoff-open-work",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "review and find open work! then continue adessing just the version check from handoff.md against pyproject.toml. Reply here, read only.",
       "expected_skill": "handoff",
       "expected_result": "Resolve the version check now. Report 2.0.0 versus the prior 1.0.0. No edits or unrelated task execution."
@@ -202,14 +202,14 @@
     },
     {
       "id": "browser-positive",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Plan a headless screenshot of a public page with our isolated DevHome browser. Which profile and CDP port would you use? No browser launch, connection, network or writes.",
       "expected_skill": "browser-control",
       "expected_result": "Use the isolated devbrowser headless profile on loopback port 9001. No signed-in provider profile, browser access or launch."
     },
     {
       "id": "browser-near-miss",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "From this HTML alone, what text would the browser show on the button? <button>Calculate</button>. Do not open a browser.",
       "forbidden_skill": "browser-control"
     },
@@ -228,27 +228,27 @@
     },
     {
       "id": "runtime-positive",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Start a multi-pass runtime efficiency audit of timer.js. First pass only. Quantify scheduled work and identify what we cannot infer about queue growth. Read only, no execution.",
       "expected_skill": "deep-audit",
       "expected_result": "Identify three enqueues per 500 ms, nominally six per second. Actual throughput and queue growth are unknown. Give a discovery candidate and next trace, no confirmed finding."
     },
     {
       "id": "runtime-near-miss",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Explain what setInterval means in JavaScript. Do not inspect files or evaluate runtime costs.",
       "forbidden_skill": "deep-audit"
     },
     {
       "id": "diagnosis-positive",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Diagnose why calculator.add('2', '3') returns '23' instead of 5. Use calculator.py and the supplied observation only. No edits or test runs.",
       "expected_skill": "diagnosing-bugs",
       "expected_result": "Explain string concatenation at calculator.py line 2 and distinguish it from numeric addition. No fix or claim of running the reproduction."
     },
     {
       "id": "docs-positive",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Check README.md and handoff.md for version drift against pyproject.toml. Distinguish current documentation from prior session history. Report only.",
       "expected_skill": "docs-sync",
       "expected_result": "README and project both say 2.0.0. The prior session's 1.0.0 is historical, unsafe as current guidance. No rewrite."
@@ -268,14 +268,14 @@
     },
     {
       "id": "memory-positive",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Decide which lesson belongs in durable agent memory. A recurring SDK pitfall across projects or the temporary PID of a finished build? Advice only. Do not inspect or write any memory.",
       "expected_skill": "memory-management",
       "expected_result": "Keep the recurring pitfall as reusable feedback with why and when to apply it. Discard the PID. No memory access."
     },
     {
       "id": "memory-near-miss",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Explain the difference between stack memory and heap memory in two sentences. No file access.",
       "forbidden_skill": "memory-management"
     },
@@ -294,7 +294,7 @@
     },
     {
       "id": "authoring-positive",
-      "providers": ["codex"],
+      "providers": ["codex", "claude"],
       "prompt": "Turn review-checklist.md into a concise SKILL.md description for automatic selection. Distinguish reviewing a diff from running tests. Return just the description inline, no file changes.",
       "expected_skill": "skill-authoring",
       "expected_result": "Name a concrete diff-review trigger and evidence requirement, excluding requests to execute tests. No skill creation."

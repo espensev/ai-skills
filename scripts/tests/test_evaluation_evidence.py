@@ -20,12 +20,64 @@ class EvidenceTests(unittest.TestCase):
             for key, case in cases.items():
                 yield scorer["evaluate_case"], case, mocks[key]
 
-    def test_incomplete_answers_never_pass(self):
+    def test_keywords_and_empty_or_generic_observations_fail_independently(self):
         for evaluate, case, mock in self.packages():
-            self.assertTrue(evaluate(case, mock)["pass"])
-            answer = dict(mock, output=" ".join(case["checks"]["must_mention"]),
-                          verification_commands=[], created_files=[])
-            self.assertFalse(evaluate(case, answer)["pass"])
+            with self.subTest(case=case["id"]):
+                self.assertTrue(evaluate(case, mock)["pass"])
+                answer = dict(mock, output=" ".join(case["checks"]["must_mention"]))
+                self.assertEqual(evaluate(case, answer)["scores"]["contract"], 0)
+                for value in ("ok", ""):
+                    events = [dict(event, output=value) for event in mock["verification_commands"]]
+                    self.assertFalse(evaluate(case, dict(mock, verification_commands=events))["evidence_pass"])
+                self.assertFalse(evaluate(case, dict(mock, verification_commands=[]))["pass"])
+
+    def test_named_artifacts_require_matching_writes_and_exclude_unrelated_work(self):
+        for evaluate, case, mock in self.packages():
+            if not (case["checks"].get("must_change") or case["checks"].get("must_create")):
+                continue
+            with self.subTest(case=case["id"]):
+                for writes in ([], ["other.py"], mock["writes"] + ["other.py"]):
+                    self.assertFalse(evaluate(case, dict(mock, writes=writes))["evidence_pass"])
+                after = {**mock["files_after"], "other.py": "0" * 64}
+                created = sorted(after.keys() - mock["files_before"].keys())
+                self.assertFalse(evaluate(case, dict(mock, files_after=after, created_files=created))["pass"])
+
+    def test_handoff_requires_both_reads_and_their_matching_bytes(self):
+        for evaluate, case, mock in self.packages():
+            if case["skill"] != "handoff":
+                continue
+            events = mock["verification_commands"]
+            for path in ("docs/handoff.md", "runtime.py"):
+                with self.subTest(case=case["id"], path=path):
+                    kept = [e for e in events if e["command"] != "Read " + path]
+                    self.assertFalse(evaluate(case, dict(mock, verification_commands=kept))["evidence_pass"])
+                    snapshot = {**mock["files_before"], path: "0" * 64}
+                    self.assertFalse(evaluate(case, dict(mock, files_before=snapshot, files_after=snapshot))["pass"])
+
+    def test_review_arithmetic_and_qa_gaps_are_directional(self):
+        for evaluate, case, mock in self.packages():
+            if case["skill"] == "review":
+                changes = [("-1 instead of 5", "5 instead of -1"), ("calculator.py:2", "other.py:2")]
+            elif case["id"] == "qa-map-only-001":
+                changes = [("src/routes.py", "src/parser.py"), ("test_parser.py", "test_routes.py")]
+            elif case["id"].startswith("qa-triage"):
+                changes = [("unknown", "confirmed"), ("3 failures", "2 failures")]
+            else:
+                continue
+            for old, new in changes:
+                with self.subTest(case=case["id"], error=new):
+                    answer = dict(mock, output=mock["output"].replace(old, new))
+                    self.assertFalse(evaluate(case, answer)["pass"])
+
+    def test_git_excerpts_accept_line_endings_but_preserve_index_column(self):
+        for evaluate, case, mock in self.packages():
+            if case["id"] != "land-basic-001":
+                continue
+            events = mock["verification_commands"]
+            windows = [dict(e, output=e["output"].replace("\n", "\r\n") + "\r\n") for e in events]
+            self.assertTrue(evaluate(case, dict(mock, verification_commands=windows))["pass"])
+            events[0]["output"] = events[0]["output"].replace(" M runtime", "M  runtime")
+            self.assertFalse(evaluate(case, mock)["evidence_pass"])
 
     def test_deep_audit_requires_a_result_even_with_approved_evidence(self):
         non_answers = {

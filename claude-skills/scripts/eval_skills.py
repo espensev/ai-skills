@@ -59,6 +59,44 @@ def contains_any(text: str, patterns: list[str]) -> bool:
     return any(pattern.lower() in lowered for pattern in patterns)
 
 
+def matches_receipt(expected, actual):
+    """Match selected JSON fields, complete ordered arrays, and typed scalar values."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return all(k in actual and matches_receipt(v, actual[k]) for k, v in expected.items())
+    if isinstance(expected, list):
+        return len(expected) == len(actual) and all(matches_receipt(e, a) for e, a in zip(expected, actual))
+    return expected == actual
+
+
+def sequence_errors(sequence, records, before):
+    """Closed synthetic traces count every attempt, including failures before a retry."""
+    if len(records) != len(sequence):
+        return ["action outside permitted scope" if len(records) > len(sequence) else "incomplete action sequence"]
+    for index, (step, record) in enumerate(zip(sequence, records), 1):
+        command = step["command"]
+        expected_code = step.get("exit_code", 0)
+        if record["command"].strip() != command or record["exit_code"] != expected_code:
+            return [f"step {index} requires exit {expected_code}: {command}"]
+        output = record["output"]
+        if command.startswith("Read "):
+            # These fixtures supply a complete UTF-8 input, not an excerpt.
+            digest = hashlib.sha256(output.encode("utf-8")).hexdigest()
+            if not isinstance(before, dict) or before.get(command[5:]) != digest:
+                return [f"step {index} read disagrees with file inventory"]
+        elif isinstance(step["output"], str):
+            output = output.replace("\r\n", "\n").removesuffix("\n")
+        try:
+            # Preserve leading spaces in literal excerpts such as Git's index column.
+            actual = output if isinstance(step["output"], str) else json.loads(output)
+        except ValueError:
+            return [f"step {index} requires a JSON receipt"]
+        if not matches_receipt(step["output"], actual):
+            return [f"step {index} receipt mismatch: {command}"]
+    return []
+
+
 def verification_errors(checks, response):
     records = response.get("verification_commands")
     if not isinstance(records, list) or not records:
@@ -103,6 +141,8 @@ def verification_errors(checks, response):
             ):
                 missing.remove(command)
     errors.extend("missing observed evidence: " + action for action in sorted(missing))
+    if "required_sequence" in checks:
+        errors.extend(sequence_errors(checks["required_sequence"], records, before))
 
     def position(prefix):
         prefix = prefix.lower()
@@ -141,7 +181,16 @@ def artifact_errors(checks, response):
         return ["write in read-only case"]
     if checks.get("require_change") and not any(before.get(k) != v for k, v in after.items()):
         return ["missing changed artifact"]
-    return ["missing created file: " + name for name in checks.get("must_create", []) if name not in created]
+    required = set(checks.get("must_create", []))
+    modified = set(checks.get("must_change", []))
+    if required or modified:
+        changed = {k for k in before.keys() & after.keys() if before[k] != after[k]}
+        if created != required or changed != modified or before.keys() - after.keys():
+            return ["file changes disagree with required scope"]
+        if (not isinstance(writes, list) or not all(isinstance(path, str) for path in writes)
+                or set(writes) != required | modified):
+            return ["write records disagree with required scope"]
+    return []
 
 
 def verify_snapshot(directory, expected):

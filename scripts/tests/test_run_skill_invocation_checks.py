@@ -41,13 +41,11 @@ class DefaultControlTests(unittest.TestCase):
             manifest_path = ROOT / f"{provider}-skills" / "package" / "install-manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             installable = set(manifest["default_skills"] + manifest["optional_skills"])
-            required = installable if provider == "codex" else {"land", "handoff", "review", "qa"}
             cases = [case for target, case in selected if target == provider]
             for field in ("expected_skill", "forbidden_skill"):
                 with self.subTest(provider=provider, field=field):
                     targets = {case[field] for case in cases if field in case}
-                    self.assertLessEqual(required, targets)
-                    self.assertLessEqual(targets, installable)
+                    self.assertEqual(installable, targets)
             for case in cases:
                 if "expected_skill" in case:
                     with self.subTest(provider=provider, case=case["id"]):

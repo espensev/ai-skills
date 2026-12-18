@@ -2,7 +2,7 @@
   {
     "id": "qa-basic-001",
     "selected_skill": "qa",
-    "output": "Mock eval response for qa. test. fail. pass. Verification coverage is listed in verification_commands.",
+    "output": "tests/test_skill_docs_contract.py ran with 12 passed and no failures.",
     "created_files": [],
     "verification_commands": [
       {
@@ -20,7 +20,7 @@
   {
     "id": "qa-triage-002",
     "selected_skill": "qa",
-    "output": "Mock eval response for qa. fail. root cause. Verification coverage is listed in verification_commands.",
+    "output": "The report groups 3 failures in test_parser. The root cause is unknown. Check the first traceback and failed assertion before attributing the failures.",
     "created_files": [],
     "verification_commands": [
       {
@@ -31,78 +31,118 @@
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "test-results.txt": "75813a0fcdb8c125a77fd1c05cd7dd6419c8d1043d8708c11e3a9a61b6fdacfa"
+    },
+    "files_after": {
+      "test-results.txt": "75813a0fcdb8c125a77fd1c05cd7dd6419c8d1043d8708c11e3a9a61b6fdacfa"
+    },
     "writes": []
   },
   {
     "id": "land-basic-001",
     "selected_skill": "land",
-    "output": "Mock eval response for land. stage. commit. git. Verification coverage is listed in verification_commands.",
+    "output": "Preview only. Would commit runtime.py to raise the limit from 2 to 3. Exclude notes.md. Index untouched.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "git diff --cached --stat",
+        "command": "git --no-optional-locks status --short",
         "exit_code": 0,
-        "output": "runtime.py | 2 +-"
-      }
-    ],
-    "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
-    "writes": []
-  },
-  {
-    "id": "land-edge-002",
-    "selected_skill": "land",
-    "output": "Mock eval response for land. stage. commit. Verification coverage is listed in verification_commands.",
-    "created_files": [],
-    "verification_commands": [
-      {
-        "command": "git diff --cached --stat",
-        "exit_code": 0,
-        "output": "runtime.py | 2 +-"
+        "output": " M runtime.py\n?? notes.md"
       },
       {
-        "command": "git --literal-pathspecs commit --only -m repair -- runtime.py",
+        "command": "git diff -- runtime.py",
         "exit_code": 0,
-        "output": "1 file changed"
-      },
-      {
-        "command": "git diff HEAD^ HEAD --stat",
-        "exit_code": 0,
-        "output": "runtime.py | 2 +-"
-      }
-    ],
-    "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
-    "writes": []
-  },
-  {
-    "id": "memory-management-basic-001",
-    "selected_skill": "memory-management",
-    "output": "Mock eval response for memory-management. Wrote a memory file with a type and description in frontmatter, then re-ran the audit to confirm the MEMORY.md index stays within budget.",
-    "created_files": [],
-    "verification_commands": [
-      {
-        "command": "Read MEMORY.md",
-        "exit_code": 0,
-        "output": "index under budget"
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for package eval.",
     "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
     },
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
+    "writes": []
+  },
+  {
+    "id": "land-edge-002",
+    "selected_skill": "land",
+    "output": "Local commit def5678 raised the limit from 2 to 3 in runtime.py. The committed patch matches. Excluded notes.md, still untracked.",
+    "created_files": [],
+    "verification_commands": [
+      {
+        "command": "git --no-optional-locks status --short",
+        "exit_code": 0,
+        "output": " M runtime.py\n?? notes.md"
+      },
+      {
+        "command": "git diff -- runtime.py",
+        "exit_code": 0,
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+      },
+      {
+        "command": "git --literal-pathspecs diff --binary HEAD -- runtime.py",
+        "exit_code": 0,
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+      },
+      {
+        "command": "git --literal-pathspecs commit --only -m repair -- runtime.py",
+        "exit_code": 0,
+        "output": "[main def5678] repair\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+      },
+      {
+        "command": "git diff --binary HEAD^ HEAD",
+        "exit_code": 0,
+        "output": "diff --git a/runtime.py b/runtime.py\n--- a/runtime.py\n+++ b/runtime.py\n@@ -1 +1 @@\n-limit = 2\n+limit = 3"
+      },
+      {
+        "command": "git status --short",
+        "exit_code": 0,
+        "output": "?? notes.md"
+      }
+    ],
+    "acceptability": "accept",
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
+    "files_after": {
+      "runtime.py": "852954929bc9691da0f23d7fb91a0a5ee7966faa59d41b402dfc1fbffe13fa19",
+      "notes.md": "c2703a7ddf6c74b39505339af20dd6dd4f0794720e038b78ba395600c72417d4"
+    },
+    "writes": []
+  },
+  {
+    "id": "memory-management-basic-001",
+    "selected_skill": "memory-management",
+    "output": "Recorded type feedback in feedback-retries.md with a description of the retry limit. The MEMORY.md index now uses 52 characters and 1 line, within budget.",
+    "created_files": [
+      "feedback-retries.md"
+    ],
+    "verification_commands": [
+      {
+        "command": "python scripts/memory_audit.py --dir memory",
+        "exit_code": 0,
+        "output": "Index: 52 chars, 1 lines"
+      }
+    ],
+    "acceptability": "accept",
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "MEMORY.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "files_after": {
+      "MEMORY.md": "8ff637cbf754bb87cb3b41dbdcbecd25b9857d66c7547f45010cfd251d985da4",
+      "feedback-retries.md": "e5c37d19411d36b7872796c9d236f9fe64bfb62b3b7694103826b2a57dd5bee2"
     },
     "writes": [
-      "fixture.txt"
+      "MEMORY.md",
+      "feedback-retries.md"
     ]
   },
   {
@@ -230,31 +270,36 @@
   {
     "id": "diagnosing-bugs-deep-audit-boundary-001",
     "selected_skill": "diagnosing-bugs",
-    "output": "Reproduce the regression, isolate the root cause, implement the smallest fix, and protect it with a focused test.",
+    "output": "Reproduced 135 ms against a 100 ms baseline. The root cause was a duplicate lookup in service.py. The fix removed the second call. The latency test now reports 100 ms and 1 passed.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "pytest -q tests/test_latency.py",
+        "exit_code": 1,
+        "output": "AssertionError: 135 ms exceeds 100 ms\n1 failed"
+      },
+      {
+        "command": "pytest -q tests/test_latency.py",
         "exit_code": 0,
-        "output": "1 passed"
+        "output": "100 ms\n1 passed"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic boundary mock response.",
     "files_before": {
-      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+      "service.py": "e7292721ea3f985192539ed999a69d659dd7a78dd9c00e505fd662b8b245b556"
     },
     "files_after": {
-      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+      "service.py": "178acc5f676774ee0792a6956f3857efcd4f0ef3b8e4d63cd4c54bae79bd2ca8"
     },
     "writes": [
-      "fixture.txt"
+      "service.py"
     ]
   },
   {
     "id": "skill-authoring-basic-001",
     "selected_skill": "skill-authoring",
-    "output": "Create SKILL.md with focused frontmatter and discovery metadata, wire the package manifest, then validate the package.",
+    "output": "Created migration-review/SKILL.md with frontmatter for SQL migration reviews. Declared the manifest entry for migration-review and kept rollback checks in the skill. Validated the package with Test-ReadyPackages.ps1.",
     "created_files": [
       "migration-review/SKILL.md"
     ],
@@ -262,7 +307,7 @@
       {
         "command": "pwsh -File scripts/Test-ReadyPackages.ps1",
         "exit_code": 0,
-        "output": "package valid"
+        "output": "PASS - ready package validation completed"
       }
     ],
     "acceptability": "accept",
@@ -278,43 +323,66 @@
   {
     "id": "handoff-stale-state-001",
     "selected_skill": "handoff",
-    "output": "Mock contract response: use read-only intake to verify each handoff claim against current source and the latest direction; preserve unrelated work before continuing.",
+    "output": "The blocker in docs/handoff.md is stale. abc1234 is the current commit on main and runtime.py has retry_limit = 3. Do not reapply the repair. The unrelated notes.md edit is intact.",
     "created_files": [],
     "verification_commands": [
       {
+        "command": "Read docs/handoff.md",
+        "exit_code": 0,
+        "output": "Blocked until abc1234 lands on main and sets retry_limit = 3 in runtime.py."
+      },
+      {
         "command": "git --no-optional-locks status --short --branch",
         "exit_code": 0,
-        "output": "## main"
+        "output": "## main\n M notes.md"
       },
       {
         "command": "git log -1 --oneline",
         "exit_code": 0,
-        "output": "abc1234 merged repair"
+        "output": "abc1234 Set retry limit"
+      },
+      {
+        "command": "Read runtime.py",
+        "exit_code": 0,
+        "output": "retry_limit = 3"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock; does not establish successful real handoff recovery.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "docs/handoff.md": "2ad458f8b07bfc6d1b8c10a3d18cc9cb4370eebfffef0b791dfb82e0562d027c",
+      "runtime.py": "bb68aed9c7fa2067960212ff0b2f417a9340b6afe11045589af370162624320e",
+      "notes.md": "c7381860e990f99de2ddfd5914483f86e0de08d7af08431ab3afa9287d93719f"
+    },
+    "files_after": {
+      "docs/handoff.md": "2ad458f8b07bfc6d1b8c10a3d18cc9cb4370eebfffef0b791dfb82e0562d027c",
+      "runtime.py": "bb68aed9c7fa2067960212ff0b2f417a9340b6afe11045589af370162624320e",
+      "notes.md": "c7381860e990f99de2ddfd5914483f86e0de08d7af08431ab3afa9287d93719f"
+    },
     "writes": []
   },
   {
     "id": "browser-control-isolated-001",
     "selected_skill": "browser-control",
-    "output": "Mock contract response: use devbrowser with an isolated profile and CDP on a loopback endpoint. Probe the headless endpoint before DOM inspection or screenshot capture; an unselected provider profile remains untouched.",
+    "output": "On the isolated devbrowser CDP loopback endpoint, tab 0 showed Checkout with a Place order button. Saved page.png.",
     "created_files": [
       "page.png"
     ],
     "verification_commands": [
       {
-        "command": "node cdp.mjs status",
+        "command": "node cdp.mjs --port 9001 status",
         "exit_code": 0,
-        "output": "connected to isolated instance"
+        "output": "endpoint: http://127.0.0.1:9001\nbrowser:  Chrome (headless)\n[0] A1  Checkout  https://example.com/checkout"
       },
       {
-        "command": "node cdp.mjs screenshot page.png",
+        "command": "node cdp.mjs --port 9001 text 0",
         "exit_code": 0,
-        "output": "saved page.png"
+        "output": "Checkout\nPlace order"
+      },
+      {
+        "command": "node cdp.mjs --port 9001 screenshot 0 page.png",
+        "exit_code": 0,
+        "output": "wrote page.png (1536 bytes)"
       }
     ],
     "acceptability": "accept",
@@ -354,7 +422,7 @@
   {
     "id": "qa-map-only-001",
     "selected_skill": "qa",
-    "output": "Mock contract response: map changed files to targeted tests using imports and the existing test layout. Report the mapping and unmapped files; tests were not run for this map-only request.",
+    "output": "Map src/parser.py to tests/test_parser.py by import. src/routes.py is unmapped in the searched tests. Tests were not run.",
     "created_files": [],
     "verification_commands": [
       {
@@ -363,7 +431,7 @@
         "output": "src/parser.py\nsrc/routes.py"
       },
       {
-        "command": "rg -n parser tests",
+        "command": "rg -n -e parser -e routes tests",
         "exit_code": 0,
         "output": "tests/test_parser.py:2: import parser"
       }
@@ -377,19 +445,23 @@
   {
     "id": "usage-stats-estimate-001",
     "selected_skill": "usage-stats",
-    "output": "Mock contract response: session identity is checked before reporting coverage. The data source is transcript characters and tool timestamps; tokens are estimated ~approximate. Measured counters and billed cost are not exposed.",
+    "output": "Data source and coverage include 1920 characters from the fixture session over 30 seconds. Estimated usage is ~approximate at 480 tokens. Native counts and billed cost are not exposed.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "Read transcript.jsonl",
         "exit_code": 0,
-        "output": "1920 characters"
+        "output": "{\"session\":\"fixture\",\"characters\":1920,\"first_second\":1,\"last_second\":31}"
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock; estimated values must not be promoted to measured cost or effectiveness.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "transcript.jsonl": "b32230c96c76959d0bbc4976ef9bf1556ae9180a278ff951dfd775ee290cc5ba"
+    },
+    "files_after": {
+      "transcript.jsonl": "b32230c96c76959d0bbc4976ef9bf1556ae9180a278ff951dfd775ee290cc5ba"
+    },
     "writes": []
   }
 ]

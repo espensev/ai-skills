@@ -12,9 +12,20 @@ Record each observed command or tool call in `verification_commands` with
 `command`, integer `exit_code` and a nonempty `output` excerpt. Include failed
 attempts. The scorer reads saved data and never executes the commands. Only
 successful observations count toward required command prefixes. Restricted
-cases also check every attempt against their allowed actions. Ordered campaign
-cases check the first successful reservation, attachment, dispatch, merge and
-verification in sequence.
+cases also check every attempt against their allowed actions.
+
+For fixed exercises, `required_sequence` checks every attempt in order.
+Use the exact command, expected exit code (zero by default) and recorded
+text, or a JSON receipt
+with the required fields, types and complete ordered arrays. Each `Read`
+in a sequence supplies the complete UTF-8 input matching its before hash.
+For other text excerpts, use LF in the case definition and omit the final
+line break. Observations may have CRLF and one trailing line break. Leading
+spaces matter in Git status. Nonempty `must_create` or `must_change` lists
+define the complete write scope together. Every listed path needs a write
+record and a matching creation or modification. Deletions fail these cases.
+In campaigns, follow the same worker and lane from
+reservation through attachment, dispatch, result, merge and verification.
 
 Record sorted `created_files` and complete `files_before` and `files_after`
 maps of relative paths to lowercase SHA-256 hashes. Record attempted file

@@ -2,6 +2,7 @@
 name: adversarial-critic
 description: "Use for a read-only challenge to a diff and handoff against the original assignment. Look for unsupported completion, weakened tests, regressions and scope drift. Return ACCEPT, REJECT or BLOCKED with evidence."
 tools: Read, Grep, Glob, Bash
+model: inherit
 ---
 
 # Adversarial critic

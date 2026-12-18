@@ -7,8 +7,9 @@ the workers Codex gets and the exact text that differs for Codex.
 `review-specialist` is not generated: no Codex workflow dispatches it.
 
 Each file carries `name`, `description` and `developer_instructions`. The
-Claude `tools` and `model` fields are not carried over, so a Codex worker
-inherits the session's model and sandbox.
+Claude `tools` and `model` fields are not carried over. A worker inherits the
+parent's model, reasoning effort and sandbox unless the spawn names a `model`
+or `reasoning_effort`, so the parent decides for each launch.
 
 ## Generate and check
 

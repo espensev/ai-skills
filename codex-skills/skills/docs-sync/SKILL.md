@@ -1,59 +1,35 @@
 ---
 name: docs-sync
-description: "Use when checking README or documentation against code for stale claims, paths, versions, or contradictions. Defaults to a read-only consistency check. Do not use for general prose editing or a code review."
+description: "Use when checking docs against code or each other for stale versions, paths, commands or claims. Do not use for prose editing or diff review."
 ---
 
-# Docs Sync - Documentation Surface Consistency
+# Docs Sync
 
-Detects when key documentation surfaces have diverged from each other or from
-the actual codebase state. Catches contradictions, stale claims, merge conflict
-markers, and version mismatches across the documentation surface.
+## Choose the scope
 
-**All commands run to completion autonomously.**
+| Request | Command | Behavior |
+|---|---|---|
+| Check documentation | `$docs-sync check` or no argument | Read-only scan of the requested or configured scope |
+| Check one document | `$docs-sync surface README.md` | Verify that file against relevant sources and other docs |
+| Correct drift | `$docs-sync fix` | Apply only requested, unambiguous corrections and recheck |
 
-**Config:** `.codex/skills/project.toml` - doc surfaces in `[docs-sync]`
+A request to check or review stays read-only. Report findings inline. Do not
+write a report, log observations, run documented commands or invoke unrelated
+workflows as a side effect of a check.
 
----
+## Find the sources
 
-## Commands
-
-| Command | Usage | Purpose |
-|---------|-------|---------|
-| `check` | `$docs-sync` or `$docs-sync check` | Full consistency scan |
-| `surface` | `$docs-sync surface README.md` | Check a single doc against code |
-| `fix` | `$docs-sync fix` | Auto-fix trivial inconsistencies |
-
-Default to `check` if no command given.
-
-Select this skill when the task calls for documentation consistency, without
-requiring its command name. Use `fix` only when the user requested corrections;
-a request to check or review documentation stays read-only.
-
----
-
-## Setup: Read Config
-
-Before any command:
-
-1. Read `.codex/skills/project.toml`
-2. Extract `[docs-sync]` section if present
-
-### Config schema
+Use `[docs-sync]` in `.codex/skills/project.toml` when available.
+Honor explicit scope even if the configuration names more files. A typical
+configuration groups files by priority and names the source of each claim.
 
 ```toml
-[docs-sync]
-# Documentation surfaces to monitor. Grouped by priority tier.
-
 [docs-sync.tier1]
-# High-traffic docs - checked thoroughly
 files = ["AGENTS.md", "README.md", "STATUS.md", "CONTRIBUTING.md"]
 
 [docs-sync.tier2]
-# Planning and architecture docs - checked for key claims
 files = ["docs/architecture/*.md", "docs/planning/*.md"]
 
-# Claims to cross-reference across all surfaces.
-# Each claim type maps to a source of truth in code.
 [docs-sync.claims]
 version = { source = "package.json:version", pattern = "version.*?(\\d+\\.\\d+\\.\\d+)" }
 schema-version = { source = "src/config.h", pattern = "SCHEMA_VERSION\\s+(\\d+)" }
@@ -61,211 +37,38 @@ api-routes = { source = "src/routes/**", extract = "route-registrations" }
 build-commands = { source = "Makefile", extract = "targets" }
 ```
 
-### Fallback (no config)
+Without configuration, check the four high-traffic files above where present
+and inspect key claims in other root Markdown files and `docs/**/*.md`.
+Use `rg --files` and `rg -n` or direct file checks to locate claims.
 
-If no `[docs-sync]` section:
-1. Auto-discover documentation files:
-   - Tier 1: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `STATUS.md`
-   - Tier 2: `docs/**/*.md`, `*.md` in project root
-2. Auto-detect claim types from document content
-3. Report what was found and suggest config
+## Verify claims in context
 
----
+First establish the component, version, environment and time period each
+claim describes. Compare like with like. Release notes, migration steps,
+examples and planned features can legitimately differ from current behavior.
 
-## Documentation Surfaces
+| Check | How to decide |
+|---|---|
+| Conflict markers | Check for actual unresolved conflict blocks. Exclude Markdown heading rules and intentional examples. |
+| Path existence | Resolve links relative to their document and commands relative to the stated working directory. Verify generated or installed paths against their producer. Account for placeholders, case and platform. |
+| Versions | Compare current claims to the corresponding package manifest, release tag or schema definition. Distinguish dependency ranges and minimum supported versions from the current release. |
+| Build and test commands | Check targets, scripts and flags against definitions. State what was inspected without claiming successful execution. |
+| API routes | Match method, path, prefixes and configured registration. Check whether the documentation promises complete coverage before flagging omissions. |
+| Cross-doc claims | Compare statements about the same scope and identify the authoritative source. Mark disagreements with unclear authority as unresolved. |
+| Stale status | Compare status and metrics to dated evidence or a declared refresh interval. Age alone cannot establish an error. |
 
-### Tier 1 - High-traffic (checked thoroughly)
+## Report and correct
 
-These docs are frequently read by humans and AI agents. Contradictions here
-cause the most damage.
-
-Common surfaces:
-- `README.md` - setup instructions, feature list, build commands
-- `AGENTS.md` - AI agent instructions, project conventions
-- `STATUS.md` - current state, metrics, build status
-- `CONTRIBUTING.md` - build/test commands, dev setup
-
-### Tier 2 - Planning docs (checked for key claims)
-
-These inform architecture decisions. Stale claims lead to bad plans.
-
-Common surfaces:
-- `docs/architecture/*.md` - system design, module descriptions
-- `docs/planning/*.md` - roadmaps, contracts, tech specs
-- `docs/api/*.md` - endpoint documentation
-
----
-
-## Claim Types and Verification
-
-### Path existence
-
-Every file path mentioned in a doc must exist on disk.
-```
-Pattern: backtick-wrapped paths, code blocks with paths
-Check: file/directory exists via `rg --files` or direct path checks
-```
-
-### Version references
-
-Version numbers must match across all surfaces.
-```
-Source: package.json, Cargo.toml, pyproject.toml, or configured source
-Check: grep all docs for version patterns, compare against source
-```
-
-### Build/test commands
-
-Commands documented must actually work.
-```
-Source: Makefile, package.json scripts, configured commands
-Check: command/script exists (not executed - just verify it's defined)
-```
-
-### API routes
-
-Routes documented must exist in code.
-```
-Source: route registration files
-Check: grep for route patterns, compare against documented routes
-```
-
-### Cross-doc consistency
-
-The same fact stated in multiple docs must agree.
-```
-Check: extract key claims from each surface, cross-reference for contradictions
-```
-
-### Conflict markers
-
-Merge conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) must not exist.
-```
-Check: grep all doc files for conflict marker patterns
-```
-
----
-
-## Command: `check` - Full Consistency Scan
-
-### Steps
-
-1. **Conflict markers**: Search all doc files for `<<<<<<<`, `=======`, `>>>>>>>`
-   - Any found = immediate FAIL
-
-2. **Path existence**: Extract all file paths from docs, verify each exists
-   - Missing path = FAIL
-   - Path with different case = WARN (case-sensitive filesystems)
-
-3. **Version sync**: Extract version from source of truth, grep all docs
-   - Mismatch = FAIL
-
-4. **Build command validity**: Extract documented commands, verify scripts exist
-   - Missing script = FAIL
-   - Deprecated flag = WARN
-
-5. **API route consistency** (if routes configured): Compare doc routes vs code
-   - Doc-only route = WARN (possibly removed)
-   - Code-only route = WARN (undocumented)
-
-6. **Cross-doc contradictions**: Extract key claims from each surface,
-   compare across all surfaces
-   - Contradiction = FAIL
-
-7. **Staleness**: Check last-modified dates of status/metrics docs
-   - > 7 days with dynamic claims = WARN
-
-### Report
-
-```
-Docs Sync - Check
-
-  Conflict Markers:
-    PASS - no conflict markers found
-
-  Path Existence:
-    FAIL - README.md:45 references "src/old-module.py" (does not exist)
-    PASS - 23/24 paths verified
-
-  Version Sync:
-    PASS - version 2.1.0 consistent across 4 surfaces
-
-  Build Commands:
-    PASS - all documented commands exist
-
-  Cross-Doc Consistency:
-    FAIL - AGENTS.md says port 8080, CONTRIBUTING.md says port 3000
-
-  Staleness:
-    WARN - STATUS.md last updated 12 days ago
-
-  Result: FAIL (2 failures, 1 warning)
-```
-
-Exit 0 if no FAIL items, exit 1 if any FAIL.
-
----
-
-## Command: `surface` - Single Document Check
-
-Runs all checks scoped to one file. Faster for targeted verification.
-
-Usage: `$docs-sync surface CONTRIBUTING.md`
-
-Checks:
-- Conflict markers in that file
-- All paths referenced in that file
-- All version claims in that file
-- All commands documented in that file
-- Cross-reference that file's claims against other surfaces
-
----
-
-## Command: `fix` - Auto-Fix Trivial Issues
-
-Auto-fixes:
-- **Version numbers**: Update stale version references to match source of truth
-- **Path corrections**: If file was renamed and new path is unambiguous, update
-- **Conflict markers**: Remove obvious resolved markers (all-ours or all-theirs)
-
-Does NOT auto-fix:
-- Cross-doc contradictions (need human judgment on which is correct)
-- Missing paths where destination is ambiguous
-- Stale statistics or metrics
-- Build command changes
-
-Reports what was fixed and what needs manual attention.
-
----
-
-## Drift Validation Family
-
-Docs-sync is one of three parallel drift validators. They check
-different surfaces and can run independently or together:
-
-| Skill | Checks | Surface |
-|-------|--------|---------|
-| `$docs-sync` | Docs <-> Code + Docs <-> Docs | Documentation vs code and cross-doc consistency |
-
-**Run all three together** for comprehensive drift detection.
-
-## Integration
-
-| Skill | How Docs Sync Helps |
-|-------|---------------------|
-| `$manager verify` | Include docs-sync check in campaign exit criteria |
-| `$land` | Quick check before commit catches stale doc references |
-| Observation log | Record `drift` observations in `data/observations.jsonl` for documentation divergence |
-| `$qa` | Docs-sync complements code quality with documentation quality |
-
----
-
-## Conventions
-
-- Read project.toml for all project-specific config
-- Never delete documentation - only update or flag
-- Conflict markers are always FAIL (highest severity)
-- Cross-doc contradictions are always FAIL
-- Staleness and undocumented items are WARN
-- Report all surfaces even when most are clean
-- Auto-fix only when the correct value is unambiguous
+- Use `FAIL` for confirmed contradictions, broken current instructions and
+  unresolved merge conflicts. Use `WARN` for uncertain claims, portability
+  concerns and coverage gaps. Reserve `PASS` for checks actually verified.
+- For each discrepancy cite the document and source locations, both observed
+  values and the consequence. Name checked and skipped files or groups.
+  If a caller needs an exit code, use 1 for any failure and 0 otherwise.
+  Report an unreadable or empty scope explicitly instead of a clean scan.
+- In `fix` mode, correct only proven current values or unambiguous renames.
+  Preserve history and examples. Change the source of generated docs where
+  appropriate. Leave ambiguous conflicts, metrics and command changes for
+  review. Never delete documentation or choose a side of a merge conflict.
+- Recheck the affected claims after edits. Report what changed, the evidence
+  for each correction and any remaining failures or warnings.

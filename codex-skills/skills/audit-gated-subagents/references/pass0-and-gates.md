@@ -1,7 +1,10 @@
 # PASS 0 And Gate Checklist
 
 Use this reference for full audit-gated campaigns. Keep the controller in charge
-of scope, safety, integration, and final acceptance.
+of scope, safety, integration, and final acceptance. For report-only work,
+use just the requested checks and report inline. A required campaign record
+must be saved before the action it governs. Stop before that action if
+writing the record is outside the authorized scope.
 
 ## PASS 0 Structural Map
 
@@ -132,7 +135,7 @@ Skip:
 - more subagents than the file ownership split supports;
 - implementation before independent plan review;
 - reviewer agents that also fix their own findings;
-- chat-only plans for repo-grounded work;
+- chat-only plans when a durable campaign record is required;
 - ad hoc build commands when repo wrappers exist;
 - live/system operations during ordinary review or docs work.
 
@@ -143,5 +146,5 @@ Keep:
 - explicit lanes;
 - independent reviewers;
 - main-thread verification;
-- durable artifacts;
+- required campaign records in the approved location;
 - safety stops.

@@ -53,11 +53,15 @@ section instead of implementing it.
 
 ## `plan` command steps
 
+For an inline, read-only design, describe the proposed tasks, dependencies,
+ownership, exit criteria and verification without running the backend.
+For an authorized saved plan, use the following steps.
+
 1. Read the planning contract, project conventions, and any cited discovery findings.
 2. Run `python scripts/task_manager.py plan preflight --json`. Resolve reported errors before proceeding.
 3. Run `python scripts/task_manager.py plan create "<description>" --json`. Use the returned plan ID and planning context for subsequent commands.
 4. Register each agent with `python scripts/task_manager.py plan-add-agent <plan-id> <letter> <name> --scope "..." --files "..." --complexity medium`. Add `--deps "..."` for dependencies. Assign exclusive file ownership per group.
 5. Run `python scripts/task_manager.py plan finalize <plan-id> --goal "..." --exit-criterion "..." --verification-step "..." --documentation-update "..."`. Repeat flags for additional criteria, checks or documentation updates.
-6. If review or approval is pending, return the draft here and leave all launches on hold. Otherwise run `python scripts/task_manager.py plan approve <plan-id>`, then `python scripts/task_manager.py plan execute <plan-id>`. These commands register runtime tasks and generate specs. Fill all spec TODOs before launch.
-7. Keep the JSON plan under the configured plans directory authoritative and write the derived `docs/campaign-{plan-id}-{slug}.md`. For phased refactors, include R1–R3 from the contract.
-8. Report `status` and `graph`. Return the prepared plan for a plan-only request. Under `go`, continue with the launch instructions from `go <plan-id> --json`.
+6. Resolve validation errors. Check the derived `docs/campaign-{plan-id}-{slug}.md` against the authoritative JSON. For phased refactors, include R1–R3 from the contract.
+7. Return the prepared plan for a plan-only request or pending review. Include requested spec drafts inline or at the authorized destination. Describe dependencies from the draft. Do not approve, register runtime tasks, reserve workers or launch them.
+8. For authorized execution after any required gates, run `python scripts/task_manager.py plan approve <plan-id>` then `python scripts/task_manager.py plan execute <plan-id>` for the draft. These commands register runtime tasks and generate spec templates. Fill all spec TODOs before reserving work. Under `go`, continue with `go <plan-id> --json` and attach each new offer before dispatch.

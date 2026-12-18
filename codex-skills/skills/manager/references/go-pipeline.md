@@ -4,31 +4,18 @@ An explicit review or approval gate overrides `go`. Route gated remediation
 to `audit-gated-subagents` and launch zero agents before the requested review
 and any required approval. For an authorized autonomous campaign, proceed in order.
 
-1. **Analyze** the codebase (`analyze`)
-2. **Design** agent breakdown
-3. **Register** agents in the plan (`plan`)
-4. **Auto-approve and execute** the plan
-5. **Fill in all spec files** with complete instructions
-6. **Reserve** group 0 agents (`run`) and `attach` each lane before dispatch
-7. **Auto-advance** through subsequent groups as agents complete
-8. **Merge** all agent worktrees into main (`merge`)
-9. **Verify** builds, tests, and readiness (`verify`)
-10. **Deliver** the validated campaign (providers whose delivery contract
-    includes autonomous commit and push; otherwise stop at the verified state
-    and report the remaining gate)
-
-Internally this prefers the backend lifecycle: `plan` → backend `go`.
-
-## Phase ownership
-
-- Phases 1–5 follow the `analyze` and `plan` sections of SKILL.md and the
-  planning details in [planning-handoff.md](planning-handoff.md).
-- Phases 6–7 follow the `run` loop in [run-and-merge.md](run-and-merge.md).
-- Phase 8 follows the `merge` procedure in
-  [run-and-merge.md](run-and-merge.md).
-- Phase 9 follows the `verify` phases in [verify.md](verify.md).
-- Phase 10 follows the provider's delivery contract; the manager entrypoint
-  states the delivery rule that applies to this provider.
+1. **Analyze and plan.** Use [planning-handoff.md](planning-handoff.md).
+   Check the plan, approval state and generated specs. Resume at the first
+   unfinished step for an existing campaign.
+2. **Reserve and attach.** After approval, registration and spec validation,
+   use `go <plan-id> --json` to reserve work. Attach each new offer to its
+   verified worktree before dispatch. Follow the full campaign loop in
+   [run-and-merge.md](run-and-merge.md).
+3. **Integrate and verify.** The backend can merge and verify as the campaign
+   advances. Inspect its results before repeating any phase. Check the plan's
+   exit criteria separately using [verify.md](verify.md).
+4. **Deliver within scope.** Follow the project's delivery contract for
+   validated changes. Report any hold and the remaining step.
 
 ## Non-interactive emphasis
 

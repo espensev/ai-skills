@@ -20,9 +20,12 @@ agents from starting work with broken or incomplete instructions.
 
 ### Reserve and dispatch
 
-1. Run `python scripts/task_manager.py go <plan-id> --json`. This persists
-   each new `launch.agents` offer as `running`. Keep queued offers until a
-   slot opens. Existing `running_agents` are never instructions to dispatch.
+1. Reserve only the requested workers with `python scripts/task_manager.py
+   run <letters> --json` (comma-separated IDs). Use `run ready --json` only
+   when all ready workers are in scope. Dispatch new offers from `agents`.
+   For an authorized full campaign, use `go <plan-id> --json` instead and
+   take new offers from `launch.agents`. Both reserve work before dispatch.
+   Queue offers until a slot opens. Never relaunch from `running_agents`.
 
 2. **Attach before dispatch.** Create or verify a unique Git worktree and
    branch for each offer, following the repository's worktree placement rules.
@@ -47,12 +50,10 @@ agents from starting work with broken or incomplete instructions.
    Launch independent agents together up to the host's available slots. As
    slots open, launch the remaining ready agents in the group.
 
-3. Record each completed worker's `AGENT_RESULT_JSON` and poll again.
-
-   ```bash
-   python scripts/task_manager.py result <letter> --payload '<json>'
-   python scripts/task_manager.py go <plan-id> --json
-   ```
+3. Record each worker's `AGENT_RESULT_JSON` with
+   `python scripts/task_manager.py result <letter> --payload '<json>'`.
+   For a bounded run stop after the requested assignments. Only for full
+   execution, poll `python scripts/task_manager.py go <plan-id> --json`.
 
 4. Repeat from step 2 for new offers only. After a restart, reconcile
    `recovery.unresolved` against the host's workers and Git inventory.
@@ -75,10 +76,10 @@ agents from starting work with broken or incomplete instructions.
 
 ## Command: `merge`
 
-Merge completed agent worktrees into the main working tree. Runs autonomously.
-Prefer backend `go` to drive merge automatically once no ready or running tasks
-remain. Use standalone `merge` only when you need to inspect or re-run merge
-state directly.
+Use `go` for integration during an authorized full campaign. Use standalone
+`merge` for an explicitly requested merge. Both can write to the receiving
+worktree. For inspection, read the saved manifest as described in
+[the manager entry point](../SKILL.md).
 
 ### Merge and delivery
 

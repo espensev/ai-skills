@@ -1,161 +1,81 @@
 ---
 name: audit-gated-subagents
-description: "Review-first Codex workflow for complex audits and gated remediation. Use when the user asks for chief-operator style control, subagents, parallel lanes, audit before fixes, PASS 0 maps, independent plan/spec review, reviewer lanes, or disciplined implementation with explicit gates and no live/system side effects."
+description: "Use when an audit or remediation needs a PASS 0 inventory, independent plan review or approval before dispatch. Do not use for parallel work alone."
 ---
 
 # Audit-Gated Subagents
 
-Use this skill when a broad request needs disciplined, phase-gated review before
-remediation. The controller acts as the chief operator: it gathers context,
-assigns bounded sidecar work, verifies every claim, and owns every gate
-transition. Subagents can inspect, draft, implement in owned files, and recommend
-pass/block outcomes, but they never self-approve a plan, merge, live action, or
-final handoff.
+The controller checks the evidence and enforces the requested gates.
+Workers may recommend a verdict. They cannot approve their own work or
+grant permission to merge, deploy or change live systems. Use `manager`
+for task state, worktrees, dependencies and integration once permitted.
 
-Use this skill when the work needs a durable PASS 0 inventory, explicit lane packets, independent
-reviewers, or strict safety gates. Escalate to `manager` when isolated worktrees,
-dependency groups, managed merges, or backend task state are required.
+## Establish the stopping point
 
-## Controlled Phase Ladder
+- **Read-only or review-only.** Inspect and report the requested scope.
+  Return findings inline unless a saved review is authorized. Do not
+  implement fixes.
+- **Review before any dispatch.** Prepare the inventory and proposed
+  assignments in the controller thread. Launch zero agents, including
+  reviewers, until that gate clears.
+- **Independent review before fixes.** When dispatch is allowed, assign a
+  reviewer who did not write the plan. Require a PASS on the plan and specs
+  before implementation. A reviewer PASS cannot replace user approval.
+- **Approved remediation.** Execute only the approved scope and independently
+  verify each implementation. Resume from the last verified phase when
+  evidence, scope and approvals still match.
 
-Run these phases in order. Do not skip ahead because a lane looks easy.
+## Run the authorized phases in order
 
-| Phase | Gate | Output |
-|---|---|---|
-| 0. Authority and safety | Local repo rules, dirty tree, and no-live assumptions are known | Scope note and safety stops |
-| 1. PASS 0 inventory | Current structure and risks are mapped read-only | Structural map and findings-first review |
-| 2. Lane design | Ownership, dependencies, and validation are explicit | Agent packets and verifier packet |
-| 3. Independent plan review | Reviewer returns PASS on the packets | Reviewed plan/spec artifact |
-| 4. Implementation | Work stays inside owned files and blocked lanes stop | Focused diffs and lane outputs |
-| 5. Independent verification | Controller checks evidence, tests, and residual risk | Gate report and final handoff |
+1. **Check authority and ownership.** Read repository instructions, build
+   and test guidance, safety notes, active plans and trackers. Inspect
+   `git status --short --branch` and relevant worktrees. Protect unrelated
+   changes, including untracked files.
+2. **Build the PASS 0 inventory read-only.** Map entry points, modules,
+   imports, consumers, shared surfaces and generated or vendor exclusions.
+   Identify dependencies with many callers, concentrated startup work,
+   duplication and stale documentation. Treat history and markers as leads.
+   Report findings first, citing paths, lines, commands or artifacts.
+3. **Design assignments.** Define the goal, exit criteria, dependencies,
+   conflicts, risks and required documentation changes. Give each worker
+   exact owned paths, required evidence, scope exclusions, constraints,
+   verification commands and expected output. Assign a separate verifier.
+   Keep comment-only work and generated-output cleanup narrowly scoped.
+4. **Review the plan and specs.** Check ownership, coverage and safety
+   against PASS 0. If a reviewer returns FAIL, correct the packet within
+   scope and repeat the review. If independent review is unavailable,
+   report the missing evidence and leave the gate open.
+5. **Implement approved changes.** Check each assignment against current
+   work before dispatch. Pause any lane with conflicting edits, missing
+   ownership or missing validation. Keep operator decisions in the
+   controller thread.
+6. **Verify and report.** Have each change reviewed independently.
+   The controller checks diffs, tests, remaining risks and the disposition
+   of each finding. Report passed gates, missing proof and deferred work.
 
-If any gate fails, document the blocker, patch the relevant artifact, and repeat
-that phase. Do not treat a blocked gate as approval to proceed.
+For a full campaign, load [the PASS 0 checklist and packet templates](references/pass0-and-gates.md).
+Use the repository's existing review or status location for required records.
+Save the structural map, findings, plan, worker and verifier packets and
+gate decisions as each becomes due. If a required record cannot be saved
+within scope, show the proposed content inline and stop before the dependent
+action.
 
-## Core Rules
+## Operational boundaries
 
-1. Load local authority first.
-   - Read repo instructions, safety notes, build/test docs, active plans, and
-     current status docs before planning.
-   - Check `git status --short --branch`; check worktrees or active task state
-     when the repo uses them.
-   - Treat unrelated dirty or untracked paths as user or agent work unless
-     proven otherwise.
+Do not run live hardware, services, scheduled tasks, destructive cleanup,
+deployments, account changes or external mutations without explicit
+authorization for that operation. Report the affected phase and exact
+missing evidence when a gate or required command fails. Continue unrelated
+authorized checks where possible.
 
-2. Start read-only.
-   - Do not implement fixes during inventory.
-   - Do not run live services, hardware, scheduled tasks, destructive cleanup,
-     deploys, account changes, or external mutations unless the user explicitly
-     asked for that live operation.
-   - If the user says review-only, stop after review artifacts and plan/spec
-     review.
+When a CC Workflow Studio run observer is active, follow its existing JSONL
+contract for node `start`, `finish`, `branch`, `error` and `note` events.
 
-3. Run PASS 0 inventory.
-   - Build a structural map of files, modules, entry points, public surfaces,
-     imports, consumers, and generated/vendor exclusions.
-   - Flag complexity hotspots: fan-out modules that import many sources, fan-in
-     modules that many consumers depend on, large files, and shared startup or
-     package surfaces.
-   - Scan for stale-generation markers: TODO, FIXME, HACK, stale comments,
-     docs/source conflicts, duplicated logic, and mid-file style drift.
-   - Treat git history and blame concentration as risk signals, not proof of
-     authorship.
+## Validation
 
-4. Save durable review artifacts.
-   - Put reviews, structural maps, lane specs, and gate reports in the repo's
-     review/status surface.
-   - Findings lead; summaries follow.
-   - Every material claim needs a file path, line number, command output, or
-     artifact reference.
-
-5. Create lanes only after PASS 0.
-   - Split by file ownership and dependency order.
-   - Each editing lane gets objective, required reads, owned files, read-only
-     evidence, out-of-scope list, safety stops, validation, and output artifact.
-   - Include reviewer lanes. No lane reviews or approves itself.
-   - Prefer fewer lanes unless ownership is clean.
-
-6. Require independent plan/spec review.
-   - A reviewer lane audits the plan/spec packet before implementation.
-   - If the reviewer returns FAIL, patch the specs and repeat review.
-   - Do not start remediation until this gate passes and the user has not scoped
-     the task to review-only.
-
-7. Implement only after the gate.
-   - Keep edits inside owned files.
-   - Stop a lane if active dirty work overlaps its owned files.
-   - Keep live, production, deploy, credential, and operator-owned decisions in
-     the controller thread.
-
-8. Verify after implementation.
-   - Each implementation lane gets independent review before acceptance.
-   - The controller verifies diffs, artifacts, tests, reviewer findings, and
-     remaining risk.
-   - Close with facts: what changed, what was validated, what remains deferred,
-     and which gates passed.
-
-## Chief Operator Gate
-
-Use this gate for high-risk flows:
-
-- Subagents may collect evidence, run read-only checks, draft patches in owned
-  files, and recommend pass/block.
-- The controller/operator alone may authorize gate transitions, final pass
-  markers, live actions, deployment, destructive cleanup, or merge/ship
-  readiness.
-- A gate cannot pass from a verbal assertion alone. It needs artifacts or command
-  evidence that the controller has checked.
-- A blocked gate becomes a documented blocker with exact missing proof, not an
-  implicit approval to continue.
-
-When a CC Workflow Studio run observer is in use, emit JSONL events matching the
-existing run-observer contract for node `start`, `finish`, `branch`, `error`,
-and `note` transitions.
-
-## PASS 0 Output
-
-Minimum artifacts:
-
-- Structural map: file/module inventory plus fan-in/fan-out and shared-surface
-  flags.
-- Pre-audit review: findings-first, with safety and dirty-tree notes.
-- Remediation plan: goal, exit criteria, roster, dependency graph, ownership,
-  conflict zones, risks, verification, and docs updates.
-- Agent packets: one file per lane plus reviewer/verifier packets.
-- Independent plan review: PASS/FAIL before implementation.
-
-For the detailed checklist and packet templates, read
-`references/pass0-and-gates.md` when running a full campaign.
-
-## Lane Design Rules
-
-- Own paths, not themes. Every editing lane must list exact files or a narrowly
-  bounded path.
-- Keep current-state docs and historical records separate.
-- Use source-level fixes only for concrete issues.
-- Comment-only lanes must stay comment-only.
-- Treat generated-output cleanup as a repo-hygiene lane, not a broad clean
-  command.
-- Put reviewer outputs under the repo's review artifact surface.
-- If a reviewer finds a spec gap, patch the spec before implementation.
-
-## Safety Stops
-
-Stop and report instead of proceeding when:
-
-- another user or agent is editing the same owned files;
-- the task would arm writes, modify services/tasks, run live hardware, deploy, or
-  change external state without explicit live-operation approval;
-- the plan lacks file ownership or validation;
-- an independent reviewer returns FAIL;
-- a command fails because the documented repo workflow is broken.
-
-## Validation Ladder
-
-- Review-only: readback plus `git diff --check` when artifacts changed.
-- Docs-only: readback, link/path check, `git diff --check`.
-- Source comment-only: readback changed block, `git diff --check`; build only
-  when behavior changed.
-- Source behavior: repo-native build/test wrapper.
-- Release/script/deploy lanes: repo-native release or CI wrapper, not ad hoc
-  replacement unless debugging that wrapper.
+| Change | Evidence |
+|---|---|
+| Review only | Read back the findings and check any authorized artifact diff |
+| Documentation or comments | Read back changes, check links or paths and run `git diff --check` |
+| Product behavior | Run the repository's build and test wrapper |
+| Release, script or deployment | Use the repository's release or CI wrapper within scope. Report a broken wrapper separately. |

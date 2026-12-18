@@ -304,7 +304,9 @@ canonical checklist alongside it.
 ### Piping JSON to other tools
 
 The documented one-shot `--json` commands emit valid JSON written to stdout.
-You can pipe them to `jq` or other tools:
+Use `jq` to filter them. The `status`, `graph`, `ready` and `next`
+commands synchronize state and may persist changes. For read-only progress,
+read the saved `[paths].state` file directly (default `data/tasks.json`).
 
 ```bash
 python scripts/task_manager.py status --json | jq '.counts'
@@ -313,12 +315,12 @@ python scripts/task_manager.py plan criteria --json | jq '.criteria[]'
 
 ### Using JSON output in skill workflows
 
-Skills like `/manager` and `/planner` consume JSON output programmatically:
+For an authorized campaign launch, `$manager` consumes JSON offers.
 
 ```bash
 # Get launch instructions
 python scripts/task_manager.py run ready --json
-# Parse the agents array and launch each via the Agent tool
+# Attach each new offer to its worktree before dispatching the worker
 
 # Check if campaign is complete
 python scripts/task_manager.py plan criteria --json

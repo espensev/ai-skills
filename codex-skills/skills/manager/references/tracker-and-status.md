@@ -2,45 +2,28 @@
 
 ## Command: `status`
 
-```bash
-python scripts/task_manager.py sync
-python scripts/task_manager.py status
-```
+Read the configured `[paths].state` file (default `data/tasks.json`) directly
+for read-only progress. Report the last saved snapshot as described in
+[the manager entry point](../SKILL.md). Avoid the CLI during inspection.
 
-For a machine-readable lifecycle snapshot without mutating state:
-
-```bash
-python scripts/task_manager.py status --json
-```
-
-Use `status --json` as the passive inspection surface. Use `go --json` when you
-need launch instructions or a lifecycle transition.
-
-Add `graph` for dependency visualization:
-
-```bash
-python scripts/task_manager.py graph
-```
+Only for an authorized refresh, use `python scripts/task_manager.py status`
+or `status --json`. Both sync and may persist state. The same applies to
+`graph`, `ready` and `next`. A separate `sync` is redundant.
 
 ---
 
 ## Command: `new`
 
-Quick-add a single agent without the full plan workflow:
-
-```bash
-python scripts/task_manager.py add <letter> <name> --scope "..." --deps "..." --files "..."
-python scripts/task_manager.py template <letter> <name> --scope "..."
-```
-
-Then fill in the spec file with Edit tool.
+Run `python scripts/task_manager.py new <name> "<scope>" --deps "..." --files "..."`
+to allocate a letter, register the task and create its template. Complete
+the generated spec before launch.
 
 ---
 
 ## Command: `review`
 
-Skill-level workflow (no dedicated backend primitive — orchestrates existing
-primitives and tools):
+Use this workflow only to record an authorized campaign decision. For a
+critique alone use the separate `review` skill.
 
 1. **Read** the agent spec (`agents/agent-<letter>-<name>.md`) and the agent's
    reported diff/changes (from `result` payload or worktree inspection)
@@ -55,7 +38,7 @@ primitives and tools):
    ```bash
    python scripts/task_manager.py fail <letter> -r "<reason>"
    ```
-5. **Update tracker** file with a tracker entry (if tracker is configured)
+5. **Update the tracker** for verified, completed work if configured.
 
 ---
 
@@ -65,7 +48,8 @@ primitives and tools):
 python scripts/task_manager.py next
 ```
 
-If agents are ready, **auto-launch them** — do not ask the user.
+The command reports candidates and syncs state. Reserve and attach ready
+workers only when dispatch is authorized and any required review has passed.
 
 ---
 
@@ -93,5 +77,5 @@ recently.
 post-completion tracker section). Never update the tracker before the work
 is verified — tracker entries represent completed, validated work.
 
-**Land behavior:** the land skill classifies the tracker file as a "warn" file —
-it will be staged for commit but flagged for review.
+During delivery, apply the project's `[ship].warn` and exclusion settings
+to the tracker. Stage only authorized campaign changes.

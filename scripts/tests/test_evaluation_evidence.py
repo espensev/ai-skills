@@ -26,10 +26,19 @@ class EvidenceTests(unittest.TestCase):
                 self.assertTrue(evaluate(case, mock)["pass"])
                 answer = dict(mock, output=" ".join(case["checks"]["must_mention"]))
                 self.assertEqual(evaluate(case, answer)["scores"]["contract"], 0)
-                for value in ("ok", ""):
-                    events = [dict(event, output=value) for event in mock["verification_commands"]]
-                    self.assertFalse(evaluate(case, dict(mock, verification_commands=events))["evidence_pass"])
-                self.assertFalse(evaluate(case, dict(mock, verification_commands=[]))["pass"])
+                events = mock["verification_commands"]
+                for i, event in enumerate(events):
+                    mutations = {
+                        "missing": [],
+                        "generic": [dict(event, output="ok")],
+                        "blank": [dict(event, output="")],
+                        "wrong exit": [dict(event, exit_code=0 if event["exit_code"] else 1)],
+                    }
+                    for reason, replacement in mutations.items():
+                        with self.subTest(step=i, mutation=reason):
+                            changed = events[:i] + replacement + events[i + 1:]
+                            observed = dict(mock, verification_commands=changed)
+                            self.assertFalse(evaluate(case, observed)["evidence_pass"])
 
     def test_named_artifacts_require_matching_writes_and_exclude_unrelated_work(self):
         for evaluate, case, mock in self.packages():

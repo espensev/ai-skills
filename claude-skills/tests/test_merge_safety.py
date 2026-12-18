@@ -96,8 +96,10 @@ class TestMergePreservation(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.repo = Path(tmp.name) / "dest"
-        self.lane = Path(tmp.name) / "source"
+        # Match the runtime's resolved paths even when Windows TEMP uses an 8.3 alias.
+        base = Path(tmp.name).resolve()
+        self.repo = base / "dest"
+        self.lane = base / "source"
         self.repo.mkdir()
         self.lane.mkdir()
         self.files = ["first", "target"]

@@ -10,12 +10,28 @@ is a proposal or an open decision.
 
 | Change | Evidence |
 |---|---|
-| `verify` now opens with a scope check and sends other work to the project's own checks or `qa`. | 7 of 14 main-session requests were for work outside DevHome `shell/powershell`. Two of those said so in their own arguments. |
-| `qa-engineer` must confirm a path was clean before `git restore`, `git checkout --` or `git stash`. | QA workers ran those commands 48 times in 26 runs. A builder under a hold leaves its work unstaged on the same paths. No loss was observed. This closes a gap between two rules. |
+| `verify` now opens with a scope check and sends other work to the project's own checks or `qa`. | 7 of 14 main-session requests were for work outside DevHome `shell/powershell`. Two of those said so in their own arguments. The installed copy matched HEAD, so this describes the current text. |
+| `qa-engineer` must confirm a path was clean before `git restore`, `git checkout --` or `git stash`. | 18 of 26 QA runs issued those commands 48 times. Eight were `git restore -- .` and most touched product source during mutation checks. A builder under a hold leaves its work unstaged on the same paths. Whether any work was lost was not examined. |
 
-No change was warranted for `handoff`, `review`, `land` or
-`memory-management`. Their requests loaded without error and matched the
-prompts that preceded them.
+Routing gave no reason to change the other skills. What happened after a
+skill loaded was not examined.
+
+| Skill | Requests in 30 days |
+|---|---:|
+| `handoff` | 41 |
+| `review` | 14 |
+| `verify` | 9 |
+| `memory-management` | 7 |
+| `land` | 5 |
+| `browser-control` | 2 |
+| `usage-stats`, `deep-audit` | 1 each |
+| `qa`, `diagnosing-bugs`, `docs-sync`, `skill-authoring` | 0 |
+
+These are the `scripts/measure_hook_cost.py --days 30` figures. Every request
+was model-selected and loaded without error. The prompts before `handoff`,
+`review`, `land` and `memory-management` requests matched their descriptions.
+Four skills had no requests. These records cannot show whether a need for
+them was missed.
 
 ## Method and limits
 
@@ -32,11 +48,13 @@ and `CODEX_HOME` as selected on this machine at review time.
   from `scripts/measure_hook_cost.py`.
 - Codex: the `agent_role` in the first record of each subagent session.
 
-The measured text is the installed text, not this repository's HEAD. All 180
-crew launches predate the rewrite of the crew files at 06:30 on 2026-12-18. The
-installed Claude and Codex skills and all six Claude agents differ from HEAD.
-No run has exercised the current wording of either. Verdict accuracy was not
-checked against the target repositories. The analysis scripts were one-off and
+The measured text is the installed text. 179 of the 180 crew launches predate
+the rewrite of the crew files at 05:30 UTC on 2026-12-18, and the description
+changed at least once inside the window. One scout ran afterwards. Eleven
+installed Claude skills and all six Claude agents are older than HEAD, so
+their counts describe earlier wording. `verify` is the exception. Token
+figures include cached input. Verdict accuracy was not checked against the
+target repositories. The analysis scripts were one-off and
 are not in the repository. No raw transcript was copied.
 
 ## Grok expert-team
@@ -77,8 +95,8 @@ What held up:
    defect and returned `real=true`. Step 4 of the skill reads it that second
    way too. The default is `real=false`, so a skeptic that cannot inspect a
    diff reports the passing value. Findings fail closed. Diffs fail open.
-2. **The shell rule contradicts the work.** Agent files allow only four git
-   subcommands. Fourteen of the sixteen parents ran in the DevHome tree or
+2. **The shell rule contradicts the work.** Agent files allow only three or four
+   git subcommands. Fourteen of the sixteen parents ran in the DevHome tree or
    its `operations/home` workspace, mostly to list open work, where the facts
    are scheduled tasks, registry values and file listings. Auditors and
    skeptics opened 27 commands with `Get-ScheduledTask` or
@@ -102,11 +120,12 @@ What held up:
    precise or the skeptic is lenient. These records cannot tell which.
 7. **Two specifications for the skeptic's `next`.** The agent file allows
    `keep`, `drop` or `inspect-further`. The shared handoff asks for one action.
-   44 of 114 used free text, and 4 paired `real=false` with `keep`.
+   44 of 114 used free text, and 2 paired `real=true` with `drop`.
 8. **Unrelated files ship with the skill.** `references/unzip-skill.md` is a
    ChatGPT unzip skill. It is 42% of the directory's bytes and nothing refers
    to it. `expert-team.zip` in the skills root holds the pre-rewrite copy. The
-   skill and the six agents have no version control.
+   skill and the six agents are ignored by the DevHome repository and have no
+   source here.
 9. **One of two auditor runs wrote no audit state.** The 2026-10-19 run used
    four auditors and wrote nothing under `.audit/crew/`.
 
@@ -142,9 +161,11 @@ What held up:
 | `review-specialist` | 2 | 0 | 0 |
 | `system-fixer` | 0 | | |
 
-- Leads supply their own return format in most briefs. The installed
-  definitions demand "exactly this shape". HEAD already says "use the
-  requested format when supplied", which matches the data.
+- Most runs did not end in the 8-field handoff, and many returned through
+  `StructuredOutput`. The installed definitions demand "exactly this shape".
+  HEAD already says "use the requested format when supplied". A keyword match
+  found a format request in only 5 critic, 12 builder and 2 QA briefs. It
+  probably undercounts.
 - Builders requested `verify` 15 times, two of them in the DevHomeAgent
   repository. The
   installed definition tells every builder to use it. HEAD limits it to
@@ -164,8 +185,12 @@ and the skill installer leaves agents alone.
 ## Codex
 
 `expert-team` is not installed for Codex. The Codex records that mention it
-are one 2026-12-17 session and the session that generated the Grok skills. Of 449 subagent sessions, 319 had no role, 46 used `research-scout`,
-41 `explorer`, 22 `worker` and 15 `builder`. The five agent files in
+are one 2026-12-17 session and the session that generated the Grok skills.
+Its nearest Codex analogs, `audit-gated-subagents` and `manager`, were not
+evaluated here.
+
+Of 449 subagent sessions, 319 had no role, 46 used `research-scout`, 41
+`explorer`, 22 `worker` and 15 `builder`. The five agent files in
 `CODEX_HOME` date from 2026-08-13 and have no source here. Three of them
 route `next` to the retired `chief-operator`. The critic, QA and fixer roles
 had no runs.
@@ -176,9 +201,11 @@ had no runs.
    and crew agents are versioned.
 2. Install HEAD skills into the Claude and Codex roots, and copy the six agent
    definitions. Nothing measured here describes HEAD until that happens.
-3. Decide whether a standing "verify before commit" instruction should name a
-   DevHome-only skill. Requests titled "pre-commit check" suggest that is why
-   `verify` is chosen for unrelated work.
+3. This session's Bash tool guidance says to run `/verify` before each
+   commit, and `verify` is the only skill with that name. Requests titled
+   "pre-commit check" point the same way. The instruction was not found in the
+   selected Claude settings, rules, plugins or skills. Rename the DevHome
+   recipe or change that instruction.
 4. Keep or drop `model: sonnet` on QA and scout.
 5. Adopt or retire the Codex agent files.
 6. Rerun this measurement after the crew has runs on the current text.

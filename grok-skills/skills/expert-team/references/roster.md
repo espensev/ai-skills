@@ -7,11 +7,11 @@ Otherwise use Else.
 |---|---|---|---|---|
 | scout | `crew-scout` | `research-scout` | no | one focused recon question |
 | mapper | `crew-scout` | `research-scout` | no | PASS 0 structural map for an audit |
-| auditor | `crew-auditor` | `crew-reviewer` | no | one deep-audit dimension on owned paths |
+| auditor | `crew-auditor` | `crew-reviewer` | no | one audit dimension on owned paths |
 | planner | `crew-scout` | `research-scout` | no | implementation plan, no edits |
 | builder | `crew-builder` | `builder` | yes | implement against frozen criteria |
 | verifier | `crew-verifier` | `qa-engineer` | no | PASS/FAIL vs frozen criteria |
-| skeptic | `crew-skeptic` | `adversarial-critic` | no | refute a claim or a diff+handoff |
+| skeptic | `crew-skeptic` | `adversarial-critic` | no | refute a finding or claim, or try to break a builder's change |
 | reviewer | `crew-reviewer` | `review-specialist` | no | one review dimension |
 | researcher | `crew-scout` | `research-scout` | no | one sourced question |
 | fixer | `system-fixer` | omit type | yes, harness files only | Grok or Claude plumbing, not product code |

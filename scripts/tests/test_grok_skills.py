@@ -33,3 +33,31 @@ class GrokSkills(unittest.TestCase):
         self.assertNotIn("codex_usage_window.py", read("usage-stats"))
         self.assertTrue((SKILLS / "browser-control/cdp.mjs").is_file())
         self.assertNotIn("CODEX-INTEGRATION.md", read("browser-control"))
+
+    def test_expert_team_crew(self):
+        folder = SKILLS / "expert-team"
+        header, body = (folder / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)
+        folded = re.search(r"^description: >\n((?:  .+\n?)+)", header, re.M).group(1)
+        description = " ".join(line.strip() for line in folded.splitlines())
+        summary, rest = description.split(" Use when ", 1)
+        # Grok's catalog showed 394 characters of this text in recorded sessions.
+        self.assertLessEqual(len(summary), 100)
+        self.assertLessEqual(len(description), 370)
+        self.assertIn("Do not use", rest)
+        for name in re.findall(r"`references/([a-z]+\.md)`", body):
+            self.assertTrue((folder / "references" / name).is_file(), name)
+
+        agents = ROOT / "grok-skills/agent-definitions"
+        roster = (folder / "references/roster.md").read_text(encoding="utf-8")
+        for name in sorted(set(re.findall(r"`(crew-[a-z]+)`", roster))):
+            text = (agents / f"{name}.md").read_text(encoding="utf-8")
+            self.assertTrue(text.startswith(f"---\nname: {name}\n"), name)
+
+        # A finding is judged with `real`. A builder's change is judged with
+        # `holds`, so an unread diff cannot report the passing value.
+        skeptic = (agents / "crew-skeptic.md").read_text(encoding="utf-8")
+        prompts = (folder / "references/prompts.md").read_text(encoding="utf-8")
+        for text in (skeptic, prompts, body):
+            self.assertIn("holds=unverified", text)
+        self.assertIn("holds: true|false|unverified", prompts)
+        self.assertIn("If the prompt requires a JSON object", skeptic)

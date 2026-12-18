@@ -19,10 +19,13 @@ delivery and measured usage reporting. Each package's
 
 ## Grok skills
 
-[Grok skills](grok-skills/skills/) are generated from the shared sources.
+Twelve [Grok skills](grok-skills/skills/) are generated from the shared
+sources. `expert-team` is authored there directly, and its six crew agents
+live in `grok-skills/agent-definitions/`. The generator leaves both alone.
 Copy each selected skill directory, including its support files, into the
-`skills` directory under the active `GROK_HOME`. Check for local changes
-before replacing a skill. Confirm the selected files with PowerShell.
+`skills` directory under the active `GROK_HOME`. Copy the crew agents into its
+`agents` directory. Check for local changes before replacing a file. Confirm
+the selected files with PowerShell.
 
 ```powershell
 (grok inspect --json | ConvertFrom-Json).skills |

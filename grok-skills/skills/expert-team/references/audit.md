@@ -1,4 +1,4 @@
-# Deep audit
+# Crew audit
 
 Read this when mode is Audit. Review board is a shallow pass over a known
 target. Audit maps first, inspects multipliers not just local symptoms, writes
@@ -6,9 +6,10 @@ durable state, and does not implement.
 
 ## When
 
-User says deep audit, audit this, PASS 0, or `/expert-team audit <root>`.
+User asks the crew to audit a root, or runs `/expert-team audit <root>`.
 Whole-repo with no root → stop and ask for a root (directory, module, or
-service). Do not "audit everything".
+service). Do not "audit everything". A runtime-efficiency or scalability
+audit belongs to the `deep-audit` skill.
 
 Review-only unless the user later asks to remediate. Remediation is Pipeline
 on confirmed findings, never mixed into inventory.
@@ -56,7 +57,7 @@ Product-code writes: not allowed
 
 | Step | Who | Gate |
 |---|---|---|
-| 0. Preflight | parent | `git status --short --branch`, `git rev-parse HEAD`, read AGENTS.md/CLAUDE.md if present |
+| 0. Preflight | parent | `git status --short --branch`, `git rev-parse HEAD`, read AGENTS.md/CLAUDE.md if present, write STATE.md before the first spawn |
 | 1. PASS 0 map | `[mapper]` scout | MAP.md names roots, hotspots, exclusions, dirty, authority |
 | 2. Lanes | `[auditor]` × dimensions | each lane has owned paths from the map, in-scope only |
 | 3. Skeptics | `[skeptic]` per material finding | fail closed; multiplier unproven ≠ confirmed multiplier |

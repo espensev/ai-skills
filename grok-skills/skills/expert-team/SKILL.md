@@ -1,14 +1,12 @@
 ---
 name: expert-team
 description: >
-  Master operator for a specialist Grok crew that beats generic expert-bot
-  teams: lightest mode first, independent context, fail-closed verification,
-  parent synthesizes. Use when the user says expert team, crew, dispatch
-  specialists, run the loop, mimic Grok bot teams, use super groks esxperts, parallel reviewers with
-  adversarial checks, deep audit, PASS 0, audit this module, or /expert-team.
-  Do not use for a single tight file set the parent can finish, for
-  /implement's review-until-zero-nits loop, for chief-operator's Codex
-  standing-team ceremony, or for a findings-first diff review (use review).
+  Run a crew of specialist Grok subagents with independent skeptics and
+  fail-closed checks. Use when the user asks for an expert team, crew, super
+  Groks, superteams, your teams, a swarm or a crew audit of a root, or runs
+  /expert-team. Do not use for a diff review (use review), a
+  runtime-efficiency audit (use deep-audit), /implement, or work the parent
+  can finish alone.
 argument-hint: "<task> | dispatch <role> <task> | review <target> | audit <root> | research <query>"
 user-invocable: true
 metadata:
@@ -35,7 +33,7 @@ Step 1. Do not restate those files here.
 - `/expert-team <task>` — pick the lightest mode and run it
 - `/expert-team dispatch <role> <task>` — force one specialist
 - `/expert-team review <target>` — review board (dimensions → skeptics)
-- `/expert-team audit <root>` — deep audit (PASS 0 → lanes → skeptics → artifacts)
+- `/expert-team audit <root>` — crew audit (PASS 0 map → lanes → skeptics → artifacts)
 - `/expert-team research <query>` — independent questions → skeptics → cited answer
 - Fire-and-forget: `/crew-run` with `kind` review, research, or audit
 
@@ -48,13 +46,14 @@ Step 1. Do not restate those files here.
 | Split | 2–3 independent evidence or write lanes with disjoint files | parallel children |
 | Pipeline | scoped implementation with testable acceptance criteria | builder, then verifier ∥ skeptic |
 | Review board | user asked to review existing work | 2–3 dimension reviewers, then one skeptic per finding |
-| Audit | deep audit, PASS 0, audit a module/root | mapper, then 3–5 auditors, then skeptics; no implement |
+| Audit | crew audit of a module or root | mapper, then 3–5 auditors, then skeptics; no implement |
 | Research | sourced answer, comparison, or "is this true" | 2–4 questions in parallel, then skeptics |
 
 Do not spawn a crew for work you can finish in one pass. Prefer 1 child over 3.
 Never more than 3 writers, and never two writers on the same files.
 
 Audit is read-only. Whole-repo with no root is not a mode — demand a root.
+A runtime-efficiency or scalability audit belongs to `deep-audit`.
 If a pipeline task is too large or fuzzy, say so, offer a split, a scout-first
 pass, or Audit; do not stuff it into one pipeline run.
 
@@ -82,6 +81,11 @@ must be self-contained. Command tool use.
 Spell out what a valid empty answer requires. Include frozen criteria, owned
 paths or read-only scope, do-not-touch, and the handoff shape from the prompt file.
 
+Resolve paths yourself and put the literal path in the prompt. Do not make a
+child read `MACHINE_*` or other environment variables to find a root. Headless
+runs refuse some shell calls, and calls that read an environment variable
+were refused most often.
+
 **Contamination rule:** the skeptic, a dimension reviewer, and an auditor must
 not receive the builder's or another auditor's reasoning. They may receive:
 task, frozen criteria, owned paths, diff ref, and handoff `changed` /
@@ -95,6 +99,8 @@ Malformed → resume that child once asking only for a reformat. Still malformed
 
 `evidence` that contains claims instead of pasted command output or `file:line`
 is unverified. Send those claims to a skeptic; never treat them as proof.
+A command the harness refused proves nothing. The child lists it in
+`not_done`, and whatever depended on it stays unverified.
 
 Read `not_done` and `risks` on every handoff before the next dispatch.
 
@@ -107,20 +113,29 @@ A child that dies or times out: report it; retry at most once.
 | Solo | you ran the check |
 | Dispatch | child's evidence, inspected by you |
 | Split | you inspect each lane against its owned files; disagreement is a finding |
-| Pipeline | `qa-engineer`/`crew-verifier` **and** `crew-skeptic` in one parallel wave |
+| Pipeline | `qa-engineer`/`crew-verifier` **and** `crew-skeptic` in one parallel wave, after every builder result |
 | Review board | one skeptic per finding, independent of the reviewer who filed it |
 | Audit | one skeptic per material finding (critical/high, then medium); low drops |
 | Research | one skeptic per candidate claim |
 
 Missing, failed, or empty verification is **not** a yes. Default unverified.
 
+A skeptic answers `real` for a finding or claim and `holds` for a builder's
+change. Never read `real` on a change: `real=false` there would mean both "no
+defect" and "could not look".
+
 Pipeline verdicts:
 
-- `PASS` + skeptic finds no real issues → show evidence to the user, stop
-- any `FAIL` or skeptic `real=true` with evidence → route code findings back to
-  builder (verbatim + frozen criteria); tooling/env to `system-fixer` if that
-  type exists, else tell the user. Repeat verify on the new result
+- `PASS` + skeptic `holds=true` → show evidence to the user, stop
+- any `FAIL` or skeptic `holds=false` with evidence → route code findings back
+  to builder (verbatim + frozen criteria); tooling/env to `system-fixer` if
+  that type exists, else tell the user. Repeat verify on the new result
+- `holds=unverified`, a `BLOCKED` verifier or skeptic, or no answer → not a
+  pass. Retry that child once, then tell the user what stayed unchecked
 - builder `BLOCKED` → scout or user; do not loop blindly
+
+Every builder result gets this wave. That includes a resumed builder and a
+test-only fix. Count a pass only when both children answered for that result.
 
 Nits, style, and "consider also" do not reopen a pipeline. Bugs and failed
 criteria do.

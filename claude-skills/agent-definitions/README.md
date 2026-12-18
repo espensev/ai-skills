@@ -5,6 +5,9 @@ these definitions alone. The selected user-level copies live in the `agents`
 directory under `CLAUDE_CONFIG_DIR`. Keep the package's own `agents/` directory
 for generated campaign task specifications.
 
+The Codex workers in `codex-skills/agent-definitions/` are generated from
+these files. After editing one, run `python -B scripts/build_codex_agents.py`.
+
 ## Assign work
 
 Give each worker its target, acceptance criteria or question, allowed writes,

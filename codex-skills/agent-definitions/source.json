@@ -1,0 +1,20 @@
+{
+  "schema": "ai-skills/codex-agents/v1",
+  "description": "Codex agents generated from claude-skills/agent-definitions. Each agent lists exact text to replace for Codex; every old text must occur once in the source.",
+  "agents": {
+    "adversarial-critic": [],
+    "builder": [],
+    "qa-engineer": [],
+    "research-scout": [],
+    "system-fixer": [
+      {
+        "old": "Use for scoped repairs to Claude Code agents, skills, settings, hooks, MCP configuration or links.",
+        "new": "Use for scoped repairs to Codex agents, skills, configuration, hooks, MCP servers or links."
+      },
+      {
+        "old": "- On DevHome use the selected `CLAUDE_CONFIG_DIR` for Claude state. If it is\n  missing or invalid, report the missing selector. Resolve children with\n  `Join-Path` in PowerShell or the language's path API. Check applicable\n  project overrides separately. Inspect only relevant non-secret fields.\n",
+        "new": "- On DevHome use the selected `CODEX_HOME` for Codex state. If it is\n  missing or invalid, report the missing selector. Skills can also load\n  from the shared agents root, so find which root holds the copy in use.\n  Resolve children with `Join-Path` in PowerShell or the language's path\n  API. Check applicable project overrides separately. Inspect only\n  relevant non-secret fields.\n"
+      }
+    ]
+  }
+}

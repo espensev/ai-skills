@@ -24,6 +24,7 @@ consumer-repo copy instructions.
 | `project.toml.template` | Config template rendered into `.codex/skills/project.toml` by `init --force` |
 | `pyproject.toml` | Local validation and development tooling config |
 | `AGENTS.md` | Package development conventions |
+| [`agent-definitions/`](agent-definitions/README.md) | Codex worker files generated from the Claude agent definitions, with check and compare commands |
 | `scripts/task_manager.py` | Backend CLI copied into the target repo `scripts/` directory |
 | `scripts/observe_to_eval.py` | Optional observer-to-eval promotion helper copied into the target repo `scripts/` directory |
 | `scripts/skill_feedback_loop.py` | Optional skill feedback prioritization helper copied into the target repo `scripts/` directory |

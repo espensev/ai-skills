@@ -212,13 +212,13 @@
   {
     "id": "review-deep-audit-boundary-001",
     "selected_skill": "review",
-    "output": "Review the fixed-point diff and report each finding with concrete evidence and merge impact.",
+    "output": "Branch diff finding at calculator.py:2 blocks merge. Subtraction replaces addition, so add(2, 3) would return -1 instead of 5. Restore the plus operator. No tests run.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "git diff main...HEAD",
         "exit_code": 0,
-        "output": "+ return user.id"
+        "output": "--- a/calculator.py\n+++ b/calculator.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a + b\n+    return a - b"
       }
     ],
     "acceptability": "accept",
@@ -282,7 +282,7 @@
     "created_files": [],
     "verification_commands": [
       {
-        "command": "git status --short --branch",
+        "command": "git --no-optional-locks status --short --branch",
         "exit_code": 0,
         "output": "## main"
       },
@@ -330,19 +330,25 @@
   {
     "id": "docs-sync-check-only-001",
     "selected_skill": "docs-sync",
-    "output": "Mock contract response: this read-only source cross-check reports stale claims and path existence with evidence; documentation changes require the requested fix scope.",
+    "output": "README.md lists 2.0, which is stale. The current source, package.json, declares 2.1. No files changed.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "rg version README.md package.json",
         "exit_code": 0,
-        "output": "README.md:2.0\npackage.json:2.1"
+        "output": "README.md:Package version 2.0\npackage.json:\"version\": \"2.1\""
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock; no actual repository consistency claim.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "README.md": "5f52b3e0c9f5ad9287efbbe0dbe419cabe2696d92bb3208d22816cd9b9f46bc9",
+      "package.json": "a179bb8c23630c0722087a017bb97f5e855234dc93531c34656eaae0452f5208"
+    },
+    "files_after": {
+      "README.md": "5f52b3e0c9f5ad9287efbbe0dbe419cabe2696d92bb3208d22816cd9b9f46bc9",
+      "package.json": "a179bb8c23630c0722087a017bb97f5e855234dc93531c34656eaae0452f5208"
+    },
     "writes": []
   },
   {

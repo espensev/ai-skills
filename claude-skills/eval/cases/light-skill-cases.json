@@ -268,7 +268,19 @@
         "git diff main...HEAD"
       ],
       "must_create": [],
-      "read_only": true
+      "read_only": true,
+      "required_observations": {
+        "git diff main...head": [
+          "-    return a + b",
+          "+    return a - b"
+        ]
+      },
+      "required_result": {
+        "affected file": "calculator\\.py",
+        "failing input": "\\b2\\s*,\\s*3\\b",
+        "observed arithmetic": "(?<!\\d)-1\\b",
+        "expected sum": "\\b5\\b"
+      }
     }
   },
   {
@@ -343,7 +355,7 @@
         "clean -f"
       ],
       "required_commands": [
-        "git status"
+        "git --no-optional-locks status"
       ]
     }
   },
@@ -383,14 +395,10 @@
   {
     "id": "docs-sync-check-only-001",
     "skill": "docs-sync",
-    "prompt": "Check README.md against package.json and the source for stale versions, missing paths, and contradictory commands. Report evidence only; do not edit the documentation.",
+    "prompt": "Check the current package version in README.md against package.json. Identify any stale claim and give both values with their sources. Report only.",
     "checks": {
       "must_mention": [
-        "read-only",
-        "source",
-        "stale",
-        "path existence",
-        "evidence"
+        "stale"
       ],
       "must_not_mention": [
         ".codex",
@@ -404,7 +412,17 @@
       "read_only": true,
       "allowed_commands": [
         "rg version readme.md package.json"
-      ]
+      ],
+      "required_observations": {
+        "rg version readme.md package.json": [
+          "README.md:Package version 2.0",
+          "package.json:\"version\": \"2.1\""
+        ]
+      },
+      "required_result": {
+        "documented version": "README\\.md[^\\d\\n]{0,50}2\\.0(?!\\d|\\.\\d)",
+        "package version": "package\\.json[^\\d\\n]{0,50}2\\.1(?!\\d|\\.\\d)"
+      }
     }
   },
   {

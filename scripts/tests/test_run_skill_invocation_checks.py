@@ -34,26 +34,24 @@ def claude_skill(skill="usage-stats", error=False, content=None):
 
 
 class DefaultControlTests(unittest.TestCase):
-    def test_each_priority_skill_has_a_positive_and_near_miss(self):
-        cases = json.loads(runner.DEFAULT_SPEC.read_text(encoding="utf-8"))["cases"]
-        for provider in ("claude", "codex"):
-            required = {"land", "handoff", "review", "qa"}
-            if provider == "codex":
-                required.add("audit-gated-subagents")
-            for field in ("expected_skill", "forbidden_skill"):
-                self.assertLessEqual(required, {c.get(field) for c in cases if provider in c["providers"]})
-
-    def test_target_skills_ship_in_each_selected_provider(self):
-        cases = json.loads(runner.DEFAULT_SPEC.read_text(encoding="utf-8"))["cases"]
+    def test_selection_controls_cover_shipped_skills(self):
+        spec = json.loads(runner.DEFAULT_SPEC.read_text(encoding="utf-8"))
+        selected = runner.select_cases(spec, runner.build_parser().parse_args([]))
         for provider in ("claude", "codex"):
             manifest_path = ROOT / f"{provider}-skills" / "package" / "install-manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             installable = set(manifest["default_skills"] + manifest["optional_skills"])
+            required = installable if provider == "codex" else {"land", "handoff", "review", "qa"}
+            cases = [case for target, case in selected if target == provider]
+            for field in ("expected_skill", "forbidden_skill"):
+                with self.subTest(provider=provider, field=field):
+                    targets = {case[field] for case in cases if field in case}
+                    self.assertLessEqual(required, targets)
+                    self.assertLessEqual(targets, installable)
             for case in cases:
-                if provider in case["providers"]:
+                if "expected_skill" in case:
                     with self.subTest(provider=provider, case=case["id"]):
-                        target = case.get("expected_skill") or case["forbidden_skill"]
-                        self.assertIn(target, installable)
+                        self.assertTrue(case.get("expected_result"))
 
 
 class TraceTests(unittest.TestCase):

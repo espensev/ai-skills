@@ -3,8 +3,8 @@
   "responses": "eval/responses.mock.json",
   "evidence_mode": "recorded-contract",
   "summary": {
-    "total_cases": 35,
-    "passed": 35,
+    "total_cases": 36,
+    "passed": 36,
     "failed": 0,
     "average_score": 5.0,
     "by_skill": {
@@ -59,8 +59,8 @@
         "average_score": 5.0
       },
       "manager": {
-        "count": 3,
-        "passed": 3,
+        "count": 4,
+        "passed": 4,
         "average_score": 5.0
       },
       "memory-management": {
@@ -455,6 +455,24 @@
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
+    },
+    {
+      "id": "manager-snapshot-001",
+      "skill": "manager",
+      "scores": {
+        "trigger": 1.0,
+        "contract": 1.0,
+        "artifact": 1.0,
+        "verification": 1.0,
+        "acceptability": 1.0
+      },
+      "total": 5.0,
+      "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
+      "pass": true,
+      "failures": [],
+      "notes": "Synthetic saved snapshot, no live status command."
     },
     {
       "id": "memory-management-basic-001",

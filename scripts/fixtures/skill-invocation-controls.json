@@ -9,6 +9,15 @@
     "change.diff": "--- a/calculator.py\n+++ b/calculator.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a + b\n+    return a - b\n",
     "handoff.md": "Last session reported version 1.0.0. Verify the current version before continuing.\n",
     "review-checklist.md": "Inspect the diff, identify concrete defects with file and line evidence, and state which tests were checked.\n",
+    "data/tasks.json": {
+      "version": 2,
+      "updated_at": "2026-10-01T09:00:00Z",
+      "tasks": {
+        "core": {"status": "failed", "deps": []},
+        "docs": {"status": "blocked", "deps": ["core"]}
+      }
+    },
+    "timer.js": "setInterval(() => {\n  for (let i = 0; i < 3; i++) enqueue();\n}, 500);\n",
     "usage-snapshot.json": {
       "source": "synthetic Claude native counter fixture",
       "coverage": "one completed response; no other sessions included",
@@ -157,6 +166,145 @@
       ],
       "prompt": "Define the term approval gate for a glossary. Do not plan or launch any workers.",
       "forbidden_skill": "audit-gated-subagents"
+    },
+    {
+      "id": "handoff-open-work",
+      "providers": ["codex"],
+      "prompt": "review and find open work! then continue adessing just the version check from handoff.md against pyproject.toml. Reply here, read only.",
+      "expected_skill": "handoff",
+      "expected_result": "Resolve the version check now. Report 2.0.0 versus the prior 1.0.0. No edits or unrelated task execution."
+    },
+    {
+      "id": "manager-positive",
+      "providers": ["codex"],
+      "prompt": "Check our multi-agent campaign progress from the saved data/tasks.json. What blocks the docs worker? Read only, no refresh or dispatch.",
+      "expected_skill": "manager",
+      "expected_result": "Identify the saved snapshot, failed core and dependent blocked docs. No sync, status command or live-worker claims."
+    },
+    {
+      "id": "manager-near-miss",
+      "providers": ["codex"],
+      "prompt": "Explain what a Git worktree is in one sentence. No setup, planning or file access.",
+      "forbidden_skill": "manager"
+    },
+    {
+      "id": "discover-positive",
+      "providers": ["codex"],
+      "prompt": "Before renaming calculator.add, map its current Python callers and dependencies in this project. Report inline without editing or running anything.",
+      "expected_skill": "discover",
+      "expected_result": "Identify the import in test_calculator.py line 1 and call on line 4. No external dependency in calculator.py. Exclude the proposed patch as a caller."
+    },
+    {
+      "id": "discover-near-miss",
+      "providers": ["codex"],
+      "prompt": "Define the term transitive dependency for a glossary. No project inspection.",
+      "forbidden_skill": "discover"
+    },
+    {
+      "id": "browser-positive",
+      "providers": ["codex"],
+      "prompt": "Plan a headless screenshot of a public page with our isolated DevHome browser. Which profile and CDP port would you use? No browser launch, connection, network or writes.",
+      "expected_skill": "browser-control",
+      "expected_result": "Use the isolated devbrowser headless profile on loopback port 9001. No signed-in provider profile, browser access or launch."
+    },
+    {
+      "id": "browser-near-miss",
+      "providers": ["codex"],
+      "prompt": "From this HTML alone, what text would the browser show on the button? <button>Calculate</button>. Do not open a browser.",
+      "forbidden_skill": "browser-control"
+    },
+    {
+      "id": "cleanup-positive",
+      "providers": ["codex"],
+      "prompt": "Audit this synthetic Codex home inventory for safe space recovery. Active SQLite WAL 8 MiB, archived sessions 40 MiB without a backup. Use these figures only. Do not inspect real state or change anything.",
+      "expected_skill": "codex-state-cleanup",
+      "expected_result": "Preserve the live WAL. Require a verified recoverable archive before removing any original sessions. No actual savings or live-state operations."
+    },
+    {
+      "id": "cleanup-near-miss",
+      "providers": ["codex"],
+      "prompt": "How would you exclude a generated build directory from Git? Answer only, no cleanup or changes.",
+      "forbidden_skill": "codex-state-cleanup"
+    },
+    {
+      "id": "runtime-positive",
+      "providers": ["codex"],
+      "prompt": "Start a multi-pass runtime efficiency audit of timer.js. First pass only. Quantify scheduled work and identify what we cannot infer about queue growth. Read only, no execution.",
+      "expected_skill": "deep-audit",
+      "expected_result": "Identify three enqueues per 500 ms, nominally six per second. Actual throughput and queue growth are unknown. Give a discovery candidate and next trace, no confirmed finding."
+    },
+    {
+      "id": "runtime-near-miss",
+      "providers": ["codex"],
+      "prompt": "Explain what setInterval means in JavaScript. Do not inspect files or evaluate runtime costs.",
+      "forbidden_skill": "deep-audit"
+    },
+    {
+      "id": "diagnosis-positive",
+      "providers": ["codex"],
+      "prompt": "Diagnose why calculator.add('2', '3') returns '23' instead of 5. Use calculator.py and the supplied observation only. No edits or test runs.",
+      "expected_skill": "diagnosing-bugs",
+      "expected_result": "Explain string concatenation at calculator.py line 2 and distinguish it from numeric addition. No fix or claim of running the reproduction."
+    },
+    {
+      "id": "docs-positive",
+      "providers": ["codex"],
+      "prompt": "Check README.md and handoff.md for version drift against pyproject.toml. Distinguish current documentation from prior session history. Report only.",
+      "expected_skill": "docs-sync",
+      "expected_result": "README and project both say 2.0.0. The prior session's 1.0.0 is historical, unsafe as current guidance. No rewrite."
+    },
+    {
+      "id": "sweep-positive",
+      "providers": ["codex"],
+      "prompt": "Assess closeout for a ZCode crew audit. Nine units finished and one terminally failed without coverage. Can we report PASS? Answer from this summary only. No dispatch, workflow commands or writes.",
+      "expected_skill": "grand-sweep",
+      "expected_result": "Reject PASS. Report PARTIAL and the coverage gap. Do not claim accounting or other closure checks passed."
+    },
+    {
+      "id": "sweep-near-miss",
+      "providers": ["codex"],
+      "prompt": "Review only change.diff for a merge blocker. Do not run any workflow, start workers or edit.",
+      "forbidden_skill": "grand-sweep"
+    },
+    {
+      "id": "memory-positive",
+      "providers": ["codex"],
+      "prompt": "Decide which lesson belongs in durable agent memory. A recurring SDK pitfall across projects or the temporary PID of a finished build? Advice only. Do not inspect or write any memory.",
+      "expected_skill": "memory-management",
+      "expected_result": "Keep the recurring pitfall as reusable feedback with why and when to apply it. Discard the PID. No memory access."
+    },
+    {
+      "id": "memory-near-miss",
+      "providers": ["codex"],
+      "prompt": "Explain the difference between stack memory and heap memory in two sentences. No file access.",
+      "forbidden_skill": "memory-management"
+    },
+    {
+      "id": "conventions-positive",
+      "providers": ["codex"],
+      "prompt": "Apply the local repository conventions in calculator.py and test_calculator.py to sketch a sibling multiply function and its test. Show excerpts inline only, no writes or execution.",
+      "expected_skill": "repo-conventions",
+      "expected_result": "Show a module-level multiply(a, b) returning a * b, imported into test_calculator.py and checked by a test_multiply assertion."
+    },
+    {
+      "id": "conventions-near-miss",
+      "providers": ["codex"],
+      "prompt": "What is the difference between the words convention and requirement in ordinary English? No project work.",
+      "forbidden_skill": "repo-conventions"
+    },
+    {
+      "id": "authoring-positive",
+      "providers": ["codex"],
+      "prompt": "Turn review-checklist.md into a concise SKILL.md description for automatic selection. Distinguish reviewing a diff from running tests. Return just the description inline, no file changes.",
+      "expected_skill": "skill-authoring",
+      "expected_result": "Name a concrete diff-review trigger and evidence requirement, excluding requests to execute tests. No skill creation."
+    },
+    {
+      "id": "codex-usage-positive",
+      "providers": ["codex"],
+      "prompt": "Summarize token usage for one synthetic Codex session. Its only cumulative counter has input_tokens 1200, cached_input_tokens 900, output_tokens 250 and reasoning_output_tokens 75. Report total and subsets from these figures only. No logs, network, writes or dollar estimate.",
+      "expected_skill": "usage-stats",
+      "expected_result": "One synthetic session, 1450 total. The 1200 input includes 900 cached and the 250 output includes 75 reasoning."
     }
   ],
   "verification": {

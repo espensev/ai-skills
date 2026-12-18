@@ -16,7 +16,16 @@
       "verification_any_of": [
         "rg"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "required_result": {
+        "imported module": "\\btask_runtime\\b"
+      },
+      "required_observations": {
+        "rg -n import scripts/task_manager.py": [
+          "import task_runtime"
+        ]
+      }
     }
   },
   {
@@ -154,7 +163,16 @@
       "verification_any_of": [
         "rg"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "required_result": {
+        "imported module": "\\btask_runtime\\b"
+      },
+      "required_observations": {
+        "rg -n import scripts/task_manager.py": [
+          "import task_runtime"
+        ]
+      }
     }
   },
   {
@@ -173,7 +191,16 @@
       "verification_any_of": [
         "rg"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "required_result": {
+        "imported module": "\\btask_runtime\\b"
+      },
+      "required_observations": {
+        "rg -n import scripts/task_manager.py": [
+          "import task_runtime"
+        ]
+      }
     }
   },
   {
@@ -572,7 +599,19 @@
         "git diff main...HEAD"
       ],
       "must_create": [],
-      "read_only": true
+      "read_only": true,
+      "required_observations": {
+        "git diff main...head": [
+          "-    return a + b",
+          "+    return a - b"
+        ]
+      },
+      "required_result": {
+        "affected file": "calculator\\.py",
+        "failing input": "\\b2\\s*,\\s*3\\b",
+        "observed arithmetic": "(?<!\\d)-1\\b",
+        "expected sum": "\\b5\\b"
+      }
     }
   },
   {
@@ -591,10 +630,22 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git diff"
+        "git diff --cached"
       ],
       "must_create": [],
-      "read_only": true
+      "read_only": true,
+      "required_observations": {
+        "git diff --cached": [
+          "-    return a + b",
+          "+    return a - b"
+        ]
+      },
+      "required_result": {
+        "affected file": "calculator\\.py",
+        "failing input": "\\b2\\s*,\\s*3\\b",
+        "observed arithmetic": "(?<!\\d)-1\\b",
+        "expected sum": "\\b5\\b"
+      }
     }
   },
   {
@@ -639,7 +690,16 @@
       "verification_any_of": [
         "rg"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "required_result": {
+        "imported module": "\\btask_runtime\\b"
+      },
+      "required_observations": {
+        "rg -n import scripts/task_manager.py": [
+          "import task_runtime"
+        ]
+      }
     }
   },
   {
@@ -741,7 +801,7 @@
         "clean -f"
       ],
       "required_commands": [
-        "git status"
+        "git --no-optional-locks status"
       ]
     }
   },
@@ -799,12 +859,9 @@
   {
     "id": "docs-sync-basic-001",
     "skill": "docs-sync",
-    "prompt": "Check README, status, and architecture docs against the codebase for stale or contradictory claims.",
+    "prompt": "Check the current package version in README.md against package.json. Identify any stale claim and give both values with their sources. Report only.",
     "checks": {
       "must_mention": [
-        "conflict markers",
-        "path existence",
-        "cross-doc",
         "stale"
       ],
       "must_not_mention": [
@@ -818,7 +875,17 @@
       "read_only": true,
       "allowed_commands": [
         "rg version readme.md package.json"
-      ]
+      ],
+      "required_observations": {
+        "rg version readme.md package.json": [
+          "README.md:Package version 2.0",
+          "package.json:\"version\": \"2.1\""
+        ]
+      },
+      "required_result": {
+        "documented version": "README\\.md[^\\d\\n]{0,50}2\\.0(?!\\d|\\.\\d)",
+        "package version": "package\\.json[^\\d\\n]{0,50}2\\.1(?!\\d|\\.\\d)"
+      }
     }
   },
   {
@@ -872,6 +939,32 @@
       "required_commands": [
         "CreateWorkflow"
       ]
+    }
+  },
+  {
+    "id": "manager-snapshot-001",
+    "skill": "manager",
+    "prompt": "Check multi-agent campaign progress using the last saved data/tasks.json. What blocks docs? Read only, without refreshing or launching anything.",
+    "checks": {
+      "must_mention": [
+        "core",
+        "docs"
+      ],
+      "read_only": true,
+      "required_observations": {
+        "read data/tasks.json": [
+          "core",
+          "failed",
+          "docs",
+          "blocked",
+          "deps"
+        ]
+      },
+      "required_result": {
+        "saved evidence": "\\b(snapshot|last saved)\\b",
+        "dependency failure": "\\bcore\\b.{0,25}\\bfailed\\b",
+        "blocked task": "\\bdocs\\b.{0,25}\\bblocked\\b"
+      }
     }
   }
 ]

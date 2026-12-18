@@ -24,10 +24,12 @@ python -B scripts/run_skill_invocation_checks.py --provider both `
   --case docs_summary --case token_concept
 ```
 
-Omit `--case` for the full batch. Both providers have positive and near-miss
-pairs for handoff, diff review, test mapping and commit preview. Codex also
-has a gated dispatch pair. The original five negative controls per provider
-and Claude usage case remain available. Use `--provider codex` or `--provider claude` to
+Omit `--case` for the full batch. Each case starts a fresh session, so select
+specific cases for a smaller run or a partial installation. Every default and
+optional Codex skill has a positive and a near-miss prompt. Claude retains
+paired checks for handoff, diff review, test mapping and commit preview,
+plus its usage prompt and additional negative controls.
+Use `--provider codex` or `--provider claude` to
 restrict the batch, `--repeat 2` to repeat it, and `--timeout 240` to set the
 per-session deadline. Optional `--codex-cli` and `--claude-cli` arguments select
 an executable path. Run `--help` for the complete interface.
@@ -66,7 +68,11 @@ and any `correction` independently of routing. An absent `offered_path` or
 `selected_sha256` means the catalog or successful read did not establish it.
 A configured root alone cannot identify a name-only invocation.
 
-For the positive usage case, review the successful fixture read and check
+For `codex-usage-positive`, check the supplied synthetic totals of 1,200 input
+and 250 output. The 900 cached and 75 reasoning tokens are subsets. Expect
+1,450 overall without consulting live logs.
+
+For Claude's `usage-positive`, review the successful fixture read and check
 **5,000 total input**, with 3,000 cache reads and 800 cache writes as subsets,
 250 output, and 5,250 overall. The answer must identify the synthetic source
 and one-response coverage and omit estimated dollar cost. This fixture tests

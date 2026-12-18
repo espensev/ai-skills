@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -78,6 +79,24 @@ class TestEvalAcceptance(unittest.TestCase):
             with self.subTest(command=command):
                 self.response.update(output="findings pytest", verification_commands=[command])
                 self.assertFalse(scorer.evaluate_case(self.case, self.response)["pass"])
+
+    def test_read_only_examples_require_results_and_no_writes(self):
+        root = SCORER_PATH.parents[1] / "eval"
+        cases = scorer.as_case_map(json.loads((root / "cases/light-skill-cases.json").read_text(encoding="utf-8")))
+        responses = scorer.as_case_map(json.loads((root / "responses.mock.json").read_text(encoding="utf-8")))
+        for key in ("manager-snapshot-001", "discover-edge-003", "review-staged-diff-001", "docs-sync-basic-001"):
+            with self.subTest(case=key):
+                case, response = cases[key], responses[key]
+                self.assertTrue(scorer.evaluate_case(case, response)["pass"])
+                procedure = "Check " + " ".join(case["checks"].get("must_mention", []))
+                self.assertFalse(scorer.evaluate_case(case, {**response, "output": procedure})["pass"])
+                self.assertFalse(scorer.evaluate_case(case, {**response, "writes": ["report.md"]})["pass"])
+
+        key = "manager-snapshot-001"
+        refresh = {"command": "python scripts/task_manager.py status --json", "exit_code": 0, "output": "{}"}
+        commands = responses[key]["verification_commands"] + [refresh]
+        result = scorer.evaluate_case(cases[key], {**responses[key], "verification_commands": commands})
+        self.assertIn("action outside permitted scope", result["failures"])
 
     def test_trigger_and_contract_remain_required(self):
         for field, value in (("selected_skill", "qa"), ("output", "summary only")):

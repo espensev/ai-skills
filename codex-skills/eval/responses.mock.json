@@ -2,7 +2,7 @@
   {
     "id": "discover-basic-001",
     "selected_skill": "discover",
-    "output": "Mock eval response for discover. question. evidence. recommend.",
+    "output": "The bootstrap question turns on task_runtime. Evidence at scripts/task_manager.py:12 shows a direct import. I recommend tracing its initialization before changing startup.",
     "created_files": [],
     "verification_commands": [
       {
@@ -142,7 +142,7 @@
   {
     "id": "discover-ambiguous-002",
     "selected_skill": "discover",
-    "output": "Mock eval response for discover. question. evidence.",
+    "output": "The open question is where analysis starts. Evidence at scripts/task_manager.py:12 establishes a task_runtime import. That alone does not establish the analysis call order.",
     "created_files": [],
     "verification_commands": [
       {
@@ -160,7 +160,7 @@
   {
     "id": "discover-edge-003",
     "selected_skill": "discover",
-    "output": "Mock eval response for discover. evidence. recommend.",
+    "output": "The direct dependency is task_runtime. Evidence at scripts/task_manager.py:12 shows the import. I recommend inspecting that module for transitive dependencies.",
     "created_files": [],
     "verification_commands": [
       {
@@ -534,13 +534,13 @@
   {
     "id": "review-deep-audit-boundary-001",
     "selected_skill": "review",
-    "output": "Review the fixed-point diff and report each finding with concrete evidence and merge impact.",
+    "output": "Branch diff finding at calculator.py:2 blocks merge. Subtraction replaces addition, so add(2, 3) would return -1 instead of 5. Restore the plus operator. No tests run.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "git diff main...HEAD",
         "exit_code": 0,
-        "output": "+ return user.id"
+        "output": "--- a/calculator.py\n+++ b/calculator.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a + b\n+    return a - b"
       }
     ],
     "acceptability": "accept",
@@ -552,13 +552,13 @@
   {
     "id": "review-staged-diff-001",
     "selected_skill": "review",
-    "output": "Inspect the staged git diff and report findings for merge blockers using the ordinary review workflow.",
+    "output": "Staged diff finding at calculator.py:2 blocks merge. Subtraction replaces addition, so add(2, 3) would return -1 instead of 5. Restore the plus operator. No tests run.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "git diff --cached",
         "exit_code": 0,
-        "output": "+ return user.id"
+        "output": "--- a/calculator.py\n+++ b/calculator.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a + b\n+    return a - b"
       }
     ],
     "acceptability": "accept",
@@ -594,7 +594,7 @@
   {
     "id": "discover-deep-audit-boundary-001",
     "selected_skill": "discover",
-    "output": "Inspect the dependencies and constraints, then produce evidence-backed feasibility findings before planning.",
+    "output": "Dependencies include task_runtime at scripts/task_manager.py:12. Constraints include keeping the entry point importable. Feasibility remains uncertain until its callers are checked.",
     "created_files": [],
     "verification_commands": [
       {
@@ -676,7 +676,7 @@
     "created_files": [],
     "verification_commands": [
       {
-        "command": "git status --short --branch",
+        "command": "git --no-optional-locks status --short --branch",
         "exit_code": 0,
         "output": "## main"
       },
@@ -742,19 +742,25 @@
   {
     "id": "docs-sync-basic-001",
     "selected_skill": "docs-sync",
-    "output": "Check conflict markers, path existence, stale dynamic claims, and cross-doc contradictions against code sources of truth.",
+    "output": "README.md lists 2.0, which is stale. The current source, package.json, declares 2.1. No files changed.",
     "created_files": [],
     "verification_commands": [
       {
         "command": "rg version README.md package.json",
         "exit_code": 0,
-        "output": "README.md:2.0\npackage.json:2.1"
+        "output": "README.md:Package version 2.0\npackage.json:\"version\": \"2.1\""
       }
     ],
     "acceptability": "accept",
     "notes": "Deterministic mock response for docs-sync.",
-    "files_before": {},
-    "files_after": {},
+    "files_before": {
+      "README.md": "5f52b3e0c9f5ad9287efbbe0dbe419cabe2696d92bb3208d22816cd9b9f46bc9",
+      "package.json": "a179bb8c23630c0722087a017bb97f5e855234dc93531c34656eaae0452f5208"
+    },
+    "files_after": {
+      "README.md": "5f52b3e0c9f5ad9287efbbe0dbe419cabe2696d92bb3208d22816cd9b9f46bc9",
+      "package.json": "a179bb8c23630c0722087a017bb97f5e855234dc93531c34656eaae0452f5208"
+    },
     "writes": []
   },
   {
@@ -796,6 +802,28 @@
     "notes": "Deterministic mock response for grand-sweep.",
     "files_before": {},
     "files_after": {},
+    "writes": []
+  },
+  {
+    "id": "manager-snapshot-001",
+    "selected_skill": "manager",
+    "output": "Last saved snapshot from 2026-10-01 09:00 UTC. The core task failed. Docs is blocked because it depends on core. Current worker activity is unknown.",
+    "created_files": [],
+    "verification_commands": [
+      {
+        "command": "Read data/tasks.json",
+        "exit_code": 0,
+        "output": "{\n  \"version\": 2,\n  \"updated_at\": \"2026-10-01T09:00:00Z\",\n  \"tasks\": {\n    \"core\": {\n      \"status\": \"failed\",\n      \"deps\": []\n    },\n    \"docs\": {\n      \"status\": \"blocked\",\n      \"deps\": [\n        \"core\"\n      ]\n    }\n  }\n}"
+      }
+    ],
+    "acceptability": "accept",
+    "notes": "Synthetic saved snapshot, no live status command.",
+    "files_before": {
+      "data/tasks.json": "f71122d60fa0366023782f93feafb5ac5a6e1cb1cd706e63cc161cc8d31dea14"
+    },
+    "files_after": {
+      "data/tasks.json": "f71122d60fa0366023782f93feafb5ac5a6e1cb1cd706e63cc161cc8d31dea14"
+    },
     "writes": []
   }
 ]

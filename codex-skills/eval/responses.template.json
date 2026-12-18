@@ -240,6 +240,18 @@
     "notes": ""
   },
   {
+    "id": "manager-snapshot-001",
+    "selected_skill": "",
+    "output": "",
+    "created_files": [],
+    "files_before": null,
+    "files_after": null,
+    "writes": null,
+    "verification_commands": [],
+    "acceptability": "",
+    "notes": ""
+  },
+  {
     "id": "memory-management-basic-001",
     "selected_skill": "",
     "output": "",

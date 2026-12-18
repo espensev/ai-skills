@@ -1145,11 +1145,24 @@ def cmd_close(campaign, args):
     manifest, units_doc = load_campaign(campaign)
     items = []
 
-    # 1. No lane has a pending or non-terminal failed unit.
+    # 1. Terminal failures settle execution but leave gaps in coverage.
     blocking = []
     terminal = []
+    if not manifest["lanes"] or not units_doc["units"]:
+        blocking.append("empty audit scope")
+    if len(units_doc["units"]) != manifest["totals"]["units"]:
+        blocking.append("units.json count differs from frozen manifest")
+    receipt_path = os.path.join(campaign, "build", "freeze-receipt.json")
+    if os.path.isfile(receipt_path):
+        receipt = load_json(receipt_path, "freeze receipt")
+        for name, key in (("manifest.json", "manifestSha256"), ("units.json", "unitsSha256")):
+            if not isinstance(receipt, dict) or receipt.get(key) != sha256_file(os.path.join(campaign, name)):
+                blocking.append("%s differs from freeze receipt" % name)
     for lane in lane_names(manifest):
-        for detail in lane_unit_states(campaign, manifest, units_doc, lane):
+        details = lane_unit_states(campaign, manifest, units_doc, lane)
+        if not details:
+            blocking.append("%s (no units)" % lane)
+        for detail in details:
             if detail["status"] == "pending" or detail["status"] == "failed":
                 blocking.append("%s (%s)" % (detail["id"], detail["status"]))
             elif detail["status"] == "terminal-failed":
@@ -1159,14 +1172,20 @@ def cmd_close(campaign, args):
                   "detail": "; ".join(blocking + terminal) or "all units settled"})
 
     # 2. Every lens in every lens set has a valid verdict.
-    lens_gaps = []
-    for set_name, doc in lens_sets(campaign).items():
+    on_disk = lens_sets(campaign)
+    lens_gaps = ["%s (missing declared set)" % name
+                 for name in manifest.get("lensSets") or [] if name not in on_disk]
+    uncovered = []
+    for set_name, doc in on_disk.items():
         for lens in doc["lenses"]:
-            status = read_lens_verdict(campaign, set_name, lens["name"])["status"]
-            if status != "completed":
-                lens_gaps.append("%s/%s (%s)" % (set_name, lens["name"], status))
+            detail = read_lens_verdict(campaign, set_name, lens["name"])
+            if detail["status"] != "completed":
+                lens_gaps.append("%s/%s (%s)" % (set_name, lens["name"], detail["status"]))
+            elif detail["notCovered"]:
+                uncovered.append("%s/%s not covered: %s" %
+                                 (set_name, lens["name"], ", ".join(detail["notCovered"])))
     items.append({"item": "lens-verdicts", "pass": not lens_gaps,
-                  "detail": "; ".join(lens_gaps) or "all lenses have valid verdicts"})
+                  "detail": "; ".join(lens_gaps + uncovered) or "all lenses have valid verdicts"})
 
     # 3. No medium/high candidate lacks a confirm verdict.
     cands = collect_candidates(campaign, manifest, units_doc)
@@ -1189,6 +1208,8 @@ def cmd_close(campaign, args):
     items.append({"item": "inputs-clean", "pass": check["changed"] == 0 and
                   check["missing"] == 0,
                   "detail": detail})
+    partial_required = bool(terminal or uncovered)
+    coverage_complete = not partial_required and all(item["pass"] for item in items)
 
     # 5. No runs.json entry is running.
     runs_path = os.path.join(campaign, "build", "runs.json")
@@ -1231,12 +1252,16 @@ def cmd_close(campaign, args):
     # 7. verdict.json with a PASS|FAIL|PARTIAL verdict and an existing doc.
     verdict_path = os.path.join(campaign, "build", "verdict.json")
     verdict_problems = []
+    recorded_verdict = None
     if os.path.isfile(verdict_path):
         verdict = load_json(verdict_path, "verdict file")
         if not isinstance(verdict, dict) or verdict.get("verdict") not in \
                 ("PASS", "FAIL", "PARTIAL"):
             verdict_problems.append("verdict is not PASS, FAIL or PARTIAL")
         else:
+            recorded_verdict = verdict["verdict"]
+            if partial_required and recorded_verdict != "PARTIAL":
+                verdict_problems.append("unexamined scope requires a PARTIAL verdict")
             doc_path = verdict.get("verdictDoc")
             if not isinstance(doc_path, str) or not os.path.isfile(doc_path):
                 verdict_problems.append("verdictDoc does not exist: %r" % doc_path)
@@ -1246,7 +1271,8 @@ def cmd_close(campaign, args):
                   "detail": "; ".join(verdict_problems) or "verdict recorded"})
 
     passed = all(item["pass"] for item in items)
-    emit({"pass": passed, "items": items})
+    emit({"pass": passed, "coverageComplete": coverage_complete,
+          "verdict": recorded_verdict, "items": items})
     if not passed:
         for item in items:
             if not item["pass"]:

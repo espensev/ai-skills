@@ -121,11 +121,12 @@ is read-only until the remediation gates pass.
 1. Aggregate: `agg` per lane (breadth coverage), `lensagg` per set,
    `candidates` (de-duplicated, content-addressed ids), `confirmagg`.
 2. Re-hash inputs: `check all` must be clean against the frozen manifest.
-3. Run the confirm tier on the session model over medium/high candidates
-   (`confirm.dwf.ts`) — only after `breadthComplete` and `lensesComplete`
-   are both true: the candidate set is not final before that, and
-   `confirmComplete` is false until both hold, then true only when every
-   medium/high candidate has a confirm verdict. Seeded candidates from
+3. Run the automated confirm tier on the session model over medium/high
+   candidates (`confirm.dwf.ts`) only once `breadthComplete` and
+   `lensesComplete` are both true. If terminal failures prevent that gate
+   from opening, finish the other units and lenses. Use native lanes to
+   independently confirm each medium/high candidate before closing as
+   `PARTIAL`. The `status` command still reports `complete: false`. Seeds from
    `build/seeded.json` join the tier with source `seed:<source>`.
    `crew.py confirmagg` counts outcomes. Lens and confirm asks name the
    frozen root and commit and require reading under that root; confirm asks
@@ -135,24 +136,29 @@ is read-only until the remediation gates pass.
    several claims, and severity calibrated both ways: expect downgrades and
    refutations, not blanket confirmation.
 4. Publish `FINDINGS.md`, `MAP.md`, `REPORT.md`, `build/accounting.json`
-   and `build/verdict.json`, then run
-   `python -I crew.py <campaignDir> close` — it enforces the seven-item
-   closure checklist (below) and exits non-zero while anything is open.
+   and `build/verdict.json`. Write the verdict document at
+   `docs/reviews/audit-*.md` or the tracked location chosen in prep.
+   Mark partial results explicitly and list the coverage gaps.
+5. Run `python -I crew.py <campaignDir> close`. Check `pass` for closure,
+   `coverageComplete` for the first four checks with no recorded gaps,
+   and `verdict` for the controller's recorded judgment. A successful
+   partial closure keeps `coverageComplete` false for terminal failures or
+   lens exclusions. A completed lens can still report unexamined scope.
    After the pinned worktree is retired, item 4 stays provable from the frozen
    commit by passing `--repository <checkout>` (any checkout of the frozen
    repository) to `close`, or to `check all` for the re-hash alone.
-5. Publish the verdict doc at `docs/reviews/audit-*.md` or the tracked
-   location chosen in prep; mirror small receipt files to the pCloud backup
-   root when the consumer root is untracked. Mark partial results explicitly.
+   Mirror small receipt files to the pCloud backup root when the consumer
+   root is untracked.
 
 Closure checklist (`close` enforces; every item reported pass/fail):
 
-1. No lane has a pending or non-terminal failed unit; terminal failures are
-   listed with reasons.
-2. Every lens in every lens set has a valid verdict.
+1. The unit plan matches the frozen manifest and any recorded freeze hashes.
+   Each lane has units and none are pending or retryable. Terminal failures
+   are listed with reasons and require a `PARTIAL` verdict.
+2. Every declared lens set exists and every lens has a completed verdict.
+   Any entries in `notCovered` require a `PARTIAL` verdict.
 3. No medium/high candidate lacks a confirm verdict.
-4. `check all` is clean — otherwise the verdict must be PARTIAL, which is
-   itself a close failure for PASS/FAIL.
+4. `check all` is clean. Changed or missing inputs block even partial closure.
 5. No entry of `build/runs.json` is `running`.
 6. `build/accounting.json` exists with a `usageSource` and a `spentTokens`
    value or an explicit `unavailable: true` per run.
@@ -190,8 +196,8 @@ automation ("sweep tender"). Its contract:
 1. It reads `python -I crew.py <campaignDir> status` (computed from staging
    directly) and `build/runs.json` for each campaign explicitly listed in
    its configuration — it never touches a campaign not listed.
-2. For `stopped` runs it resumes them (or launches replacements that adopt
-   on-disk verdicts).
+2. It resumes only interrupted, resumable runs. Leave intentionally stopped,
+   orphaned and superseded runs alone and adopt their on-disk verdicts.
 3. For pending records it runs bounded native agent-lane waves writing the
    section-4 verdict formats; the "valid completed verdict" definition above
    is the single normative reference for what a wave writes, and a wave
@@ -199,7 +205,8 @@ automation ("sweep tender"). Its contract:
    until `breadthComplete` and `lensesComplete` are both true before
    dispatching confirmations.
 4. It aggregates with the kit commands and calls `CronPauseSelf` once every
-   listed campaign reports `complete`.
+   listed campaign reports `complete` or passes `close` with a published
+   `PARTIAL` verdict. Preserve coverage gaps in the report.
 5. It never creates another automation, never mutates the repository under
    audit, and never runs machine-sensitive commands. `CreateWorkflow`
    requires user confirmation, so an unattended fire cannot launch dynamic

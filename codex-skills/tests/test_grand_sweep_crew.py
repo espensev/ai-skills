@@ -624,7 +624,7 @@ class TestGrandSweepCrew(unittest.TestCase):
         self.assertEqual(len(checklist["items"]), 7)
         self.assertFalse(checklist["pass"])
 
-    def test_close_lists_terminal_failures(self):
+    def test_close_requires_partial_for_terminal_failures(self):
         self.freeze_ok()
         self.fx.write_verdict("src", "src-00003", failed("src-00003", attempts=3))
         self.fx.write_verdict("src", "src-00001", completed("src-00001"))
@@ -633,12 +633,92 @@ class TestGrandSweepCrew(unittest.TestCase):
                               completed("doc-00001", where="docs/guide.md:1",
                                         what="other finding", severity="low"))
         self._satisfy_remaining_close_items()
+        for verdict in ("PASS", "FAIL"):
+            with self.subTest(verdict=verdict):
+                self._record_verdict(verdict)
+                done = run_crew(self.fx.campaign, "close")
+                self.assertEqual(done.returncode, 1)
+                checklist = json.loads(done.stdout)
+                self.assertFalse(checklist["pass"])
+                self.assertIn("PARTIAL", done.stderr)
+
+        self._record_verdict("PARTIAL")
         done = run_crew(self.fx.campaign, "close")
         self.assertEqual(done.returncode, 0, done.stderr)
         checklist = json.loads(done.stdout)
+        self.assertTrue(checklist["pass"])
+        self.assertEqual(checklist["verdict"], "PARTIAL")
+        self.assertFalse(checklist["coverageComplete"])
         item1 = [i for i in checklist["items"] if i["item"] == "breadth-units"][0]
-        self.assertTrue(item1["pass"], "terminal failures are listed, not fatal")
+        self.assertTrue(item1["pass"], "terminal failures are settled but uncovered")
         self.assertIn("src-00003", item1["detail"])
+        self.assertFalse(json.loads(run_crew(self.fx.campaign, "status").stdout)["complete"])
+
+        # No verdict can waive missing confirmations or retryable work.
+        self.fx.write_verdict("src", "src-00002", completed("src-00002", what="new finding"))
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("candidates-confirmed", done.stderr)
+        self.fx.write_verdict("src", "src-00002", failed("src-00002", attempts=2))
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("breadth-units", done.stderr)
+
+    def test_close_rejects_missing_declared_lens_set(self):
+        self.test_close_passes_on_closed_fixture()
+        (self.fx.campaign / "build" / "lenses-seam.json").unlink()
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("lens-verdicts", done.stderr)
+        self.assertIn("seam", done.stderr)
+
+    def test_close_rejects_empty_lane(self):
+        self.test_close_passes_on_closed_fixture()
+        path = self.fx.campaign / "units.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        plan["units"] = [u for u in plan["units"] if u["lane"] != "docs"]
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("docs (no units)", done.stderr)
+        self.assertFalse(json.loads(done.stdout)["coverageComplete"])
+
+    def test_close_rejects_missing_unit_within_nonempty_lane(self):
+        self.test_close_passes_on_closed_fixture()
+        path = self.fx.campaign / "units.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        plan["units"] = [u for u in plan["units"] if u["id"] != "src-00003"]
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("units.json", done.stderr)
+        self.assertFalse(json.loads(done.stdout)["coverageComplete"])
+
+    def test_close_checks_frozen_units_even_when_count_matches(self):
+        self.test_close_passes_on_closed_fixture()
+        path = self.fx.campaign / "units.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        plan["units"][0]["files"] = []
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("units.json differs from freeze receipt", done.stderr)
+        self.assertFalse(json.loads(done.stdout)["coverageComplete"])
+
+    def test_close_requires_partial_for_lens_coverage_gap(self):
+        self.test_close_passes_on_closed_fixture()
+        self.fx.write_lens_verdict("seam", "one", {
+            "lens": "one", "status": "completed", "candidates": [], "clean": [],
+            "notCovered": ["deferred src/c.py"], "summary": "budget exhausted"})
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("PARTIAL", done.stderr)
+        self._record_verdict("PARTIAL")
+        done = run_crew(self.fx.campaign, "close")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        checklist = json.loads(done.stdout)
+        self.assertFalse(checklist["coverageComplete"])
+        self.assertIn("deferred src/c.py", checklist["items"][1]["detail"])
 
     def test_close_passes_on_closed_fixture(self):
         self.freeze_ok()
@@ -659,6 +739,8 @@ class TestGrandSweepCrew(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         checklist = json.loads(done.stdout)
         self.assertTrue(checklist["pass"], checklist)
+        self.assertTrue(checklist["coverageComplete"])
+        self.assertEqual(checklist["verdict"], "PASS")
         status = json.loads(run_crew(self.fx.campaign, "status").stdout)
         self.assertTrue(status["breadthComplete"])
         self.assertTrue(status["lensesComplete"])
@@ -962,11 +1044,14 @@ class TestGrandSweepCrew(unittest.TestCase):
             "usageSource": "fixture",
             "runs": [{"runId": "r1", "spentTokens": 1000}],
         })
+        self._record_verdict("PASS")
+
+    def _record_verdict(self, verdict):
         doc = self.fx.campaign / "build" / "verdict-doc.md"
         doc.parent.mkdir(parents=True, exist_ok=True)
         doc.write_text("# verdict\n", encoding="utf-8")
         self.fx.build_file("verdict.json", {
-            "verdict": "PASS",
+            "verdict": verdict,
             "verdictDoc": str(doc).replace("\\", "/"),
         })
 

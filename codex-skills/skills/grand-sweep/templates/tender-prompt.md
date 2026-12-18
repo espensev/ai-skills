@@ -27,11 +27,10 @@ For each listed campaign, in order:
    or delete campaigns, automation definitions, or files outside a listed
    campaign directory.
 
-2. **Handle stopped runs.** Entries already marked `stopped` in
-   `build/runs.json` were stopped by the controller on purpose (for example,
-   rate-limited runs replaced with native lanes) and must never be resumed.
-   If `build/runs.json` shows a run interrupted by an app-closed period
-   (`stop_reason="interrupted"`), attempt `ResumeWorkflowRun` for it under
+2. **Handle stopped runs.** In `build/runs.json`, skip intentionally
+   stopped runs (including those replaced with native lanes), orphaned
+   runs and superseded predecessors. Only for an app interruption
+   (`stop_reason="interrupted"`), attempt `ResumeWorkflowRun` under
    its original id — finished steps replay and completed units stay
    completed. If resume is not possible (missing journal, superseded
    predecessor, dead session), skip it and note that on-disk verdicts will
@@ -50,9 +49,7 @@ For each listed campaign, in order:
    on a fresh heartbeat is the only duplicate protection. Then, for each
    lane/report that `status` shows as not complete, run bounded waves of
    native subagents (not dynamic workflows) over the pending records:
-   - Check `build/runs.json` for the campaign's runs. A `stopped` entry may
-     be resumed (step 2); `orphaned` or `superseded` entries are never
-     resumed — their work is adopted from disk instead.
+   - Adopt valid verdicts from disk for runs skipped in step 2.
    - Get pending records with `python -I crew.py <campaignDir> units <lane>
      --pending --limit 5` / `lenses <set> --pending` / `candidates
      --min-severity medium --pending --limit 20`. `--pending` already
@@ -95,12 +92,14 @@ For each listed campaign, in order:
    to the next campaign. Do not repair verdict files whose producing work
    may still be running.
 
-5. **Pause when done.** If every listed campaign reports `complete: true`,
-   call `CronPauseSelf` and end. Otherwise end normally so the schedule
-   fires again. Never create another automation, never edit this prompt's
+5. **Pause when done.** For a campaign with a published partial verdict,
+   check `crew.py <campaignDir> close`. Treat it as closed only when
+   `pass: true` and `verdict: PARTIAL` are both present. Preserve the
+   reported gaps. Call `CronPauseSelf` when all listed campaigns are
+   complete or closed this way. Otherwise let the schedule fire again. Never create another automation, never edit this prompt's
    schedule, never call `CronCreate`.
 
 Standing limits: read-only toward the repository under audit; no
 machine-sensitive commands; no machine identity verifier runs; all writes
-inside listed campaign directories; every command re-run safe (`crew.py`
-commands are idempotent and never delete).
+inside listed campaign directories. Avoid redundant status reads. Reading a
+malformed verdict can advance its attempt counter.

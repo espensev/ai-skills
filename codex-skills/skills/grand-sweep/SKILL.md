@@ -1,6 +1,6 @@
 ---
 name: grand-sweep
-description: "Operational recipe for multi-tier code audit campaigns run as ZCode dynamic workflows (crew audits, grand sweeps), with a versioned campaign kit: crew.py freeze/lanes/units/agg, generic workflow drivers, and a tender prompt for unattended resumption. Use when planning or launching a grand audit campaign, freezing scope, resuming a stopped run, running a recurring sweep automation, or closing out campaign accounting. Not for a single diff/PR review (review), the audit gate discipline itself (audit-gated-subagents), or ordinary non-audit dynamic-workflow runs."
+description: "Use when planning, running, resuming or closing a ZCode grand sweep or multi-tier crew audit. Do not use for diff review or approval gates alone."
 argument-hint: "<what to audit> [--base <ref>] [--slug <name>]"
 user-invocable: true
 ---
@@ -15,14 +15,8 @@ gates — use both together. Load `dynamic-workflows` for engine signatures
 before touching workflow scripts. `usage-stats` owns token accounting rules;
 this skill records and reconciles, it does not redefine counters.
 
-Use the kit first: freeze scope with `crew.py freeze`, probe, then launch the
-generic drivers from the kit snapshot the freeze wrote into the campaign.
-Re-authoring a bespoke manifest builder and ~1,000-line workflow script per
-campaign is the fallback, used only when the kit cannot express the campaign
-shape — record why in `STATE.md` when you fall back. Campaigns that
-re-authored everything have lost receipts, saved workflows and journals
-whenever `.audit/` was cleaned (2026-11-21 wiped a live campaign); the kit is
-versioned here and snapshotted per campaign precisely so that cannot recur.
+Use the frozen kit snapshot for each campaign. If the kit cannot express
+the requested scope, record the reason for a custom workflow in `STATE.md`.
 
 Read `references/lifecycle.md` for the full prep → launch → tend → verdict →
 close/retire contract and the tender automation rules; while holding native
@@ -169,11 +163,9 @@ and continue with native lanes writing the same verdict formats.
 A run with no settled step for 30 minutes is a stop-and-report condition:
 check the run by id with `GetWorkflowRun` (list tools can miss runs across
 cwd drift), diagnose, then either `ResumeWorkflowRun` after the cause is
-resolved or a fresh launch that adopts on-disk verdicts. The drivers write
-one verdict file per record as it lands, and every ask carries a resume
-check: if the verdict file exists and parses, return it — do not redo the
-work. That makes re-launch idempotent and bounds the cost of a journal
-vanishing. Do not repair a staging verdict file whose owning actor node is
+resolved or a fresh launch that adopts on-disk verdicts. Reuse only valid,
+completed verdicts for the matching record, as defined in
+`references/lifecycle.md`. Do not repair a staging verdict file whose owning actor node is
 still running; sweep only settled nodes. Prefer a fresh `CreateWorkflow` over
 `AmendWorkflow` when underlying files changed: amend cache can replay a stale
 `world` read. A record whose latest failed verdict has `attempts >= 3` is
@@ -188,19 +180,20 @@ quoted lines and an explicit `counterevidence` entry.
 
 ## Step 4 — verdict
 
-Aggregate with the kit (`agg`, `lensagg`, `candidates`, `confirmagg`),
-reconcile `check` output against the frozen manifest, and let `crew.py close`
-enforce the closure checklist. The controller reads the evidence and owns the
-verdict; worker completion or confirmer votes alone cannot approve it. A
-complete review requires all in-scope units completed, reconciled input
-identities, and no unresolved medium/high candidates — `close` fails while
-anything is open. After the pinned worktree is retired, identities stay
-provable from the frozen commit: re-verify with
-`check all --repository <checkout>` and `close --repository <checkout>`
-against any checkout of the frozen repository. Publish `FINDINGS.md`, `MAP.md`, `REPORT.md`,
-`build/verdict.json` and the verdict at `docs/reviews/audit-*.md` (or the
-tracked location chosen in prep), marked explicitly partial when units failed
-or were deferred. Budget stops and empty scope are not complete reviews.
+Aggregate with `agg`, `lensagg`, `candidates` and `confirmagg`. Reconcile
+`check all` against the manifest. The controller decides the verdict from
+the evidence. Mark failed, deferred or budget-limited coverage `PARTIAL` and
+list the gaps. Never claim a complete review of empty scope.
+
+Publish `FINDINGS.md`, `MAP.md`, `REPORT.md`, `build/accounting.json`,
+`build/verdict.json` and the verdict document at `docs/reviews/audit-*.md`
+or the tracked location chosen in prep. Then run `crew.py close`. Its `pass`
+field reports whether the campaign may close. Read `coverageComplete` and
+`verdict` separately. Terminal failures and lens verdicts listing
+`notCovered` items require `PARTIAL`. All other checks still apply, including
+independent confirmation of medium/high candidates. See the closure checklist in `references/lifecycle.md`.
+After worktree retirement use `check all --repository <checkout>` and
+`close --repository <checkout>` to verify inputs against the frozen commit.
 
 ## Step 5 — remediate only after the gates
 

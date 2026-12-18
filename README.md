@@ -17,6 +17,14 @@ delivery and measured usage reporting. Each package's
 > Explicit `source_only_skills` entries and unmanifested imported material stay as
 > reference surfaces and do not ship in ready-package exports.
 
+## Grok skills
+
+Add portable skills under [`grok-skills/skills/`](grok-skills/skills/) as
+`<name>/SKILL.md` with YAML `name` and `description` fields. Kimi Code and
+Z.ai through Claude Code can reuse the same files if the instructions avoid
+Grok-specific tools. Install or link each skill in the client's skill directory.
+The package installer and exporter skip this source directory.
+
 ## Quick Start
 
 **Run the release checklist**:

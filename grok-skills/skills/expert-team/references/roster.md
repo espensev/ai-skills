@@ -16,7 +16,11 @@ Otherwise use Else.
 | researcher | `crew-scout` | `research-scout` | no | one sourced question |
 | fixer | `system-fixer` | omit type | yes, harness files only | Grok or Claude plumbing, not product code |
 
-A name that is not on this session's enum is unavailable. Do not pass `explore`, `plan`, `general-purpose`, or an unlisted plugin type. Omit `subagent_type` only when Type and Else are both missing. The host default can edit, so do not use it for a read-only role while a listed type remains.
+A name that is not on this session's enum is unavailable. Do not pass `explore`, `plan`, `general-purpose`, or an unlisted plugin type.
+The host default can edit. Never omit `subagent_type` for a read-only role.
+If no compatible type exists, report the gap. Parent checks cannot satisfy
+an independent review requirement. Open work uses only the two types in
+`openwork.md`, without the Else column.
 
 Do not set `isolation` to `worktree`. A harness worktree is not the DevHome shelf, and this crew does not merge one back. Writers share the parent tree and must own disjoint files. If a second writer would touch the same files, it waits.
 

@@ -61,3 +61,19 @@ class GrokSkills(unittest.TestCase):
             self.assertIn("holds=unverified", text)
         self.assertIn("holds: true|false|unverified", prompts)
         self.assertIn("If the prompt requires a JSON object", skeptic)
+
+    def test_openwork_uses_read_only_crew_and_keeps_audit_separate(self):
+        folder = SKILLS / "expert-team"
+        skill = (folder / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("/expert-team openwork <root>", skill)
+        self.assertIn("references/openwork.md", skill)
+        self.assertIn("references/audit.md", skill)
+        guide = (folder / "references/openwork.md").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r"`(crew-[a-z]+)`", guide)),
+                         {"crew-scout", "crew-skeptic"})
+        for name in ("crew-scout", "crew-skeptic"):
+            agent = ROOT / "grok-skills/agent-definitions" / f"{name}.md"
+            self.assertIn("permission_mode: plan", agent.read_text(encoding="utf-8"))
+        self.assertNotRegex(guide, r"(?i)[a-z]:[\\/]|SND-PDT\d+|review-specialist|\.audit/")
+        for rule in ("single-agent", "real=false", "unverified", "checkpoint"):
+            self.assertIn(rule, guide.lower())

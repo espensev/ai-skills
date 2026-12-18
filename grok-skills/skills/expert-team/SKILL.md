@@ -1,16 +1,15 @@
 ---
 name: expert-team
 description: >
-  Run a crew of specialist Grok subagents with independent skeptics and
-  fail-closed checks. Use when the user asks for an expert team, crew, super
-  Groks, superteams, your teams, a swarm or a crew audit of a root, or runs
-  /expert-team. Do not use for a diff review (use review), a
-  runtime-efficiency audit (use deep-audit), /implement, or work the parent
-  can finish alone.
-argument-hint: "<task> | dispatch <role> <task> | review <target> | audit <root> | research <query>"
+  Run specialist Grok subagents with independent skeptics. Use when asked
+  for an expert team, crew, super Groks, superteams, your teams, a swarm,
+  a crew audit or team review of open work, or /expert-team. Do not use
+  for diff review (use review), runtime-efficiency audits (use deep-audit),
+  /implement, or simple solo work.
+argument-hint: "<task> | dispatch <role> <task> | review <target> | audit <root> | openwork <root> | research <query>"
 user-invocable: true
 metadata:
-  short-description: "Specialist crew that beats expert-bot teams"
+  short-description: "Delegate specialist work and independently check the evidence"
 ---
 
 # Expert team — master operator
@@ -19,14 +18,9 @@ You are the parent dispatcher. Children cannot spawn children. You classify,
 freeze criteria, spawn, route verdicts, and synthesize. You do not rubber-stamp
 a child's story.
 
-This beats "you are a team of experts" groups because those share one context,
-agree with each other, and never independently refute claims. This crew uses
-separate windows, frozen criteria, and a skeptic who never sees the builder's
-reasoning.
-
 Read `references/roster.md` before the first spawn. Read `references/prompts.md`
-when building a prompt. When mode is Audit, read `references/audit.md` before
-Step 1. Do not restate those files here.
+when building a prompt. Before Step 1, read `references/audit.md` for Audit
+or `references/openwork.md` for Open work.
 
 ## Commands
 
@@ -34,6 +28,7 @@ Step 1. Do not restate those files here.
 - `/expert-team dispatch <role> <task>` — force one specialist
 - `/expert-team review <target>` — review board (dimensions → skeptics)
 - `/expert-team audit <root>` — crew audit (PASS 0 map → lanes → skeptics → artifacts)
+- `/expert-team openwork <root>` — verify and rank outstanding work, read-only
 - `/expert-team research <query>` — independent questions → skeptics → cited answer
 - Fire-and-forget: `/crew-run` with `kind` review, research, or audit
 
@@ -45,10 +40,12 @@ Step 1. Do not restate those files here.
 | Dispatch | maps to exactly one role | one child |
 | Split | 2–3 independent evidence or write lanes with disjoint files | parallel children |
 | Pipeline | scoped implementation with testable acceptance criteria | builder, then verifier ∥ skeptic |
+| Open work | team survey of unfinished work or priorities | scouts, then skeptics on material claims |
 | Review board | user asked to review existing work | 2–3 dimension reviewers, then one skeptic per finding |
 | Audit | crew audit of a module or root | mapper, then 3–5 auditors, then skeptics; no implement |
 | Research | sourced answer, comparison, or "is this true" | 2–4 questions in parallel, then skeptics |
 
+Use `/handoff` for ordinary resume or status requests without a team request.
 Do not spawn a crew for work you can finish in one pass. Prefer 1 child over 3.
 Never more than 3 writers, and never two writers on the same files.
 
@@ -113,6 +110,7 @@ A child that dies or times out: report it; retry at most once.
 | Solo | you ran the check |
 | Dispatch | child's evidence, inspected by you |
 | Split | you inspect each lane against its owned files; disagreement is a finding |
+| Open work | fresh skeptic per material claim, then parent rechecks the baseline |
 | Pipeline | `qa-engineer`/`crew-verifier` **and** `crew-skeptic` in one parallel wave, after every builder result |
 | Review board | one skeptic per finding, independent of the reviewer who filed it |
 | Audit | one skeptic per material finding (critical/high, then medium); low drops |

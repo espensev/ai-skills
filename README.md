@@ -22,6 +22,9 @@ delivery and measured usage reporting. Each package's
 Twelve [Grok skills](grok-skills/skills/) are generated from the shared
 sources. `expert-team` is authored there directly, and its six crew agents
 live in `grok-skills/agent-definitions/`. The generator leaves both alone.
+Use [`/expert-team openwork <root>`](grok-skills/skills/expert-team/references/openwork.md)
+for a read-only team survey of unfinished work. Use `/handoff` for ordinary resume requests.
+
 Copy each selected skill directory, including its support files, into the
 `skills` directory under the active `GROK_HOME`. Copy the crew agents into its
 `agents` directory. Check for local changes before replacing a file. Confirm

@@ -12,6 +12,7 @@ vendor into their own `.claude/skills` runtime tree.
 | Path | Purpose |
 |---|---|
 | `skills/<skill>/SKILL.md` | Installable skill definitions |
+| [`agent-definitions/`](agent-definitions/README.md) | Claude worker assignments, verdicts and read-only comparison instructions |
 | `planning-contract.md` | Shared planning contract copied into `.claude/skills/` |
 | `plan-schema.md` | Optional schema reference copied into `.claude/skills/` |
 | `analysis-schema.md` | Optional analysis schema reference for `analysis_v2` |
@@ -64,6 +65,11 @@ plan. Its `verify` command validates build, tests, and readiness. See the
 [command lifecycle](docs/program-flow.md) for the approval and execution steps.
 
 ## Installation
+
+The skill installer excludes Claude worker definitions. To compare them with
+the selected `CLAUDE_CONFIG_DIR`, run `python -B scripts/compare_claude_agents.py`
+from the Ai-Skills repository root. See the [assignment guide](agent-definitions/README.md)
+for write scope, commit holds and handling a BLOCKED verdict.
 
 ### Per-project install
 

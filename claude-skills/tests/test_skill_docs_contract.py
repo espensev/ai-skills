@@ -18,7 +18,7 @@ PRODUCT_BACKLOG = ROOT / "docs" / "product-cost-optimization-backlog.md"
 FILE_MAP = ROOT / "docs" / "file-map.md"
 EXAMPLES_README = ROOT / "examples" / "README.md"
 LAND_SKILL = SKILLS / "land" / "SKILL.md"
-BUILDER_AGENT = ROOT / "agent-definitions" / "builder.md"
+AGENTS = ROOT / "agent-definitions"
 DEEP_AUDIT_SKILL = SKILLS / "deep-audit" / "SKILL.md"
 DIAGNOSING_BUGS_SKILL = SKILLS / "diagnosing-bugs" / "SKILL.md"
 DEEP_AUDIT_MODE_CONTRACT = SKILLS / "deep-audit" / "references" / "mode-contracts.md"
@@ -233,13 +233,61 @@ class TestSkillDocsContract(unittest.TestCase):
 
     def test_validated_work_is_committed_and_normally_pushed_without_a_second_gate(self):
         land = LAND_SKILL.read_text(encoding="utf-8")
-        builder = BUILDER_AGENT.read_text(encoding="utf-8")
+        builder = (AGENTS / "builder.md").read_text(encoding="utf-8")
 
         self.assertIn("does not require another confirmation", land)
         self.assertNotIn("Always confirms with the user first", land)
         self.assertNotIn("This is the ONE command that requires user confirmation", land)
         self.assertIn("create a focused commit", builder)
         self.assertIn("the orchestrator owns the reviewed normal push", builder)
+        self.assertIn("no-commit hold", builder)
+        self.assertIn("lead-owned integration", builder)
+        self.assertIn("shell/powershell", builder)
+
+    def test_claude_worker_verdicts_match_assignment_guide(self):
+        guide = (AGENTS / "README.md").read_text(encoding="utf-8")
+        self.assertIn("agent-definitions/README.md", README.read_text(encoding="utf-8"))
+        self.assertIn("scripts/compare_claude_agents.py", guide)
+        self.assertIn("CLAUDE_CONFIG_DIR", guide)
+        for role, verdicts in {
+            "adversarial-critic": "ACCEPT | REJECT | BLOCKED",
+            "builder": "DONE | PARTIAL | BLOCKED",
+            "qa-engineer": "PASS | FAIL | BLOCKED",
+            "research-scout": "DONE | PARTIAL | BLOCKED",
+            "review-specialist": "DONE | STOP",
+            "system-fixer": "DONE | PARTIAL | BLOCKED",
+        }.items():
+            with self.subTest(role=role):
+                definition = (AGENTS / f"{role}.md").read_text(encoding="utf-8")
+                _, header, body = definition.split("---", 2)
+                self.assertIn(f"name: {role}", header.splitlines())
+                self.assertIn(f"status: {verdicts}".lower(), body.lower())
+                row = next(line for line in guide.splitlines() if f"`{role}.md`" in line)
+                self.assertIn(verdicts.replace(" | ", "/"), row)
+                if role in {"adversarial-critic", "research-scout", "review-specialist"}:
+                    tools = next(line for line in header.splitlines() if line.startswith("tools:"))
+                    self.assertNotRegex(tools, r"\b(?:Edit|Write|Agent|Skill)\b")
+
+    def test_claude_workers_respect_scope_and_missing_evidence(self):
+        def instructions(role):
+            return " ".join((AGENTS / f"{role}.md").read_text(encoding="utf-8").split())
+
+        qa = instructions("qa-engineer")
+        self.assertIn("only within explicit write scope", qa)
+        self.assertIn("Never change product code", qa)
+        self.assertIn("FAIL if any criterion demonstrably fails", qa)
+        self.assertIn("BLOCKED for missing proof", qa)
+        critic = instructions("adversarial-critic")
+        self.assertIn("Never substitute another diff", critic)
+        self.assertIn("BLOCKED if missing evidence prevents a decision", critic)
+        specialist = instructions("review-specialist")
+        self.assertIn("STATUS: STOP", specialist)
+        self.assertIn("CONFIRMED | REFUTED | UNVERIFIABLE", specialist)
+        fixer = instructions("system-fixer")
+        self.assertIn("CLAUDE_CONFIG_DIR", fixer)
+        self.assertIn("Never patch installed projections", fixer)
+        for role in ("qa-engineer", "system-fixer"):
+            self.assertIn("no-commit hold", instructions(role))
 
     def test_collision_prone_skills_use_trigger_first_descriptions(self):
         for skill in (

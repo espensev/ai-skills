@@ -48,6 +48,10 @@ This package repo stores the export surface in package-root paths such as:
 
 These are the files that should be reviewed, tested, and versioned here.
 
+Maintain Claude worker definitions separately in [`agent-definitions/`](../agent-definitions/README.md).
+The skill install manifest excludes them. Compare the selected user-level
+copies under `CLAUDE_CONFIG_DIR` independently of the campaign files below.
+
 ## Installed Target Layout
 
 After vendoring into a consumer repo, the runtime layout moves to target paths:

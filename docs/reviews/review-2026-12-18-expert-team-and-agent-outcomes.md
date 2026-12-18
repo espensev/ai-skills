@@ -237,10 +237,11 @@ times, the builder 15, the critic 6, the fixer 3 and QA once.
    named `verify` in place is told to run it before each commit, except for
    docs or tests. So the recipe had replaced the bundled skill and was the
    target of that instruction in every repository. The bundled `verify` is
-   left on. Codex read the old path in 22 sessions over 45 days across its
-   three homes. Fifteen were sent there by the August `builder.toml` and
-   seven took the path from the skill catalog, so neither depends on the old
-   name once those files are replaced. Installed on 2026-12-18 from
+   left on. Codex read the old path in 20 `CODEX_HOME` sessions over 45
+   days. Fourteen were sent there by the August `builder.toml` and six took
+   the path from the skill catalog, so neither depends on the old name once
+   those files are replaced. The `alt` home had two more reads, one of them
+   of the repository's own copy. Installed on 2026-12-18 from
    `a038090`. The new name went to the Claude, shared agents and Grok skill
    roots, and the three old `verify` folders were removed after a backup.
    `Sync-SharedSkillLock.ps1` reconciled the shared `.skill-lock.json`. It
@@ -254,12 +255,16 @@ times, the builder 15, the critic 6, the fixer 3 and QA once.
      sonnet. A model named on the launch overrides the default. Under
      `inherit`, builder and critic ran nine times on Mythos in 30 days,
      about 3.9M output tokens. Of 63 QA and scout launches in that time, 51
-     asked for Opus, 9 for Sonnet and 3 used the default.
+     asked for Opus, 9 for Sonnet and 3 used the default. The launch tool
+     offers sonnet, opus, haiku and fable, so with these defaults a Mythos
+     lead can no longer run a builder or critic on Mythos.
    - Codex: a `model` or `model_reasoning_effort` in an agent file
      overrides the parent's spawn, so the generated files carry neither. A
      worker inherits the parent's model and effort unless the spawn names
-     them. Parents named a model on 222 of 947 spawns across the three homes
-     in 30 days. Spawns with no role mostly ran at the parent's `ultra`.
+     them. Parents named a model on 222 of 947 spawns across the four Codex
+     homes in 30 days. Children with no role, `explorer` and `worker` mostly
+     ran at the parent's `ultra`. No cost-careful Codex default is set yet;
+     see decision 7.
    - Grok: its config runs sessions on `grok-4.7-build-fast` at `xhigh` and
      passes the model to subagents. All 237 recorded children ran on that
      model, including three launches of the Claude `research-scout`. The
@@ -272,10 +277,19 @@ times, the builder 15, the critic 6, the fixer 3 and QA once.
    in three files, routed to the retired `chief-operator`.
    `review-specialist` is not generated. Installed on 2026-12-18 in all
    three homes, and the package skills in the two account homes were
-   refreshed. No Codex run has used the new text.
+   refreshed. The account homes are operator state and were changed without
+   a separate OK. Every replaced file there was an old committed version,
+   and the copies are in `archived-skills` under `CODEX_HOME`. No Codex run
+   has used the new text.
 6. Rerun this measurement after the crew has runs on the current text.
    Provider CLI trials remain opt-in.
 7. Decide whether to set `[agents] default_subagent_reasoning_effort` in each
    Codex home's config. An explicit spawn value overrides it, so the parent
    keeps the choice. The docs imply it would also apply when a spawn names a
    model but no effort. Those spawns now run at that model's own default.
+   DevHome's Codex launcher already passes `-c model_reasoning_effort` for
+   each session, so it is the likely place to pass the subagent default too.
+8. The `alt` Claude home under `claude-accounts` has its own six agent
+   files, dated 2026-09-25 to 2026-11-22, and all differ from this
+   repository. It ran 1,217 transcripts in 30 days. Decide whether to install
+   the current definitions there.

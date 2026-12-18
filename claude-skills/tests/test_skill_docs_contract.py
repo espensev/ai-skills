@@ -276,7 +276,8 @@ class TestSkillDocsContract(unittest.TestCase):
                 header = definition.read_text(encoding="utf-8").split("---", 2)[1]
                 models = [line.split(":", 1)[1].strip() for line in header.splitlines() if line.startswith("model:")]
                 self.assertEqual(len(models), 1)
-                # Owner decision 2026-12-18: no worker inherits a costlier lead's model.
+                # 2026-12-18: the owner asked for cost-careful Claude defaults.
+                # Keeping every worker off `inherit` is how that was applied.
                 self.assertIn(models[0], {"sonnet", "opus", "haiku"})
                 if definition.stem in {"builder", "adversarial-critic"}:
                     self.assertEqual(models[0], "opus")

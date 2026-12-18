@@ -6,56 +6,31 @@ It does not run Codex automatically. It scores saved skill outputs against a
 small deterministic rubric so the package can track basic quality without
 building a full judge system first.
 
-## What It Measures
+## Evidence and scoring
 
-Each case is scored on five checks:
+Record each observed command or tool call in `verification_commands` with
+`command`, integer `exit_code` and a nonempty `output` excerpt. Include failed
+attempts. The scorer reads saved data and never executes the commands. Only
+successful observations count toward required command prefixes. Restricted
+cases also check every attempt against their allowed actions. Ordered campaign
+cases check the first successful reservation, attachment, dispatch, merge and
+verification in sequence.
 
-- `trigger`: did the selected skill match the intended skill
-- `contract`: did the output include required language and avoid banned terms
-- `artifact`: did it create the expected files, if any
-- `verification`: did it include the expected validation step
-- `acceptability`: manual label: `accept`, `minor-fix`, or `reject`
+Record sorted `created_files` and complete `files_before` and `files_after`
+maps of relative paths to lowercase SHA-256 hashes. Record attempted file
+writes in `writes` even if reverted. A read-only case requires an explicit
+empty list and identical inventories. Leave unknown observations null.
 
-The total score is the sum of those five checks. `acceptability` is weighted as:
+Use `--artifacts <directory>` with independently captured `<case-id>/before`
+and `<case-id>/after` trees to check the actual file sets and bytes. Without
+this flag the scorer checks the recorded contract only. Use trace review
+to confirm completeness, scope and output quality. The packaged mock data
+is synthetic and cannot establish live skill selection or effectiveness.
 
-- `accept` = `1.0`
-- `minor-fix` = `0.5`
-- `reject` = `0.0`
-
-A case passes only when its total is at least `4.0`, both `trigger` and
-`contract` score `1.0`, and the manual label is `accept` or `minor-fix`.
-Missing, unknown, and `reject` labels fail even when the other checks total
-`4.0`. A `minor-fix` label still needs a total of at least `4.0`.
-
-The mock fixture checks package contracts; its score does not measure live
-skill selection or effectiveness. Use recorded runs with reviewed labels for
-those conclusions.
-
-## Files
-
-- `eval/cases/light-skill-cases.json` contains the starter cases
-- `eval/responses.template.json` is the blank response template
-- `eval/responses.mock.json` is a deterministic passing fixture for package validation
-- `eval/results/` is where scored results can be written
-- `scripts/eval_skills.py` is the scorer
-
-## Response Format
-
-The scorer expects a response file shaped like this:
-
-```json
-[
-  {
-    "id": "manager-plan-only-001",
-    "selected_skill": "manager",
-    "output": "text output from the run",
-    "created_files": ["agents/agent-a-example.md"],
-    "verification_commands": ["python -m pytest -q"],
-    "acceptability": "accept",
-    "notes": "optional human notes"
-  }
-]
-```
+Selection, language, artifacts and execution must each pass. The separate
+review label contributes 1 for `accept` or 0.5 for `minor-fix`. Missing or
+rejected reviews fail. A review cannot compensate for missing evidence.
+The scorer exits nonzero if any case fails.
 
 ## Usage
 

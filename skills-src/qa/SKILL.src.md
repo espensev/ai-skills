@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Use when the user wants tests selected for changed files, tests run, coverage checked, failures classified, a configured app smoke-tested, or regression tests added. Do not use for findings-first diff review (use review), a hard bug needing a new reproduction-and-fix loop (use diagnosing-bugs), or a broad runtime-efficiency audit (use deep-audit).
+description: Use for requests like run the tests, which tests cover this diff, triage these failures, check coverage, smoke-test the app, or add regression tests. Select it even when the user names a test runner directly. Do not use for findings-first diff review (use review), a hard bug needing a new reproduction-and-fix loop (use diagnosing-bugs), or a broad runtime-efficiency audit (use deep-audit).
 {{#claude}}
 argument-hint: "<command> [args] — run | map | smoke | coverage | triage | regtest"
 user-invocable: true
@@ -147,8 +147,8 @@ Run the test suite with clear reporting.
    - For failures: file, test name, assertion, and one-line root cause
    - Elapsed time
 
-4. **If failures exist**, automatically proceed to triage (Phase 1 only —
-   classify each failure, do not attempt fixes).
+4. **Classify captured failures** with `triage` using this run's output.
+   Preserve scope and evidence. Do not attempt fixes or rerun the full suite.
 5. **Flag reusable failures.** If the same class of failure is likely to recur,
    call it out as a regression-test or eval-case candidate in the report.
 
@@ -262,11 +262,12 @@ Diagnose current test failures with structured root cause analysis.
 
 ### Steps:
 
-1. **Run the full suite** with verbose output, using the framework's *verbose run* idiom (see
-   table) — e.g. `<test-command> -v` (pytest) or
-   `<test-command> --logger "console;verbosity=detailed"` (dotnet).
+1. **Use captured results first.** If details are missing, rerun only the
+   affected tests in verbose mode within the requested scope. Respect
+   report-only requests and mark gaps when execution is unavailable.
 
-2. **If all pass**, report the pass count and exit.
+2. **Keep the original result.** Report any clean rerun separately and flag
+   intermittent failures. If the original run passed, report its scope and count.
 
 3. **For each failure**, analyze:
    - **Test name** and file
@@ -303,12 +304,9 @@ Generate targeted regression tests for specific changed files.
 
 ### Steps:
 
-1. **Identify what changed.** If `--diff` is specified:
-   ```bash
-   git diff --name-only HEAD
-   git diff --cached --name-only
-   ```
-   Otherwise use the file list from the arguments.
+1. **Resolve scope.** For `--diff` use the same selection as `map --diff`
+   above, including branch changes, staged, unstaged and untracked files.
+   Otherwise use the explicit file list.
 
 2. **For each changed source file:**
    a. Read the source file

@@ -13,25 +13,29 @@ language, including restrictions on provider-specific paths.
 - `eval/results/` — scored output directory
 - `eval/results/.gitkeep` — placeholder
 
-## Scoring
+## Evidence and scoring
 
-Each case scores skill selection, required language, artifacts, verification,
-and manual acceptability. `accept` contributes `1.0`, `minor-fix` contributes
-`0.5`, and other labels contribute `0.0`, for a maximum total of `5.0`.
-A pass requires a total of at least `4.0`, correct skill selection, all language
-checks, and an `accept` or `minor-fix` label. Missing, unknown, and `reject`
-labels fail even when the other checks total `4.0`.
+Record each observed command or tool call in `verification_commands` with
+`command`, integer `exit_code` and a nonempty `output` excerpt. Include failed
+attempts. The scorer reads saved data and never executes the commands. Only
+successful observations count toward required command prefixes. Restricted
+cases also check every attempt against their allowed actions.
 
-The mock fixture checks package contracts; its score does not measure live
-skill selection or effectiveness. Use recorded runs with reviewed labels for
-those conclusions.
+Record sorted `created_files` and complete `files_before` and `files_after`
+maps of relative paths to lowercase SHA-256 hashes. Record attempted file
+writes in `writes` even if reverted. A read-only case requires an explicit
+empty list and identical inventories. Leave unknown observations null.
 
-Coverage includes stale-handoff reconciliation, isolated browser routing,
-read-only documentation checks, test mapping without
-execution, and estimated usage reporting. Contract tests require every portable
-skill to have a case, keep case/mock/template IDs aligned, and verify that these
-boundary cases reject wrong skill selections and prohibited actions or claims.
-Source-only skills are outside this portable coverage gate.
+Use `--artifacts <directory>` with independently captured `<case-id>/before`
+and `<case-id>/after` trees to check the actual file sets and bytes. Without
+this flag the scorer checks the recorded contract only. Use trace review
+to confirm completeness, scope and output quality. The packaged mock data
+is synthetic and cannot establish live skill selection or effectiveness.
+
+Selection, language, artifacts and execution must each pass. The separate
+review label contributes 1 for `accept` or 0.5 for `minor-fix`. Missing or
+rejected reviews fail. A review cannot compensate for missing evidence.
+The scorer exits nonzero if any case fails.
 
 Run the following commands from the Claude package root. Start a response
 file, fill in the observed outputs and selections, then record the reviewer's
@@ -51,24 +55,6 @@ To replay the packaged mock fixture and print its scores, run the following.
 
 ```sh
 python scripts/eval_skills.py --responses eval/responses.mock.json
-```
-
-## Response Format
-
-Same as the shared scorer contract:
-
-```json
-[
-  {
-    "id": "qa-basic-001",
-    "selected_skill": "qa",
-    "output": "text output from the run",
-    "created_files": [],
-    "verification_commands": [],
-    "acceptability": "accept",
-    "notes": "optional reviewer notes"
-  }
-]
 ```
 
 ## Extension Rules

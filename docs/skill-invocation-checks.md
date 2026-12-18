@@ -24,8 +24,10 @@ python -B scripts/run_skill_invocation_checks.py --provider both `
   --case docs_summary --case token_concept
 ```
 
-Omit `--case` to run all supported cases: five negative controls per provider
-and one Claude usage case. Use `--provider codex` or `--provider claude` to
+Omit `--case` for the full batch. Both providers have positive and near-miss
+pairs for handoff, diff review, test mapping and commit preview. Codex also
+has a gated dispatch pair. The original five negative controls per provider
+and Claude usage case remain available. Use `--provider codex` or `--provider claude` to
 restrict the batch, `--repeat 2` to repeat it, and `--timeout 240` to set the
 per-session deadline. Optional `--codex-cli` and `--claude-cli` arguments select
 an executable path. Run `--help` for the complete interface.
@@ -58,6 +60,11 @@ does not install skills, change settings, or publish results.
 - Exit zero means the automated routing checks passed. Task-result acceptance
   remains a manual review requirement; the runner does not infer correct
   answers from numbers appearing in a response.
+
+Compare each positive answer with `expected_result`. Record `reviewed_outcome`
+and any `correction` independently of routing. An absent `offered_path` or
+`selected_sha256` means the catalog or successful read did not establish it.
+A configured root alone cannot identify a name-only invocation.
 
 For the positive usage case, review the successful fixture read and check
 **5,000 total input**, with 3,000 cache reads and 800 cache writes as subsets,

@@ -28,7 +28,8 @@ class TestEvalAcceptance(unittest.TestCase):
         self.response = {
             "selected_skill": "review",
             "output": "findings",
-            "verification_commands": ["python -m pytest"],
+            "verification_commands": [{"command": "pytest", "exit_code": 0, "output": "4 passed"}],
+            "files_before": {}, "files_after": {}, "created_files": [],
             "acceptability": "accept",
         }
 
@@ -57,15 +58,15 @@ class TestEvalAcceptance(unittest.TestCase):
         self.assertEqual(result["scores"]["trigger"], 0.0)
         self.assertFalse(result["pass"])
 
-    def test_accept_passes_at_four_point_threshold(self):
+    def test_accept_cannot_replace_missing_execution(self):
         self.response["verification_commands"] = []
 
         result = scorer.evaluate_case(self.case, self.response)
 
         self.assertEqual(result["total"], 4.0)
-        self.assertTrue(result["pass"])
+        self.assertFalse(result["pass"])
 
-    def test_minor_fix_must_still_reach_four_point_threshold(self):
+    def test_minor_fix_still_requires_execution(self):
         self.response["acceptability"] = "minor-fix"
         self.assertTrue(scorer.evaluate_case(self.case, self.response)["pass"])
 
@@ -74,6 +75,14 @@ class TestEvalAcceptance(unittest.TestCase):
 
         self.assertEqual(result["total"], 3.5)
         self.assertFalse(result["pass"])
+
+    def test_failed_or_unrecorded_execution_cannot_pass(self):
+        for command in ("pytest", {"command": "pytest", "exit_code": 1, "output": "failed"},
+                        {"command": "echo pytest", "exit_code": 0, "output": "pytest"},
+                        {"command": "pytest", "exit_code": 0, "output": ""}):
+            with self.subTest(command=command):
+                self.response.update(output="findings pytest", verification_commands=[command])
+                self.assertFalse(scorer.evaluate_case(self.case, self.response)["pass"])
 
     def test_trigger_and_contract_remain_required(self):
         for field, value in (("selected_skill", "qa"), ("output", "summary only")):
@@ -137,7 +146,7 @@ class TestEvalFixtures(unittest.TestCase):
         response = scorer.as_case_map(self.responses)["browser-control-isolated-001"]
         self.assertNotIn("ProfileOwnerVerified", json.dumps(case))
         self.assertNotIn("ProfileOwnerVerified", response["output"])
-        self.assertNotIn("devbrowser -Status", "\n".join(response["verification_commands"]))
+        self.assertNotIn("devbrowser -Status", str(response["verification_commands"]))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 {
   "cases": "eval/cases/light-skill-cases.json",
   "responses": "eval/responses.mock.json",
+  "evidence_mode": "recorded-contract",
   "summary": {
     "total_cases": 35,
     "passed": 35,
@@ -8,8 +9,8 @@
     "average_score": 5.0,
     "by_skill": {
       "audit-gated-subagents": {
-        "count": 1,
-        "passed": 1,
+        "count": 2,
+        "passed": 2,
         "average_score": 5.0
       },
       "browser-control": {
@@ -58,8 +59,8 @@
         "average_score": 5.0
       },
       "manager": {
-        "count": 4,
-        "passed": 4,
+        "count": 3,
+        "passed": 3,
         "average_score": 5.0
       },
       "memory-management": {
@@ -107,6 +108,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for audit-gated-subagents."
@@ -123,6 +126,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for browser-control."
@@ -139,6 +144,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for codex-state-cleanup."
@@ -155,6 +162,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -171,6 +180,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -187,6 +198,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -203,6 +216,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic boundary mock response."
@@ -219,6 +234,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -235,6 +252,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -251,6 +270,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic boundary mock response."
@@ -267,6 +288,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -283,6 +306,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for docs-sync."
@@ -299,6 +324,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for grand-sweep."
@@ -315,6 +342,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for handoff."
@@ -331,6 +360,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -347,6 +378,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -363,13 +396,15 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
     },
     {
       "id": "manager-deep-audit-boundary-001",
-      "skill": "manager",
+      "skill": "audit-gated-subagents",
       "scores": {
         "trigger": 1.0,
         "contract": 1.0,
@@ -379,6 +414,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic boundary mock response."
@@ -395,6 +432,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -411,6 +450,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -427,6 +468,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -443,6 +486,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -459,6 +504,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -475,6 +522,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -491,6 +540,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -507,6 +558,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -523,6 +576,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -539,6 +594,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -555,6 +612,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -571,6 +630,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -587,6 +648,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for package eval."
@@ -603,6 +666,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic boundary mock response."
@@ -619,6 +684,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic routing boundary response for ordinary review."
@@ -635,6 +702,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for skill-authoring."
@@ -651,6 +720,8 @@
       },
       "total": 5.0,
       "max_total": 5.0,
+      "evidence_pass": true,
+      "review": "accept",
       "pass": true,
       "failures": [],
       "notes": "Deterministic mock response for usage-stats."

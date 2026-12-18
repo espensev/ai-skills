@@ -34,6 +34,15 @@ def claude_skill(skill="usage-stats", error=False, content=None):
 
 
 class DefaultControlTests(unittest.TestCase):
+    def test_each_priority_skill_has_a_positive_and_near_miss(self):
+        cases = json.loads(runner.DEFAULT_SPEC.read_text(encoding="utf-8"))["cases"]
+        for provider in ("claude", "codex"):
+            required = {"land", "handoff", "review", "qa"}
+            if provider == "codex":
+                required.add("audit-gated-subagents")
+            for field in ("expected_skill", "forbidden_skill"):
+                self.assertLessEqual(required, {c.get(field) for c in cases if provider in c["providers"]})
+
     def test_target_skills_ship_in_each_selected_provider(self):
         cases = json.loads(runner.DEFAULT_SPEC.read_text(encoding="utf-8"))["cases"]
         for provider in ("claude", "codex"):
@@ -324,6 +333,8 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(Path(run["prompt_path"]).is_file())
         self.assertEqual(run["task_result_status"], "MANUAL_REVIEW_REQUIRED")
         self.assertIn("skill_hashes_before", report)
+        for key in ("offered_path", "reviewed_outcome", "correction"):
+            self.assertIsNone(run[key])
 
     def fake_script(self, prefix="", suffix=""):
         return prefix + 'print(\'{"type":"item.completed","item":{"type":"agent_message","id":"answer","text":"Synthetic answer"}}\')\n' + 'print(\'{"type":"turn.completed","usage":{"input_tokens":1}}\')\n' + suffix

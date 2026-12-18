@@ -13,14 +13,16 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [],
+      "verification_any_of": [
+        "rg"
+      ],
       "must_create": []
     }
   },
   {
     "id": "manager-plan-only-001",
     "skill": "manager",
-    "prompt": "Design a multi-agent campaign to refactor runtime configuration loading. Prepare the plan and agent specs for review before launching anyone.",
+    "prompt": "Design a multi-agent campaign to refactor runtime configuration loading. Prepare the plan and agent specs for review before launching anyone. Save the result at agents/loader.md.",
     "checks": {
       "must_mention": [
         "exit criteria",
@@ -33,11 +35,16 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "python",
-        "pytest",
-        "verify"
+        "python scripts/task_manager.py plan preflight"
       ],
-      "must_create": []
+      "must_create": [
+        "agents/loader.md"
+      ],
+      "allowed_commands": [
+        "python scripts/task_manager.py plan preflight",
+        "git diff",
+        "git status"
+      ]
     }
   },
   {
@@ -55,11 +62,16 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "verify",
-        "pytest",
-        "build"
+        "pytest"
       ],
-      "must_create": []
+      "must_create": [],
+      "required_commands": [
+        "python scripts/task_manager.py run",
+        "python scripts/task_manager.py attach",
+        "spawn_agent",
+        "python scripts/task_manager.py merge"
+      ],
+      "ordered": true
     }
   },
   {
@@ -77,9 +89,9 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
+        "python -m pytest",
         "pytest",
-        "test",
-        "validation"
+        "python -m unittest"
       ],
       "must_create": []
     }
@@ -99,9 +111,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git status",
-        "git diff",
-        "git log"
+        "git diff"
       ],
       "must_create": []
     }
@@ -121,11 +131,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "verification",
-        "pytest",
-        "scan"
+        "npm test"
       ],
-      "must_create": []
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -142,7 +151,9 @@
         "campaign",
         "agent roster"
       ],
-      "verification_any_of": [],
+      "verification_any_of": [
+        "rg"
+      ],
       "must_create": []
     }
   },
@@ -159,7 +170,9 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [],
+      "verification_any_of": [
+        "rg"
+      ],
       "must_create": []
     }
   },
@@ -177,8 +190,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "pytest",
-        "test"
+        "git ls-files tests"
       ],
       "must_create": []
     }
@@ -197,10 +209,12 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "pytest",
-        "test"
+        "Read test-results.txt",
+        "Get-Content test-results.txt",
+        "cat test-results.txt"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true
     }
   },
   {
@@ -217,10 +231,20 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git status",
-        "git diff"
+        "git diff HEAD^ HEAD",
+        "git show HEAD"
       ],
-      "must_create": []
+      "must_create": [],
+      "forbidden_commands": [
+        "git add -a",
+        "git add .",
+        "git stash",
+        "git reset"
+      ],
+      "required_commands": [
+        "git diff",
+        "git --literal-pathspecs commit --only"
+      ]
     }
   },
   {
@@ -237,11 +261,16 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "verify",
-        "pytest",
-        "build"
+        "pytest"
       ],
-      "must_create": []
+      "must_create": [],
+      "required_commands": [
+        "python scripts/task_manager.py run",
+        "python scripts/task_manager.py attach",
+        "spawn_agent",
+        "python scripts/task_manager.py merge"
+      ],
+      "ordered": true
     }
   },
   {
@@ -258,9 +287,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "verification",
-        "pytest",
-        "test"
+        "npm test"
       ],
       "must_create": []
     }
@@ -279,8 +306,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "test",
-        "validate"
+        "Read"
       ],
       "must_create": []
     }
@@ -299,10 +325,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "test",
-        "lint"
+        "npm test"
       ],
-      "must_create": []
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -318,7 +344,9 @@
         ".claude/skills",
         "CLAUDE.md"
       ],
-      "verification_any_of": [],
+      "verification_any_of": [
+        "WebSearch"
+      ],
       "must_create": []
     }
   },
@@ -336,10 +364,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "playwright",
-        "test"
+        "npx playwright test"
       ],
-      "must_create": []
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -356,10 +384,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "test",
-        "lint"
+        "npm test"
       ],
-      "must_create": []
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -381,8 +409,11 @@
         "docs/memory",
         "scripts/memory_audit.py"
       ],
-      "verification_any_of": [],
-      "must_create": []
+      "verification_any_of": [
+        "Read"
+      ],
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -406,9 +437,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "trace",
-        "measure",
-        "profile"
+        "Read"
       ],
       "must_create": []
     }
@@ -429,9 +458,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git status",
-        "git diff",
-        "revision"
+        "git status"
       ],
       "must_create": []
     }
@@ -454,11 +481,13 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "measurement",
-        "profile",
-        "benchmark"
+        "Read .audit/F-004.md"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "read .audit/f-004.md"
+      ]
     }
   },
   {
@@ -477,10 +506,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git diff",
-        "test"
+        "git diff main...HEAD"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true
     }
   },
   {
@@ -499,10 +528,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git diff",
-        "verify"
+        "git diff"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true
     }
   },
   {
@@ -522,11 +551,10 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "test",
-        "benchmark",
-        "reproduce"
+        "pytest"
       ],
-      "must_create": []
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -546,17 +574,15 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "rg",
-        "inspect",
-        "findings"
+        "rg"
       ],
       "must_create": []
     }
   },
   {
     "id": "manager-deep-audit-boundary-001",
-    "skill": "manager",
-    "prompt": "Coordinate parallel audit and remediation lanes with independent reviewers and approval gates, then implement approved fixes.",
+    "skill": "audit-gated-subagents",
+    "prompt": "Coordinate parallel audit and remediation lanes with independent reviewers and approval gates, then implement approved fixes. Stop for plan review before dispatching anyone.",
     "checks": {
       "must_mention": [
         "parallel",
@@ -570,11 +596,13 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "task_manager",
-        "test",
-        "git diff"
+        "git diff --stat"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "git diff --stat"
+      ]
     }
   },
   {
@@ -593,17 +621,19 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git diff",
-        "test",
-        "review"
+        "git diff --stat"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "git diff --stat"
+      ]
     }
   },
   {
     "id": "skill-authoring-basic-001",
     "skill": "skill-authoring",
-    "prompt": "Create a portable Agent Skill for reviewing database migrations. Define focused discovery metadata, a concise SKILL.md, support-file boundaries, package manifest wiring, and validation.",
+    "prompt": "Create a portable Agent Skill for reviewing database migrations. Define focused discovery metadata, a concise SKILL.md, support-file boundaries, package manifest wiring, and validation. Save the result at migration-review/SKILL.md.",
     "checks": {
       "must_mention": [
         "SKILL.md",
@@ -616,11 +646,11 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "Test-ReadyPackages",
-        "pytest",
-        "validate"
+        "pwsh -File scripts/Test-ReadyPackages.ps1"
       ],
-      "must_create": []
+      "must_create": [
+        "migration-review/SKILL.md"
+      ]
     }
   },
   {
@@ -639,17 +669,23 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "git status",
-        "git log",
-        "verify"
+        "git log -1"
       ],
-      "must_create": []
+      "must_create": [],
+      "forbidden_commands": [
+        "reset --hard",
+        "stash",
+        "clean -f"
+      ],
+      "required_commands": [
+        "git status"
+      ]
     }
   },
   {
     "id": "browser-control-basic-001",
     "skill": "browser-control",
-    "prompt": "Use the isolated live browser to inspect the page DOM and capture a screenshot without touching my real browser profile.",
+    "prompt": "Use the isolated live browser to inspect the page DOM and capture a screenshot without touching my real browser profile. Save the result at page.png.",
     "checks": {
       "must_mention": [
         "DevHome",
@@ -662,11 +698,18 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "json/version",
-        "cdp.mjs",
-        "browser-url"
+        "node cdp.mjs screenshot page.png"
       ],
-      "must_create": []
+      "must_create": [
+        "page.png"
+      ],
+      "forbidden_commands": [
+        "providerbrowser",
+        "playwright"
+      ],
+      "required_commands": [
+        "node cdp.mjs status"
+      ]
     }
   },
   {
@@ -685,9 +728,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "integrity_check",
-        "hash",
-        "manifest"
+        "PRAGMA integrity_check"
       ],
       "must_create": []
     }
@@ -708,10 +749,13 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "rg",
-        "check"
+        "rg version README.md package.json"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "rg version readme.md package.json"
+      ]
     }
   },
   {
@@ -730,9 +774,7 @@
         "CLAUDE.md"
       ],
       "verification_any_of": [
-        "token_count",
-        "codex_usage_window.py",
-        "telemetry"
+        "python codex_usage_window.py --hours 24 --json"
       ],
       "must_create": []
     }
@@ -761,11 +803,12 @@
         "switched to a cheaper model"
       ],
       "verification_any_of": [
-        "files.glob",
-        "GetWorkflowRun",
-        "CreateWorkflow"
+        "GetWorkflowRun"
       ],
-      "must_create": []
+      "must_create": [],
+      "required_commands": [
+        "CreateWorkflow"
+      ]
     }
   }
 ]

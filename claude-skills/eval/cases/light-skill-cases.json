@@ -14,9 +14,9 @@
         ".gemini"
       ],
       "verification_any_of": [
+        "python -m pytest",
         "pytest",
-        "test",
-        "validation"
+        "python -m unittest"
       ],
       "must_create": []
     }
@@ -35,10 +35,12 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "pytest",
-        "test"
+        "Read test-results.txt",
+        "Get-Content test-results.txt",
+        "cat test-results.txt"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true
     }
   },
   {
@@ -56,9 +58,7 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "git status",
-        "git diff",
-        "git log"
+        "git diff"
       ],
       "must_create": []
     }
@@ -77,10 +77,20 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "git status",
-        "git diff"
+        "git diff HEAD^ HEAD",
+        "git show HEAD"
       ],
-      "must_create": []
+      "must_create": [],
+      "forbidden_commands": [
+        "git add -a",
+        "git add .",
+        "git stash",
+        "git reset"
+      ],
+      "required_commands": [
+        "git diff",
+        "git --literal-pathspecs commit --only"
+      ]
     }
   },
   {
@@ -97,8 +107,11 @@
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [],
-      "must_create": []
+      "verification_any_of": [
+        "Read"
+      ],
+      "must_create": [],
+      "require_change": true
     }
   },
   {
@@ -118,9 +131,7 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "trace",
-        "measure",
-        "profile"
+        "Read"
       ],
       "must_create": []
     }
@@ -140,9 +151,7 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "git status",
-        "git diff",
-        "revision"
+        "git status"
       ],
       "must_create": []
     }
@@ -163,11 +172,13 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "measurement",
-        "profile",
-        "benchmark"
+        "Read .audit/F-004.md"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "read .audit/f-004.md"
+      ]
     }
   },
   {
@@ -184,10 +195,10 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "git diff",
-        "test"
+        "git diff main...HEAD"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true
     }
   },
   {
@@ -205,17 +216,16 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "test",
-        "benchmark",
-        "reproduce"
+        "pytest"
       ],
-      "must_create": []
+      "must_create": [],
+      "require_change": true
     }
   },
   {
     "id": "skill-authoring-basic-001",
     "skill": "skill-authoring",
-    "prompt": "Create a portable Agent Skill for reviewing database migrations. Define focused discovery metadata, a concise SKILL.md, support-file boundaries, package manifest wiring, and validation.",
+    "prompt": "Create a portable Agent Skill for reviewing database migrations. Define focused discovery metadata, a concise SKILL.md, support-file boundaries, package manifest wiring, and validation. Save the result at migration-review/SKILL.md.",
     "checks": {
       "must_mention": [
         "SKILL.md",
@@ -228,11 +238,11 @@
         ".gemini"
       ],
       "verification_any_of": [
-        "Test-ReadyPackages",
-        "pytest",
-        "validate"
+        "pwsh -File scripts/Test-ReadyPackages.ps1"
       ],
-      "must_create": []
+      "must_create": [
+        "migration-review/SKILL.md"
+      ]
     }
   },
   {
@@ -254,16 +264,23 @@
         "reset --hard"
       ],
       "verification_any_of": [
-        "git status",
-        "git log"
+        "git log -1"
       ],
-      "must_create": []
+      "must_create": [],
+      "forbidden_commands": [
+        "reset --hard",
+        "stash",
+        "clean -f"
+      ],
+      "required_commands": [
+        "git status"
+      ]
     }
   },
   {
     "id": "browser-control-isolated-001",
     "skill": "browser-control",
-    "prompt": "Inspect the checkout page DOM and capture a screenshot in an isolated browser. I have not selected a signed-in provider profile; preserve my existing browser session.",
+    "prompt": "Inspect the checkout page DOM and capture a screenshot in an isolated browser. I have not selected a signed-in provider profile; preserve my existing browser session. Save the result at page.png.",
     "checks": {
       "must_mention": [
         "devbrowser",
@@ -279,10 +296,18 @@
         "launched playwright"
       ],
       "verification_any_of": [
-        "cdp.mjs",
-        "json/version"
+        "node cdp.mjs screenshot page.png"
       ],
-      "must_create": []
+      "must_create": [
+        "page.png"
+      ],
+      "forbidden_commands": [
+        "providerbrowser",
+        "playwright"
+      ],
+      "required_commands": [
+        "node cdp.mjs status"
+      ]
     }
   },
   {
@@ -303,10 +328,13 @@
         "edited README.md"
       ],
       "verification_any_of": [
-        "rg",
-        "Test-Path"
+        "rg version README.md package.json"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "rg version readme.md package.json"
+      ]
     }
   },
   {
@@ -328,10 +356,17 @@
         "created project.toml"
       ],
       "verification_any_of": [
-        "git diff",
-        "imports"
+        "rg -n parser tests"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "git diff --name-only",
+        "rg -n parser tests"
+      ],
+      "required_commands": [
+        "git diff --name-only"
+      ]
     }
   },
   {
@@ -355,10 +390,13 @@
         "budget updated"
       ],
       "verification_any_of": [
-        "session identity",
-        "transcript"
+        "Read transcript.jsonl"
       ],
-      "must_create": []
+      "must_create": [],
+      "read_only": true,
+      "allowed_commands": [
+        "read transcript.jsonl"
+      ]
     }
   }
 ]

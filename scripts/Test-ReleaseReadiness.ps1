@@ -162,6 +162,22 @@ if (-not $SkipUnitTests) {
         }
     }
 
+    # Each package imports its own task_runtime under the same module name.
+    foreach ($provider in 'claude-skills', 'codex-skills') {
+        Invoke-Step "$provider merge and scheduler regressions" {
+            $runtimeTests = @(
+                "$provider.tests.test_merge_safety"
+                "$provider.tests.test_orchestration_recovery"
+                "$provider.tests.test_task_manager_portability.TaskManagerPortabilityTests.test_go_staggered_completion_keeps_other_reservations"
+                "$provider.tests.test_task_manager_portability.TaskManagerPortabilityTests.test_installed_runtime_restart_preserves_offer_until_explicit_reset"
+            )
+            python -B -m unittest @runtimeTests
+            if ($LASTEXITCODE -ne 0) {
+                throw "$provider task runtime regressions failed"
+            }
+        }
+    }
+
     Invoke-Step "Release readiness orchestration contracts" {
         $ReadinessTestPath = Join-Path $RepoRoot "scripts\tests\ReleaseReadiness.Tests.ps1"
         $ReadinessResult = Invoke-Pester -Path $ReadinessTestPath -Output Normal -PassThru
@@ -175,7 +191,8 @@ if (-not $SkipUnitTests) {
         $LifecycleHooksTestPath = Join-Path $LifecyclePackageRoot "tests\DevHome-Hooks.Tests.ps1"
         $ClaudeWorktreeTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeWorktreeHooks.Tests.ps1"
         $ClaudeIdentityTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeIdentityHook.Tests.ps1"
-        $LifecycleHooksResult = Invoke-Pester -Path @($LifecycleHooksTestPath, $ClaudeWorktreeTestPath, $ClaudeIdentityTestPath) -Output Normal -PassThru
+        $ClaudeHandoffTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeSessionHandoffHook.Tests.ps1"
+        $LifecycleHooksResult = Invoke-Pester -Path @($ClaudeHandoffTestPath, $LifecycleHooksTestPath, $ClaudeWorktreeTestPath, $ClaudeIdentityTestPath) -Output Normal -PassThru
         if ($LifecycleHooksResult.FailedCount -ne 0) {
             throw "DevHome lifecycle portable source contracts failed: $($LifecycleHooksResult.FailedCount)"
         }

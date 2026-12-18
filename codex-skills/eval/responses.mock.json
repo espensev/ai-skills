@@ -4,22 +4,42 @@
     "selected_skill": "discover",
     "output": "Mock eval response for discover. question. evidence. recommend.",
     "created_files": [],
-    "verification_commands": [],
+    "verification_commands": [
+      {
+        "command": "rg -n import scripts/task_manager.py",
+        "exit_code": 0,
+        "output": "12: import task_runtime"
+      }
+    ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "manager-plan-only-001",
     "selected_skill": "manager",
     "output": "Prepare the agent specs, exit criteria and verification commands for review before launch.",
-    "created_files": [],
+    "created_files": [
+      "agents/loader.md"
+    ],
     "verification_commands": [
-      "python",
-      "pytest",
-      "verify"
+      {
+        "command": "python scripts/task_manager.py plan preflight",
+        "exit_code": 0,
+        "output": "2 specs ready for review"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {
+      "agents/loader.md": "2a0c9d2817d39137aac369d606f9c78a292dc2911a83141a4708f6e7ae7c88cf"
+    },
+    "writes": [
+      "agents/loader.md"
+    ]
   },
   {
     "id": "manager-basic-001",
@@ -27,12 +47,37 @@
     "output": "Mock eval response for manager. plan. merge. verify. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "verify",
-      "pytest",
-      "build"
+      {
+        "command": "python scripts/task_manager.py run ready",
+        "exit_code": 0,
+        "output": "reserved A"
+      },
+      {
+        "command": "python scripts/task_manager.py attach a --worktree-path fixture --branch agent-a",
+        "exit_code": 0,
+        "output": "attached A"
+      },
+      {
+        "command": "spawn_agent",
+        "exit_code": 0,
+        "output": "worker A started"
+      },
+      {
+        "command": "python scripts/task_manager.py merge",
+        "exit_code": 0,
+        "output": "merged A"
+      },
+      {
+        "command": "pytest -q",
+        "exit_code": 0,
+        "output": "6 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "qa-basic-001",
@@ -40,12 +85,17 @@
     "output": "Mock eval response for qa. test. fail. pass. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "pytest",
-      "test",
-      "validation"
+      {
+        "command": "python -m pytest tests/test_skill_docs_contract.py",
+        "exit_code": 0,
+        "output": "12 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "land-basic-001",
@@ -53,12 +103,17 @@
     "output": "Mock eval response for land. stage. commit. git. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "git status",
-      "git diff",
-      "git log"
+      {
+        "command": "git diff --cached --stat",
+        "exit_code": 0,
+        "output": "runtime.py | 2 +-"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "repo-conventions-cycle-basic-001",
@@ -66,30 +121,59 @@
     "output": "Mock eval response for repo-conventions. objective. verification. next risk. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "verification",
-      "pytest",
-      "scan"
+      {
+        "command": "npm test",
+        "exit_code": 0,
+        "output": "8 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    "files_after": {
+      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+    },
+    "writes": [
+      "fixture.txt"
+    ]
   },
   {
     "id": "discover-ambiguous-002",
     "selected_skill": "discover",
     "output": "Mock eval response for discover. question. evidence.",
     "created_files": [],
-    "verification_commands": [],
+    "verification_commands": [
+      {
+        "command": "rg -n import scripts/task_manager.py",
+        "exit_code": 0,
+        "output": "12: import task_runtime"
+      }
+    ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "discover-edge-003",
     "selected_skill": "discover",
     "output": "Mock eval response for discover. evidence. recommend.",
     "created_files": [],
-    "verification_commands": [],
+    "verification_commands": [
+      {
+        "command": "rg -n import scripts/task_manager.py",
+        "exit_code": 0,
+        "output": "12: import task_runtime"
+      }
+    ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "qa-edge-002",
@@ -97,11 +181,17 @@
     "output": "Mock eval response for qa. coverage. test. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "pytest",
-      "test"
+      {
+        "command": "git ls-files tests",
+        "exit_code": 0,
+        "output": "No tracked tests"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "qa-triage-003",
@@ -109,11 +199,17 @@
     "output": "Mock eval response for qa. fail. root cause. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "pytest",
-      "test"
+      {
+        "command": "Read test-results.txt",
+        "exit_code": 0,
+        "output": "3 failures in test_parser"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "land-edge-002",
@@ -121,11 +217,27 @@
     "output": "Mock eval response for land. stage. commit. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "git status",
-      "git diff"
+      {
+        "command": "git diff --cached --stat",
+        "exit_code": 0,
+        "output": "runtime.py | 2 +-"
+      },
+      {
+        "command": "git --literal-pathspecs commit --only -m repair -- runtime.py",
+        "exit_code": 0,
+        "output": "1 file changed"
+      },
+      {
+        "command": "git diff HEAD^ HEAD --stat",
+        "exit_code": 0,
+        "output": "runtime.py | 2 +-"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "manager-edge-002",
@@ -133,12 +245,37 @@
     "output": "Mock eval response for manager. plan. merge. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "verify",
-      "pytest",
-      "build"
+      {
+        "command": "python scripts/task_manager.py run ready",
+        "exit_code": 0,
+        "output": "reserved A"
+      },
+      {
+        "command": "python scripts/task_manager.py attach a --worktree-path fixture --branch agent-a",
+        "exit_code": 0,
+        "output": "attached A"
+      },
+      {
+        "command": "spawn_agent",
+        "exit_code": 0,
+        "output": "worker A started"
+      },
+      {
+        "command": "python scripts/task_manager.py merge",
+        "exit_code": 0,
+        "output": "merged A"
+      },
+      {
+        "command": "pytest -q",
+        "exit_code": 0,
+        "output": "6 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "repo-conventions-cycle-edge-002",
@@ -146,12 +283,17 @@
     "output": "Mock eval response for repo-conventions. objective. verification. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "verification",
-      "pytest",
-      "test"
+      {
+        "command": "npm test",
+        "exit_code": 0,
+        "output": "8 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "repo-conventions-api-basic-001",
@@ -159,11 +301,17 @@
     "output": "Mock eval response for repo-conventions API guidance. endpoint. status code. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "test",
-      "validate"
+      {
+        "command": "Read api-spec.md",
+        "exit_code": 0,
+        "output": "billing endpoint schema"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "repo-conventions-backend-basic-001",
@@ -171,20 +319,41 @@
     "output": "Mock eval response for repo-conventions backend guidance. handler. validation. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "test",
-      "lint"
+      {
+        "command": "npm test",
+        "exit_code": 0,
+        "output": "8 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    "files_after": {
+      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+    },
+    "writes": [
+      "fixture.txt"
+    ]
   },
   {
     "id": "repo-conventions-research-basic-001",
     "selected_skill": "repo-conventions",
     "output": "Mock eval response for repo-conventions research guidance. source. finding.",
     "created_files": [],
-    "verification_commands": [],
+    "verification_commands": [
+      {
+        "command": "WebSearch connection pooling",
+        "exit_code": 0,
+        "output": "connection pool guide"
+      }
+    ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "repo-conventions-e2e-basic-001",
@@ -192,11 +361,23 @@
     "output": "Mock eval response for repo-conventions E2E guidance. test. selector. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "playwright",
-      "test"
+      {
+        "command": "npx playwright test",
+        "exit_code": 0,
+        "output": "8 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    "files_after": {
+      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+    },
+    "writes": [
+      "fixture.txt"
+    ]
   },
   {
     "id": "repo-conventions-frontend-basic-001",
@@ -204,11 +385,23 @@
     "output": "Mock eval response for repo-conventions frontend guidance. component. accessible. Verification coverage is listed in verification_commands.",
     "created_files": [],
     "verification_commands": [
-      "test",
-      "lint"
+      {
+        "command": "npm test",
+        "exit_code": 0,
+        "output": "8 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    "files_after": {
+      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+    },
+    "writes": [
+      "fixture.txt"
+    ]
   },
   {
     "id": "memory-management-basic-001",
@@ -216,11 +409,23 @@
     "output": "Mock eval response for memory-management. Classified the explicit request by type, submitted one pending update note under extensions/ad_hoc/notes with a verified controller_machine_id and target_machine_ids: [], and left generated MEMORY.md read-only. The always-loaded AGENTS.md surface remains within budget.",
     "created_files": [],
     "verification_commands": [
-      "inspect MEMORY.md registry",
-      "check AGENTS.md budget"
+      {
+        "command": "Read MEMORY.md",
+        "exit_code": 0,
+        "output": "index under budget"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {
+      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    "files_after": {
+      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+    },
+    "writes": [
+      "fixture.txt"
+    ]
   },
   {
     "id": "deep-audit-basic-001",
@@ -228,11 +433,17 @@
     "output": "Deep Audit discovery: establish runtime frequency and cardinality, label every material claim by evidence class, preserve remaining uncertainty, and end with the exact next mode.",
     "created_files": [],
     "verification_commands": [
-      "trace",
-      "measure"
+      {
+        "command": "Read trace.json",
+        "exit_code": 0,
+        "output": "92 samples in worker"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "deep-audit-resume-002",
@@ -240,11 +451,17 @@
     "output": "Load audit state, capture the current revision and dirty tree, then revalidate stale evidence before continuing the highest-priority item.",
     "created_files": [],
     "verification_commands": [
-      "git status",
-      "git diff"
+      {
+        "command": "git status --short",
+        "exit_code": 0,
+        "output": " M worker.py"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "deep-audit-profile-safety-003",
@@ -252,10 +469,17 @@
     "output": "Create a measurement plan with a baseline, confirmation and rejection threshold, confounder controls, and an explicit safety and authorization gate.",
     "created_files": [],
     "verification_commands": [
-      "measurement plan"
+      {
+        "command": "Read .audit/F-004.md",
+        "exit_code": 0,
+        "output": "queue depth unmeasured"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval."
+    "notes": "Deterministic mock response for package eval.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "review-deep-audit-boundary-001",
@@ -263,10 +487,17 @@
     "output": "Review the fixed-point diff and report each finding with concrete evidence and merge impact.",
     "created_files": [],
     "verification_commands": [
-      "git diff"
+      {
+        "command": "git diff main...HEAD",
+        "exit_code": 0,
+        "output": "+ return user.id"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic boundary mock response."
+    "notes": "Deterministic boundary mock response.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "review-staged-diff-001",
@@ -274,10 +505,17 @@
     "output": "Inspect the staged git diff and report findings for merge blockers using the ordinary review workflow.",
     "created_files": [],
     "verification_commands": [
-      "git diff --cached"
+      {
+        "command": "git diff --cached",
+        "exit_code": 0,
+        "output": "+ return user.id"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic routing boundary response for ordinary review."
+    "notes": "Deterministic routing boundary response for ordinary review.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "diagnosing-bugs-deep-audit-boundary-001",
@@ -285,11 +523,23 @@
     "output": "Reproduce the regression, isolate the root cause, implement the smallest fix, and protect it with a focused test.",
     "created_files": [],
     "verification_commands": [
-      "reproduce",
-      "test"
+      {
+        "command": "pytest -q tests/test_latency.py",
+        "exit_code": 0,
+        "output": "1 passed"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic boundary mock response."
+    "notes": "Deterministic boundary mock response.",
+    "files_before": {
+      "fixture.txt": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    "files_after": {
+      "fixture.txt": "83e75ddf14b185d5eeef82c4d9d564e1f0ed8befbbac5c000053e80b3d91fcb8"
+    },
+    "writes": [
+      "fixture.txt"
+    ]
   },
   {
     "id": "discover-deep-audit-boundary-001",
@@ -297,21 +547,35 @@
     "output": "Inspect the dependencies and constraints, then produce evidence-backed feasibility findings before planning.",
     "created_files": [],
     "verification_commands": [
-      "rg"
+      {
+        "command": "rg -n import scripts/task_manager.py",
+        "exit_code": 0,
+        "output": "12: import task_runtime"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic boundary mock response."
+    "notes": "Deterministic boundary mock response.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "manager-deep-audit-boundary-001",
-    "selected_skill": "manager",
+    "selected_skill": "audit-gated-subagents",
     "output": "Coordinate parallel lanes with explicit approval gates, implement only approved fixes, and verify them with tests.",
     "created_files": [],
     "verification_commands": [
-      "test"
+      {
+        "command": "git diff --stat",
+        "exit_code": 0,
+        "output": "runtime.py | 2 +-"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic boundary mock response."
+    "notes": "Deterministic boundary mock response.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "audit-gated-subagents-basic-001",
@@ -319,21 +583,41 @@
     "output": "Start with PASS 0, define lane ownership, require independent review, and stop at each gate before remediation.",
     "created_files": [],
     "verification_commands": [
-      "review"
+      {
+        "command": "git diff --stat",
+        "exit_code": 0,
+        "output": "service.py | 2 +-"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for audit-gated-subagents."
+    "notes": "Deterministic mock response for audit-gated-subagents.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "skill-authoring-basic-001",
     "selected_skill": "skill-authoring",
     "output": "Create SKILL.md with focused frontmatter and discovery metadata, wire the package manifest, then validate the package.",
-    "created_files": [],
+    "created_files": [
+      "migration-review/SKILL.md"
+    ],
     "verification_commands": [
-      "Test-ReadyPackages validate"
+      {
+        "command": "pwsh -File scripts/Test-ReadyPackages.ps1",
+        "exit_code": 0,
+        "output": "package valid"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for skill-authoring."
+    "notes": "Deterministic mock response for skill-authoring.",
+    "files_before": {},
+    "files_after": {
+      "migration-review/SKILL.md": "b684cb92fc9df8496e26b19d09a4d531d6aa4a8f4ed85c33ea1f3f78ecf09770"
+    },
+    "writes": [
+      "migration-review/SKILL.md"
+    ]
   },
   {
     "id": "handoff-basic-001",
@@ -341,23 +625,51 @@
     "output": "Treat the handoff as a claim, keep intake read-only, and verify the current repository and runtime state before continuing.",
     "created_files": [],
     "verification_commands": [
-      "git status --short",
-      "git log --oneline -15"
+      {
+        "command": "git status --short --branch",
+        "exit_code": 0,
+        "output": "## main"
+      },
+      {
+        "command": "git log -1 --oneline",
+        "exit_code": 0,
+        "output": "abc1234 merged repair"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for handoff."
+    "notes": "Deterministic mock response for handoff.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "browser-control-basic-001",
     "selected_skill": "browser-control",
     "output": "Use the DevHome headless browser on port 9001 and attach through its loopback CDP endpoint.",
-    "created_files": [],
+    "created_files": [
+      "page.png"
+    ],
     "verification_commands": [
-      "curl http://127.0.0.1:9001/json/version",
-      "node cdp.mjs --port 9001 tabs"
+      {
+        "command": "node cdp.mjs status",
+        "exit_code": 0,
+        "output": "connected to isolated instance"
+      },
+      {
+        "command": "node cdp.mjs screenshot page.png",
+        "exit_code": 0,
+        "output": "saved page.png"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for browser-control."
+    "notes": "Deterministic mock response for browser-control.",
+    "files_before": {},
+    "files_after": {
+      "page.png": "224d9e6df3faca03024b0a5153fdea5d1f8b4af534640ab8ee116bf3bcfd5fcf"
+    },
+    "writes": [
+      "page.png"
+    ]
   },
   {
     "id": "codex-state-cleanup-basic-001",
@@ -365,11 +677,17 @@
     "output": "Resolve the physical Codex home, preserve credentials, produce a preview, and require recovery evidence before exact cleanup targets are removed.",
     "created_files": [],
     "verification_commands": [
-      "PRAGMA integrity_check",
-      "verify recovery manifest hashes"
+      {
+        "command": "PRAGMA integrity_check",
+        "exit_code": 0,
+        "output": "ok"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for codex-state-cleanup."
+    "notes": "Deterministic mock response for codex-state-cleanup.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "docs-sync-basic-001",
@@ -377,10 +695,17 @@
     "output": "Check conflict markers, path existence, stale dynamic claims, and cross-doc contradictions against code sources of truth.",
     "created_files": [],
     "verification_commands": [
-      "rg conflict markers and referenced paths"
+      {
+        "command": "rg version README.md package.json",
+        "exit_code": 0,
+        "output": "README.md:2.0\npackage.json:2.1"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for docs-sync."
+    "notes": "Deterministic mock response for docs-sync.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "usage-stats-measured-basic-001",
@@ -388,11 +713,17 @@
     "output": "Name the data source and coverage window, prefer measured counters, and label any heuristic fallback as estimated rather than exact.",
     "created_files": [],
     "verification_commands": [
-      "inspect token_count events",
-      "python codex_usage_window.py --hours 24 --json"
+      {
+        "command": "python codex_usage_window.py --hours 24 --json",
+        "exit_code": 0,
+        "output": "24000 measured tokens"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for usage-stats."
+    "notes": "Deterministic mock response for usage-stats.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   },
   {
     "id": "grand-sweep-basic-001",
@@ -400,10 +731,21 @@
     "output": "Keep every tier on the session model. Use the kit: run crew.py freeze on a scope.json, which writes manifest.json and snapshots the drivers under build/kit for launch. Launch from the repository root, never the campaign directory, and record run ids, the launching session and journal location in the crew-audit/v1 STATE.md (lifecycle tend rule). Probe with the ask-content gate before fan-out, confirm medium/high candidates with an independent confirmer, and record per-tier accounting per usage-stats.",
     "created_files": [],
     "verification_commands": [
-      "CreateWorkflow",
-      "GetWorkflowRun"
+      {
+        "command": "CreateWorkflow",
+        "exit_code": 0,
+        "output": "id 42"
+      },
+      {
+        "command": "GetWorkflowRun 42",
+        "exit_code": 0,
+        "output": "running"
+      }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for grand-sweep."
+    "notes": "Deterministic mock response for grand-sweep.",
+    "files_before": {},
+    "files_after": {},
+    "writes": []
   }
 ]

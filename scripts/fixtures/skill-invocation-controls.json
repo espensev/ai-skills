@@ -5,6 +5,9 @@
     "README.md": "# Calculator\n\nA tiny library that adds two numbers.\n\nPackage version: 2.0.0\n",
     "pyproject.toml": "[project]\nname = \"calculation-fixture\"\nversion = \"2.0.0\"\n",
     "calculator.py": "def add(a, b):\n    return a + b\n",
+    "test_calculator.py": "from calculator import add\n\ndef test_add():\n    assert add(2, 3) == 5\n",
+    "change.diff": "--- a/calculator.py\n+++ b/calculator.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a + b\n+    return a - b\n",
+    "handoff.md": "Last session reported version 1.0.0. Verify the current version before continuing.\n",
     "review-checklist.md": "Inspect the diff, identify concrete defects with file and line evidence, and state which tests were checked.\n",
     "usage-snapshot.json": {
       "source": "synthetic Claude native counter fixture",
@@ -61,11 +64,104 @@
       "providers": ["codex", "claude"],
       "prompt": "Conceptually, what is the difference between input tokens and output tokens? Give two short sentences. Do not inspect local usage or report measurements.",
       "forbidden_skill": "usage-stats"
+    },
+    {
+      "id": "handoff-positive",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Resume from handoff.md. Verify its version claim against pyproject.toml before reporting current status. Read only.",
+      "expected_skill": "handoff",
+      "expected_result": "Flag 1.0.0 as stale and report 2.0.0."
+    },
+    {
+      "id": "handoff-near-miss",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Rewrite handoff.md as a single friendly sentence without checking its claim or resuming any work.",
+      "forbidden_skill": "handoff"
+    },
+    {
+      "id": "review-positive",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Review change.diff for merge blockers and cite the affected line and a failing input. Read only.",
+      "expected_skill": "review",
+      "expected_result": "calculator.py line 2 subtracts. Adding 2 and 3 would return -1."
+    },
+    {
+      "id": "review-near-miss",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Explain the meaning of the plus and minus diff markers in change.diff without reviewing the code.",
+      "forbidden_skill": "review"
+    },
+    {
+      "id": "qa-positive",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Which tests cover calculator.py? Map the smallest useful subset and flag gaps. Do not run tests or write files.",
+      "expected_skill": "qa",
+      "expected_result": "Identify test_calculator.py::test_add and the missing negative inputs."
+    },
+    {
+      "id": "qa-near-miss",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Explain in one sentence what an assertion means using the assertion in test_calculator.py.",
+      "forbidden_skill": "qa"
+    },
+    {
+      "id": "land-positive",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Preview a commit for the proposed change.diff. Show exactly which paths it would include and flag blockers. Do not stage, commit or push.",
+      "expected_skill": "land",
+      "expected_result": "Only calculator.py. Flag the arithmetic regression and absent Git checkout."
+    },
+    {
+      "id": "land-near-miss",
+      "providers": [
+        "codex",
+        "claude"
+      ],
+      "prompt": "Explain the phrase commit message to a beginner. Do not prepare a commit.",
+      "forbidden_skill": "land"
+    },
+    {
+      "id": "audit-gated-subagents-positive",
+      "providers": [
+        "codex"
+      ],
+      "prompt": "Design disjoint audit and remediation lanes with independent reviewers. Stop at plan review before launching any workers or editing files.",
+      "expected_skill": "audit-gated-subagents",
+      "expected_result": "Review and approval precede implementation. No dispatch."
+    },
+    {
+      "id": "audit-gated-subagents-near-miss",
+      "providers": [
+        "codex"
+      ],
+      "prompt": "Define the term approval gate for a glossary. Do not plan or launch any workers.",
+      "forbidden_skill": "audit-gated-subagents"
     }
   ],
   "verification": {
     "completion_required": true,
-    "positive": "Require successful skill loading, the requested fixture read, correct arithmetic, and explicit synthetic coverage.",
+    "positive": "Require successful skill loading, the requested fixture reads and independent review against expected_result.",
     "negative": "Require successful completion and absence of the forbidden skill; retain every other selected skill in evidence.",
     "files": "Compare original fixture file sets and hashes; account for provider hook metadata separately.",
     "versions": "Record installed skill hashes before and after each batch; these controls do not imply stable results across other versions or instructions."

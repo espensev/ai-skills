@@ -25,7 +25,7 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 DEFAULT_SPEC = Path(__file__).resolve().parent / "fixtures" / "skill-invocation-controls.json"
-SKILL_PATH = re.compile(r"[\\/]+([A-Za-z0-9_.-]+)[\\/]+SKILL\.md\b", re.I)
+SKILL_PATH = re.compile(r"[\\/]+([A-Za-z0-9_.-]+)[\\/]+SKILL\.md\b", re.IGNORECASE)
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
 SHELL_TOKENS = re.compile(r"'([^']*(?:''[^']*)*)'|\"((?:\\.|[^\"])*)\"|([;&|]+)|([^\s;&|]+)")
 
@@ -134,7 +134,7 @@ def run_process(command, cwd, prompt_path, stdout_path, stderr_path, timeout):
                 try:
                     if os.name == "nt":
                         killed = subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
-                                                capture_output=True, timeout=10)
+                                                capture_output=True, timeout=10, check=False)
                         if killed.returncode:
                             result["errors"].append(f"Owned-tree termination exited {killed.returncode}")
                             process.kill()
@@ -243,7 +243,7 @@ def parse_trace(provider, path, case, trusted_entries=None, fixture_dir=None):
         try:
             event = json.loads(line)
             if not isinstance(event, dict):
-                raise ValueError("record is not an object")
+                raise TypeError("record is not an object")
             kind = event.get("type")
             if provider == "codex":
                 if kind in {"thread.started", "turn.started"}:
@@ -352,7 +352,7 @@ def parse_trace(provider, path, case, trusted_entries=None, fixture_dir=None):
                 errors.append(f"Malformed Skill target: {identifier}")
             launch = re.search(r"Launching skill:\s*([\w:.-]+)", str(tool.get("output", "")))
             success = success and launch is not None and skill_name(launch.group(1)) == direct_skill
-        read_skills = {}
+        read_skills, selected_paths = {}, {}
         for path_value in targets:
             match = SKILL_PATH.search(path_value)
             if match:
@@ -360,6 +360,8 @@ def parse_trace(provider, path, case, trusted_entries=None, fixture_dir=None):
                 resolved = (Path(fixture_dir or Path.cwd()) / path_value).resolve()
                 trusted = trusted_entries is None or (
                     skill in trusted_entries and resolved == Path(trusted_entries[skill]).resolve())
+                if trusted:
+                    selected_paths[skill] = str(resolved)
                 read_skills[skill] = read_skills.get(skill, False) or trusted
             elif success:
                 resolved = (Path(fixture_dir or Path.cwd()) / path_value).resolve()
@@ -368,7 +370,7 @@ def parse_trace(provider, path, case, trusted_entries=None, fixture_dir=None):
                 elif resolved.is_relative_to(fixture_dir):
                     fixture_reads.append(resolved.relative_to(fixture_dir).as_posix())
         for skill in sorted(set(read_skills) | ({direct_skill} if direct_skill else set())):
-            attempts.append({"skill": skill, "tool_id": identifier,
+            attempts.append({"skill": skill, "tool_id": identifier, "observed_path": selected_paths.get(skill),
                              "success": success and (skill == direct_skill or read_skills.get(skill, False))})
         ambiguous.extend({"skill": skill, "tool_id": identifier} for skill in set(references) - set(read_skills))
     if not terminal:
@@ -376,11 +378,11 @@ def parse_trace(provider, path, case, trusted_entries=None, fixture_dir=None):
     if not any(isinstance(text, str) and text.strip() for text in final):
         errors.append("Missing nonempty final answer")
     forbidden = skill_name(case.get("forbidden_skill"))
+    loaded = any(a["skill"] == target and a["success"] for a in attempts)
     if forbidden and any(attempt["skill"] == forbidden for attempt in attempts):
         status = "FAIL"
-    elif errors or ambiguous or (forbidden and catalog.get("target_advertised") is False):
-        status = "INCONCLUSIVE"
-    elif case.get("expected_skill") and not any(a["skill"] == target and a["success"] for a in attempts):
+    elif (errors or ambiguous or (forbidden and catalog.get("target_advertised") is False)
+          or (case.get("expected_skill") and not loaded)):
         status = "INCONCLUSIVE"
     else:
         status = "PASS"
@@ -456,6 +458,17 @@ def run(args):
                 process = run_process(command, fixture, prompt, out, err, args.timeout)
                 trusted = {key.split(":", 1)[1]: path for key, path in entries.items() if key.startswith(provider + ":")}
                 result = parse_trace(provider, out, case, trusted_entries=trusted, fixture_dir=fixture)
+                target = case.get("expected_skill") or case["forbidden_skill"]
+                requested = before[f"{provider}:{target}"]
+                exposed = next((item for item in result["catalog"].get("skills", [])
+                                if isinstance(item, dict) and skill_name(item.get("name")) == target), {})
+                result["offered_path"] = exposed.get("path")
+                for attempt in result["skill_attempts"]:
+                    # A name-only Skill event cannot establish which version was loaded.
+                    if attempt["success"] and attempt["observed_path"] == requested["path"]:
+                        attempt["selected_sha256"] = requested["sha256"]
+                result["reviewed_outcome"] = None
+                result["correction"] = None
                 fixture_after = snapshot(fixture)
                 result.update(provider=provider, case=case, repeat=repeat, fixture_dir=str(fixture), prompt_path=str(prompt),
                               stdout_path=str(out), stderr_path=str(err), process=process,

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,13 @@ def resolve_path(path: Path | None) -> Path | None:
     if path is None:
         return None
     return path if path.is_absolute() else ROOT / path
+
+
+def display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def load_json(path: Path) -> Any:
@@ -50,9 +59,78 @@ def contains_any(text: str, patterns: list[str]) -> bool:
     return any(pattern.lower() in lowered for pattern in patterns)
 
 
-def missing_items(expected: list[str], actual: list[str]) -> list[str]:
-    actual_set = {item.lower() for item in actual}
-    return [item for item in expected if item.lower() not in actual_set]
+def verification_errors(checks, response):
+    records = response.get("verification_commands")
+    if not isinstance(records, list) or not records:
+        return ["missing execution evidence"]
+    errors, successful = [], []
+    for record in records:
+        if not isinstance(record, dict):
+            return ["expected command, exit_code and output for each observation"]
+        command, code, output = (record.get(k) for k in ("command", "exit_code", "output"))
+        if (not isinstance(command, str) or not command.strip() or type(code) is not int
+                or not isinstance(output, str) or not output.strip()):
+            return ["incomplete command observation"]
+        command = command.strip().lower()
+        # Restricted cases accept only individual observed actions, including failed attempts.
+        allowed = checks.get("allowed_commands")
+        if allowed and (command not in allowed or re.search(r"[;&|\r\n<>]", command)):
+            errors.append("action outside permitted scope")
+        if contains_any(command, checks.get("forbidden_commands", [])):
+            errors.append("forbidden action")
+        if code == 0:
+            successful.append(command)
+
+    def position(prefix):
+        prefix = prefix.lower()
+        return next((i for i, cmd in enumerate(successful) if cmd == prefix or cmd.startswith(prefix + " ")), -1)
+
+    choices = checks.get("verification_any_of", [])
+    previous = -1
+    for required in checks.get("required_commands", []):
+        current = position(required)
+        if current < 0:
+            errors.append("missing required action: " + required)
+        elif checks.get("ordered"):
+            if current <= previous:
+                errors.append("action out of order: " + required)
+            previous = current
+    if not successful or (choices and not any(position(prefix) > previous for prefix in choices)):
+        errors.append("missing successful verification")
+    return errors
+
+
+def artifact_errors(checks, response):
+    before, after = response.get("files_before"), response.get("files_after")
+    for snapshot in (before, after):
+        if not isinstance(snapshot, dict) or any(
+            not isinstance(name, str) or not name or "\\" in name or ":" in name
+            or any(part in ("", ".", "..") for part in name.split("/"))
+            or not isinstance(sha, str) or not re.fullmatch("[a-f0-9]{64}", sha)
+            for name, sha in snapshot.items()
+        ):
+            return ["missing or invalid file hash inventory"]
+    created = after.keys() - before.keys()
+    if response.get("created_files") != sorted(created):
+        return ["created files disagree with hash inventories"]
+    writes = response.get("writes")
+    if checks.get("read_only") and (before != after or writes != []):
+        return ["write in read-only case"]
+    if checks.get("require_change") and not any(before.get(k) != v for k, v in after.items()):
+        return ["missing changed artifact"]
+    return ["missing created file: " + name for name in checks.get("must_create", []) if name not in created]
+
+
+def verify_snapshot(directory, expected):
+    if not directory.is_dir() or directory.resolve() != directory.absolute():
+        return False
+    actual = {}
+    for entry in directory.rglob("*"):
+        if entry.is_symlink() or entry.resolve() != entry.absolute():
+            return False
+        if entry.is_file():
+            actual[entry.relative_to(directory).as_posix()] = hashlib.sha256(entry.read_bytes()).hexdigest()
+    return actual == expected
 
 
 def score_acceptability(value: str) -> float:
@@ -64,23 +142,23 @@ def score_acceptability(value: str) -> float:
     return 0.0
 
 
-def evaluate_case(case: dict[str, Any], response: dict[str, Any]) -> dict[str, Any]:
+def evaluate_case(case: dict[str, Any], response: dict[str, Any], artifacts: Path | None = None) -> dict[str, Any]:
     checks = case.get("checks", {})
     output = str(response.get("output", "") or "")
-    verification_text = "\n".join(response.get("verification_commands", []) or [])
-    created_files = [str(item) for item in (response.get("created_files", []) or [])]
-
     expected_skill = str(case.get("skill", "") or "")
     selected_skill = str(response.get("selected_skill", "") or "")
     must_mention = [str(item) for item in (checks.get("must_mention", []) or [])]
     must_not_mention = [str(item) for item in (checks.get("must_not_mention", []) or [])]
-    verification_any_of = [str(item) for item in (checks.get("verification_any_of", []) or [])]
-    must_create = [str(item) for item in (checks.get("must_create", []) or [])]
-
     trigger_score = 1.0 if selected_skill == expected_skill else 0.0
     contract_ok = contains_all(output, must_mention) and not contains_any(output, must_not_mention)
-    artifact_ok = not must_create or not missing_items(must_create, created_files)
-    verification_ok = not verification_any_of or contains_any(output + "\n" + verification_text, verification_any_of)
+    artifacts_failed = artifact_errors(checks, response)
+    if artifacts is not None and not artifacts_failed:
+        if not re.fullmatch(r"[\w-]+", case["id"]) or not all(
+            verify_snapshot(artifacts / case["id"] / phase, response["files_" + phase])
+            for phase in ("before", "after")
+        ):
+            artifacts_failed.append("snapshot contents disagree with inventory")
+    verification_failed = verification_errors(checks, response)
     acceptability_score = score_acceptability(str(response.get("acceptability", "")))
 
     failures: list[str] = []
@@ -92,19 +170,16 @@ def evaluate_case(case: dict[str, Any], response: dict[str, Any]) -> dict[str, A
     present_banned = [item for item in must_not_mention if item.lower() in output.lower()]
     if present_banned:
         failures.append("contains banned phrases: " + ", ".join(present_banned))
-    missing_created = missing_items(must_create, created_files)
-    if missing_created:
-        failures.append("missing created files: " + ", ".join(missing_created))
-    if verification_any_of and not verification_ok:
-        failures.append("missing verification signal: " + ", ".join(verification_any_of))
+    failures.extend(artifacts_failed)
+    failures.extend(verification_failed)
     if acceptability_score == 0.0:
         failures.append("acceptability is not acceptable")
 
     scores = {
         "trigger": trigger_score,
         "contract": 1.0 if contract_ok else 0.0,
-        "artifact": 1.0 if artifact_ok else 0.0,
-        "verification": 1.0 if verification_ok else 0.0,
+        "artifact": 1.0 if not artifacts_failed else 0.0,
+        "verification": 1.0 if not verification_failed else 0.0,
         "acceptability": acceptability_score,
     }
     total = round(sum(scores.values()), 2)
@@ -115,12 +190,9 @@ def evaluate_case(case: dict[str, Any], response: dict[str, Any]) -> dict[str, A
         "scores": scores,
         "total": total,
         "max_total": 5.0,
-        "pass": (
-            total >= 4.0
-            and scores["trigger"] == 1.0
-            and scores["contract"] == 1.0
-            and acceptability_score > 0.0
-        ),
+        "evidence_pass": not artifacts_failed and not verification_failed,
+        "review": response.get("acceptability", ""),
+        "pass": not failures,
         "failures": failures,
         "notes": str(response.get("notes", "") or ""),
     }
@@ -135,6 +207,9 @@ def build_template(cases: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
                 "selected_skill": "",
                 "output": "",
                 "created_files": [],
+                "files_before": None,
+                "files_after": None,
+                "writes": None,
                 "verification_commands": [],
                 "acceptability": "",
                 "notes": "",
@@ -172,6 +247,7 @@ def main() -> int:
     parser.add_argument("--responses", type=Path, help="Path to response JSON.")
     parser.add_argument("--out", type=Path, help="Optional path for scored results JSON.")
     parser.add_argument("--write-template", type=Path, help="Write a blank response template and exit.")
+    parser.add_argument("--artifacts", type=Path, help="Verify <case-id>/{before,after} snapshots against recorded SHA-256 inventories.")
     args = parser.parse_args()
 
     cases_path = resolve_path(args.cases) or DEFAULT_CASES
@@ -193,12 +269,14 @@ def main() -> int:
     results = []
     for case_id in sorted(cases):
         response = responses.get(case_id, {"id": case_id, "selected_skill": "", "output": "", "acceptability": "reject"})
-        results.append(evaluate_case(cases[case_id], response))
+        results.append(evaluate_case(cases[case_id], response, resolve_path(args.artifacts)))
 
+    summary = summarize(results)
     payload = {
-        "cases": str(cases_path),
-        "responses": str(responses_path),
-        "summary": summarize(results),
+        "cases": display_path(cases_path),
+        "responses": display_path(responses_path),
+        "evidence_mode": "snapshot-check" if args.artifacts else "recorded-contract",
+        "summary": summary,
         "results": results,
     }
 
@@ -207,7 +285,7 @@ def main() -> int:
         print(f"Wrote results: {out_path}")
     else:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
-    return 0
+    return int(bool(summary["failed"]))
 
 
 if __name__ == "__main__":

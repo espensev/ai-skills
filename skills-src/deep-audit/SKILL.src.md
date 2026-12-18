@@ -34,9 +34,9 @@ Route narrower requests elsewhere:
 - Use `discover` for bounded pre-planning research that does not require a
   runtime cost model or multi-pass audit state.
 {{/codex}}
-{{#claude}}
+{{#claude,grok}}
 - Inspect the relevant code directly for bounded pre-planning research.
-{{/claude}}
+{{/claude,grok}}
 - Use `qa` for test execution, coverage, and failure triage.
 - Use a security-specific workflow for authentication, authorization,
   injection, secrets, supply-chain, or vulnerability assessment. Do not claim

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class DeepAuditPackageTests(unittest.TestCase):
     def test_mode_dispatch_and_support_links(self):
-        for provider in ("codex", "claude"):
+        for provider in ("codex", "claude", "grok"):
             with self.subTest(provider=provider):
                 root = ROOT / f"{provider}-skills" / "skills/deep-audit"
                 skill = root / "SKILL.md"

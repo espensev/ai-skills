@@ -5,9 +5,9 @@ description: "Use when a task needs a live browser: navigating pages, reading DO
 argument-hint: "[what to do in the browser]"
 user-invocable: true
 {{/claude}}
-{{#codex}}
+{{#codex,grok}}
 description: "Use when inspecting or operating live pages through DevHome Opera CDP. Start isolated. Do not use for running a repository test suite."
-{{/codex}}
+{{/codex,grok}}
 ---
 
 # Browser Control {{dash}} DevHome CDP Routing
@@ -30,6 +30,10 @@ browser-harness, playwright, and launching your own Chrome/Chromium instance
 by hand.
 {{/codex}}
 
+{{#grok}}
+Keep interactive automation on the managed endpoints. Do not launch a
+separate browser or attach to the user's personal profile.
+{{/grok}}
 **Allowed:** the CDP endpoints below, driven by chrome-devtools-mcp or direct
 CDP calls (helper script included).
 
@@ -78,8 +82,15 @@ consent, or attended work.
 
 Concurrent agents call the same command. If that provider endpoint is already
 healthy and owned by the exact selected profile and configured executable, the
+{{#claude,codex}}
 command must reuse it and open a new tab; it must never start another browser
 merely to change its mode. If the port, profile, executable, endpoint health,
+{{/claude,codex}}
+{{#grok}}
+command must reuse it and bring the existing window to the foreground.
+Open a tab only when the user supplied a URL. Never start another browser
+merely to change its mode. If the port, profile, executable, endpoint health,
+{{/grok}}
 or owner cannot be proved, fail closed and report the conflict. Preserve the
 loopback and machine-identity guards; do not bypass them with a manual launch.
 The command succeeds only after its result reports
@@ -127,6 +138,10 @@ The effective arguments must contain `--browser-url` targeting the intended
 DevHome endpoint. Read [CODEX-INTEGRATION.md](CODEX-INTEGRATION.md) before
 changing the Codex MCP or plugin registration.
 {{/codex}}
+{{#grok}}
+Check the effective server arguments in Grok. Confirm that `--browser-url`
+points to the intended DevHome endpoint without printing unrelated settings.
+{{/grok}}
 {{#claude}}
 Inspect the effective MCP command in the active Claude configuration. Its
 arguments must contain `--browser-url` targeting the intended DevHome endpoint.

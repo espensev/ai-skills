@@ -18,3 +18,4 @@
 skills-src/**/files/** text eol=lf
 skills-src/**/files-claude/** text eol=lf
 skills-src/**/files-codex/** text eol=lf
+skills-src/**/files-grok/** text eol=lf

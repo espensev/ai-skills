@@ -109,6 +109,11 @@ items when only one action is blocked.
 | Audit a branch or diff | `{{cmd}}review` |
 | Land validated work | `{{cmd}}land` |
 | Run tests | `{{cmd}}qa` |
+{{#grok}}
+| Answer a bounded codebase question | Inspect the relevant code and report the evidence |
+| Reproduce and fix one bug | `/diagnosing-bugs` |
+| An explicitly requested multi-agent campaign | Use `/expert-team` if installed and delegation is available |
+{{/grok}}
 {{#claude}}
 | Answer a bounded codebase question | Inspect the relevant code and report the evidence |
 {{/claude}}

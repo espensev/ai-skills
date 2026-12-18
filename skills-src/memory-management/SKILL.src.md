@@ -1,5 +1,8 @@
 ---
 name: memory-management
+{{#grok}}
+description: "Use when deciding what belongs in Grok memory, checking stale claims or recording lessons. Do not use for disk cleanup or routine documentation."
+{{/grok}}
 {{#claude}}
 description: "Use when recording lessons or decisions into agent memory, compressing or pruning memory, filtering out stale, false, or irrelevant entries, auditing memory health, or deciding whether a fact belongs in memory, rules, code comments, or always-loaded context. Governs the agent memory store with a typed write schema, locality routing, and a hard index budget. Do not use for the repo observation log or for ordinary code comments and docs."
 argument-hint: "<record|update|audit|route|compress> — memory hygiene operation"
@@ -194,6 +197,20 @@ existing groups; cross-theme entries get an "also see" pointer).
 
 ---
 
+{{#grok}}
+## Grok memory
+
+Start with the active Grok instructions and the selected workspace. Check
+`GROK_HOME` and the current memory rules before relying on a path. Use
+`memory-v2` only where the active installation declares it. Keep global
+and workspace topics separate. Respect any protected topics or projects.
+
+For a bare invocation, audit the relevant claims read-only. Verify each
+against its source and report proposed corrections. For an authorized
+update, use only the declared writable surfaces, such as topic Markdown
+or the observation inbox. Never edit generated indexes, databases or
+archives. If the target or authority is unclear, offer the draft inline.
+{{/grok}}
 {{#claude}}
 ## Claude Code Mechanics
 {{/claude}}
@@ -338,6 +355,9 @@ backfill.
 ## Workflow
 
 1. Classify the request: recall → read; explicit lesson → propose/record;
+{{#grok}}
+   correction → verify before updating. Audit by default.
+{{/grok}}
 {{#claude}}
    correction → update; bare fact → route; "clean up / prune / shrink
    memory" → compress; "audit / report health" → audit; bare invocation →
@@ -353,9 +373,9 @@ backfill.
 {{#claude}}
    scope, then write the topic file and index entry per the mechanics above.
 {{/claude}}
-{{#codex}}
+{{#codex,grok}}
    scope, then apply the explicit request and write authority checks above.
-{{/codex}}
+{{/codex,grok}}
 {{#codex}}
 4. For `audit`, use the checklist above. Report verified errors, proposed
    corrections and any unavailable evidence inline. Stop before writing.

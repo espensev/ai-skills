@@ -104,6 +104,12 @@ turn deltas separately only when reliable boundary counters exist.
    reconciliation/coverage. If the native session root is unavailable, try
    telemetry `/api/llm/overview?hours=H` before considering an estimate.
 {{/codex}}
+{{#grok}}
+2. Use Grok counters for the requested time range when exposed. Confirm
+   provider, account and time bounds before using telemetry. Never attribute
+   a mixed-provider aggregate to Grok. If only session totals are available,
+   report their actual coverage and leave the window total unknown.
+{{/grok}}
 {{#claude}}
 2. Use optional telemetry `/api/llm/overview?hours=H`; read
    [Sources and methods](references/sources-and-methods.md#source-discovery) for
@@ -112,8 +118,13 @@ turn deltas separately only when reliable boundary counters exist.
 {{/claude}}
 3. Report input/output/total, cached/reasoning subsets, exact start/end, source,
    session/completed-step coverage, parse/read errors, and reconciliation delta
+{{#claude,codex}}
    where exposed. Repeat included/excluded scope: native Codex data excludes
    ChatGPT web/app conversations and usage under other Codex homes.
+{{/claude,codex}}
+{{#grok}}
+   where exposed. Identify excluded or partially observed sessions.
+{{/grok}}
 
 ## Command: `closeout` — End-of-Execution Report
 
@@ -127,11 +138,11 @@ current-session lookup; do not load the analytics reference for a closeout.
 2. **Elapsed** — wall time from the turn's `task_started` event to the latest
    event/report clock. Session-only timestamps must be labelled session time.
 {{/codex}}
-{{#claude}}
+{{#claude,grok}}
 2. **Elapsed** — current user message timestamp to the latest transcript/hook
    event only when they unambiguously bound the current turn. Label session-only
    duration as session time; without reliable boundaries use `not exposed`.
-{{/claude}}
+{{/claude,grok}}
 3. **Tokens** — input, cached-input subset, output, reasoning-output subset,
    total when exposed; source tier and timestamp/coverage. State that the final
    response is excluded from a pre-final counter. Label estimates explicitly.

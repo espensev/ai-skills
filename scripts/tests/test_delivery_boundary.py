@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class DeliveryBoundary(unittest.TestCase):
     def test_provider_guides_require_path_and_hunk_checks(self):
-        for provider in ("claude", "codex"):
+        for provider in ("claude", "codex", "grok"):
             guide = (ROOT / f"{provider}-skills/skills/land/SKILL.md").read_text(encoding="utf-8")
             self.assertIn("git --literal-pathspecs commit --only", guide)
             self.assertIn("mixed ownership", guide)

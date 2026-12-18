@@ -19,11 +19,20 @@ delivery and measured usage reporting. Each package's
 
 ## Grok skills
 
-Add portable skills under [`grok-skills/skills/`](grok-skills/skills/) as
-`<name>/SKILL.md` with YAML `name` and `description` fields. Kimi Code and
-Z.ai through Claude Code can reuse the same files if the instructions avoid
-Grok-specific tools. Install or link each skill in the client's skill directory.
-The package installer and exporter skip this source directory.
+[Grok skills](grok-skills/skills/) are generated from the shared sources.
+Copy each selected skill directory, including its support files, into the
+`skills` directory under the active `GROK_HOME`. Check for local changes
+before replacing a skill. Confirm the selected files with PowerShell.
+
+```powershell
+(grok inspect --json | ConvertFrom-Json).skills |
+    Select-Object name, @{Name='Path'; Expression={ $_.source.path }}
+```
+
+Kimi Code and Z.ai through Claude Code can reuse portable instructions.
+Check for client-specific commands and local dependencies first. For example,
+`verify` requires DevHome. The release installer and exporter still target
+Claude and Codex only.
 
 ## Quick Start
 
@@ -259,23 +268,22 @@ ready and applies the `portable-runtime` strategy to Claude and Codex.
 ```
 codex-skills/       Codex package — skills, contracts, Python runtime
 claude-skills/      Claude package — skills, contracts, Python runtime
-skills-src/         Single-source canon for shared skills (generated into both packages)
+grok-skills/        Grok skills for direct installation
+skills-src/         Shared sources for Claude, Codex and Grok
 scripts/            Export automation and cross-provider wanted-state observer
 docs/               Release notes and readiness tracking
 ```
 
 Shared skills are single-sourced. Every skill listed under `generated_skills` in
 `skills-src/manifest.json` is authored once in `skills-src/<skill>/SKILL.src.md`
-and regenerated into both provider packages by
-`scripts/Build-ProviderSkillPackages.ps1`; the generated `SKILL.md` files remain
-committed build outputs. Provider differences live in explicit `{{#claude}}` /
-`{{#codex}}` conditional blocks and `{{token}}` substitutions inside the canon,
-so parity for those pairs is enforced by the generator rather than by authoring
-discipline — `Build-ProviderSkillPackages.ps1 -Check` byte-verifies both copies
-in the release gate. Support files ship verbatim from
-`skills-src/<skill>/files/` (both providers) or
-`skills-src/<skill>/files-claude/` and `skills-src/<skill>/files-codex/` (one
-provider). The provider-owned shared skills are listed in
+and regenerated for Claude, Codex and Grok by
+`scripts/Build-ProviderSkillPackages.ps1`. Commit the generated files.
+Use conditional blocks such as `{{#grok}}` … `{{/grok}}` or
+`{{#claude,grok}}` … `{{/claude,grok}}` and `{{token}}` substitutions for
+provider differences. Put shared support files in `skills-src/<skill>/files/`
+and provider-specific files in `skills-src/<skill>/files-<provider>/`.
+`Build-ProviderSkillPackages.ps1 -Check` verifies all three outputs byte for
+byte. The provider-owned shared skills are listed in
 `provider_owned_shared_skills` and each has a reason in
 `declared_provider_forks`: `telemetry-live-ops` is a machine-local
 whole-document fork. Every shared pair that is neither

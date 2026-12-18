@@ -27,7 +27,7 @@ function Get-DescriptionLines {
     param ([string]$Text)
 
     # Returns every description: line in the leading frontmatter block, tagged
-    # with the conditional scope it sits in (shared / claude / codex). Scope is
+    # with the conditional scope it sits in (shared or a provider list). Scope is
     # only ever non-shared in a skills-src canon file.
     $Found = @()
     $Block = "shared"
@@ -46,11 +46,11 @@ function Get-DescriptionLines {
         if (-not $InFrontmatter) {
             continue
         }
-        if ($Line -match '^\{\{#(claude|codex)\}\}$') {
+        if ($Line -match '^\{\{#((?:claude|codex|grok)(?:,(?:claude|codex|grok))*)\}\}$') {
             $Block = $Matches[1]
             continue
         }
-        if ($Line -match '^\{\{/(claude|codex)\}\}$') {
+        if ($Line -match '^\{\{/((?:claude|codex|grok)(?:,(?:claude|codex|grok))*)\}\}$') {
             $Block = "shared"
             continue
         }
@@ -213,8 +213,8 @@ foreach ($Group in ($Records | Group-Object Skill | Where-Object { $_.Count -gt 
         }
 
         $SrcDescriptions = @(Get-DescriptionLines -Text (Get-Content -Raw $SrcPath))
-        foreach ($Provider in @("claude", "codex")) {
-            $Applicable = @($SrcDescriptions | Where-Object { $_.Scope -eq "shared" -or $_.Scope -eq $Provider })
+        foreach ($Provider in @("claude", "codex", "grok")) {
+            $Applicable = @($SrcDescriptions | Where-Object { $_.Scope -eq "shared" -or ($_.Scope -split ',') -contains $Provider })
             if ($Applicable.Count -ne 1) {
                 $Findings += "$Skill`: canon defines $($Applicable.Count) description: lines for $Provider (expected exactly 1) in skills-src/$Skill/SKILL.src.md"
             }
@@ -222,8 +222,8 @@ foreach ($Group in ($Records | Group-Object Skill | Where-Object { $_.Count -gt 
 
         if ($DescriptionCount -gt 1) {
             foreach ($Provider in @("claude", "codex")) {
-                $Applicable = @($SrcDescriptions | Where-Object { $_.Scope -eq "shared" -or $_.Scope -eq $Provider })
-                if ($Applicable.Count -eq 1 -and $Applicable[0].Scope -ne $Provider) {
+                $Applicable = @($SrcDescriptions | Where-Object { $_.Scope -eq "shared" -or ($_.Scope -split ',') -contains $Provider })
+                if ($Applicable.Count -eq 1 -and ($Applicable[0].Scope -split ',') -notcontains $Provider) {
                     $Findings += "$Skill`: claude and codex descriptions diverge, but the $Provider description is not declared in a {{#$Provider}} conditional block (skills-src/$Skill/SKILL.src.md line $($Applicable[0].Line)). Undeclared description divergence."
                 }
             }

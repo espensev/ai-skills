@@ -1,6 +1,11 @@
 ---
 name: skill-authoring
+{{#claude,codex}}
 description: "Use when revising or creating SKILL.md, tuning selection or packaging skills for Codex and Claude. Do not use for plugin or product implementation."
+{{/claude,codex}}
+{{#grok}}
+description: "Use when creating or revising SKILL.md, tuning skill selection or checking Grok skill discovery. Do not use for plugin or product implementation."
+{{/grok}}
 {{#claude}}
 argument-hint: "<new|revise|audit> <skill-name>"
 user-invocable: true
@@ -15,7 +20,12 @@ Check the package manifest and generator before editing an exported copy.
 In Ai-Skills, edit `skills-src/<skill>/SKILL.src.md` for entries listed in
 `skills-src/manifest.json` under `generated_skills`. In that
 checkout only, run `Build-ProviderSkillPackages.ps1` from the repository's
+{{#claude,codex}}
 `scripts` directory and repeat with `-Check`. Review both generated packages.
+{{/claude,codex}}
+{{#grok}}
+`scripts` directory and repeat with `-Check`. Review all generated outputs.
+{{/grok}}
 Edit provider-owned skills in their package.
 Leave installed copies and installation policy unchanged unless requested.
 
@@ -30,9 +40,9 @@ Leave installed copies and installation policy unchanged unless requested.
 - The Markdown body loads only after Claude selects the skill or the user
   invokes it directly.
 {{/claude}}
-{{#codex}}
+{{#codex,grok}}
 - The Markdown body loads only after the agent selects the skill.
-{{/codex}}
+{{/codex,grok}}
 - Put long examples, API notes, templates, and scripts in supporting files
   such as `references/`, `assets/`, or `scripts/`, and point to them from the
   body.
@@ -48,6 +58,12 @@ Leave installed copies and installation policy unchanged unless requested.
   not rewrite that runtime path casually.
 {{/codex}}
 
+{{#grok}}
+- Check the project `.grok/skills/` directory and the active `GROK_HOME`
+  skills directory. Use `grok inspect --json` and select only the matching
+  skill's name and source path to verify which copy wins. Test the
+  `/<skill-name>` command separately from automatic selection.
+{{/grok}}
 ## Workflow
 
 1. Find the existing owner. Revise its instructions or remove obsolete rules
@@ -103,6 +119,7 @@ Leave installed copies and installation policy unchanged unless requested.
 - When a skill has subcommands, state how an ordinary request maps to them.
   A request to do work must map to the command that does the work, never to
   an inspection-only default such as a saved snapshot.
+{{#claude,codex}}
 - Keep ordinary development skills available for automatic selection. For
   Claude, omit `disable-model-invocation: true`; for Codex, do not set
   `policy.allow_implicit_invocation: false` in `agents/openai.yaml`.
@@ -110,6 +127,11 @@ Leave installed copies and installation policy unchanged unless requested.
   inside a small budget (Claude about one percent of the context window,
   Codex about two percent). Above it, descriptions are shortened or dropped
   without an error, so keep descriptions short and disable unused skills.
+{{/claude,codex}}
+{{#grok}}
+- Keep descriptions short and distinctive so Grok can distinguish similar
+  skills when selecting a workflow automatically.
+{{/grok}}
 - Check the installed copy and provider settings as well as source metadata.
   A disabled skill cannot be repaired by rewriting its description. Preserve
   duplicate-copy disables and unrelated operator choices when enabling one.
@@ -136,10 +158,10 @@ Leave installed copies and installation policy unchanged unless requested.
   select on its own carries no grant; pre-approve through permission settings
   instead. Reserve narrow grants for explicit-only skills.
 {{/claude}}
-{{#codex}}
+{{#codex,grok}}
 - Do not grant tool permissions by default; add provider-specific tool
   frontmatter only when the skill genuinely needs it.
-{{/codex}}
+{{/codex,grok}}
 - Treat runtime path changes as API changes. Update tests, package docs, and
   installation docs together.
 - Do not mention unavailable local tools as required dependencies.

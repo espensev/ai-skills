@@ -15,19 +15,20 @@ if (-not (Test-Path $ManifestPath)) {
 }
 
 # Token vocabulary substituted into generated SKILL.md files.
-# Each token maps to @(claude value, codex value). Values use [char] codes for
+# Model tiers have no Grok mapping. Keep them inside provider blocks.
+# Tokens map to @(claude, codex, grok). Values use [char] codes for
 # non-ASCII glyphs so the vocabulary stays visible in ASCII-only diffs.
 $TokenValues = [ordered]@{
-    "{{cmd}}"            = @("/", "$")
-    "{{ctx}}"            = @("CLAUDE.md", "AGENTS.md")
-    "{{ctx-other}}"      = @("AGENTS.md", "CLAUDE.md")
-    "{{Provider}}"       = @("Claude", "Codex")
-    "{{Provider-other}}" = @("Codex", "Claude")
-    "{{provider-lc}}"    = @("claude", "codex")
-    "{{wt}}"             = @(".claude/worktrees", ".worktrees")
-    "{{dash}}"           = @(([string][char]0x2014), "-")
-    "{{arrow}}"          = @(([string][char]0x2192), "->")
-    "{{bidir}}"          = @(([string][char]0x2194), "<->")
+    "{{cmd}}"            = @("/", "$", "/")
+    "{{ctx}}"            = @("CLAUDE.md", "AGENTS.md", "AGENTS.md")
+    "{{ctx-other}}"      = @("AGENTS.md", "CLAUDE.md", "GROK.md")
+    "{{Provider}}"       = @("Claude", "Codex", "Grok")
+    "{{Provider-other}}" = @("Codex", "Claude", "Claude")
+    "{{provider-lc}}"    = @("claude", "codex", "grok")
+    "{{wt}}"             = @(".claude/worktrees", ".worktrees", ".worktrees")
+    "{{dash}}"           = @(([string][char]0x2014), "-", "-")
+    "{{arrow}}"          = @(([string][char]0x2192), "->", "->")
+    "{{bidir}}"          = @(([string][char]0x2194), "<->", "<->")
     "{{Model-low}}"      = @("Haiku", "Mini")
     "{{Model-mid}}"      = @("Sonnet", "Standard")
     "{{Model-high}}"     = @("Opus", "Max")
@@ -44,25 +45,25 @@ function Expand-SkillSource {
         [int]$ProviderIndex
     )
 
-    # Pass 1: resolve {{#claude}} / {{#codex}} line-scoped conditional blocks.
+    # A conditional names one or more providers, for example {{#claude,grok}}.
     $OutputLines = New-Object System.Collections.Generic.List[string]
     $OpenBlock = $null
     foreach ($Line in $SourceText.Split("`n")) {
-        if ($Line -match '^\{\{#(claude|codex)\}\}$') {
+        if ($Line -match '^\{\{#((?:claude|codex|grok)(?:,(?:claude|codex|grok))*)\}\}$') {
             if ($null -ne $OpenBlock) {
                 throw "$SkillName`: nested conditional block is not supported"
             }
             $OpenBlock = $Matches[1]
             continue
         }
-        if ($Line -match '^\{\{/(claude|codex)\}\}$') {
+        if ($Line -match '^\{\{/((?:claude|codex|grok)(?:,(?:claude|codex|grok))*)\}\}$') {
             if ($OpenBlock -ne $Matches[1]) {
                 throw "$SkillName`: unbalanced conditional block close: $Line"
             }
             $OpenBlock = $null
             continue
         }
-        if ($null -eq $OpenBlock -or $OpenBlock -eq $ProviderName) {
+        if ($null -eq $OpenBlock -or ($OpenBlock -split ',') -contains $ProviderName) {
             $OutputLines.Add($Line)
         }
     }
@@ -73,7 +74,12 @@ function Expand-SkillSource {
     # Pass 2: ordinal, case-sensitive token substitution.
     $Text = $OutputLines -join "`n"
     foreach ($Token in $TokenValues.Keys) {
-        $Text = $Text.Replace($Token, $TokenValues[$Token][$ProviderIndex])
+        if ($Text.Contains($Token)) {
+            if ($ProviderIndex -ge $TokenValues[$Token].Count) {
+                throw "$SkillName needs a $ProviderName mapping for $Token"
+            }
+            $Text = $Text.Replace($Token, $TokenValues[$Token][$ProviderIndex])
+        }
     }
     if ($Text.Contains("{{") -or $Text.Contains("}}")) {
         throw "$SkillName`: unexpanded token remains in generated $ProviderName output"
@@ -125,7 +131,8 @@ if ($Overlap.Count -gt 0) {
 
 $Providers = @(
     [pscustomobject]@{ Name = "claude"; Index = 0; PackageRoot = Join-Path $RepoRoot "claude-skills" },
-    [pscustomobject]@{ Name = "codex";  Index = 1; PackageRoot = Join-Path $RepoRoot "codex-skills" }
+    [pscustomobject]@{ Name = "codex";  Index = 1; PackageRoot = Join-Path $RepoRoot "codex-skills" },
+    [pscustomobject]@{ Name = "grok";   Index = 2; PackageRoot = Join-Path $RepoRoot "grok-skills" }
 )
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $StaleFiles = @()
@@ -147,7 +154,7 @@ foreach ($Skill in $GeneratedSkills) {
     $PlannedFiles = @()
     foreach ($Provider in $Providers) {
         $TargetDir = Join-Path $Provider.PackageRoot "skills\$Skill"
-        if (-not (Test-Path $TargetDir)) {
+        if ($Check -and -not (Test-Path $TargetDir)) {
             throw "Generated skill has no $($Provider.Name) package directory: $TargetDir"
         }
         $Expanded = Expand-SkillSource -SkillName $Skill -SourceText $SourceText `
@@ -158,7 +165,7 @@ foreach ($Skill in $GeneratedSkills) {
         }
     }
 
-    # files/ ships verbatim to both providers; files-claude/ and files-codex/
+    # files/ ships verbatim to all providers. Provider-specific files-<name>/ trees
     # ship verbatim to that provider only (a support file one provider has no
     # runtime for, e.g. a Claude-only tool reference).
     $FilesDir = Join-Path $SkillSourceDir "files"
@@ -192,13 +199,14 @@ foreach ($Skill in $GeneratedSkills) {
     # Orphan detection: ANY file in a generated skill's package dir that the
     # build does not plan is drift - a hand-added doc, a stray script, a
     # leftover data file. The exception is a file the skill legitimately
-    # declares as a support file (skills-src/<skill>/files/, files-claude/, or
+    # declares as a support file (skills-src/<skill>/files/, files-claude/, files-grok/, or
     # files-codex/), which the loops above already added to $PlannedFiles and
     # which therefore is not an orphan. Restricting this to *.md let an
     # unplanned .py or .json sit inside a generated package and still pass.
     $PlannedPaths = @($PlannedFiles | ForEach-Object { [System.IO.Path]::GetFullPath($_.TargetPath) })
     foreach ($Provider in $Providers) {
         $TargetDir = Join-Path $Provider.PackageRoot "skills\$Skill"
+        if (-not (Test-Path $TargetDir)) { continue }
         foreach ($ExistingFile in @(Get-ChildItem -LiteralPath $TargetDir -Recurse -File)) {
             if ($PlannedPaths -notcontains [System.IO.Path]::GetFullPath($ExistingFile.FullName)) {
                 $OrphanFiles += Get-PortableRelativePath -BasePath $RepoRoot -TargetPath $ExistingFile.FullName
@@ -230,7 +238,7 @@ if ($Check) {
         $Problems += "Provider skill packages are stale relative to skills-src. Run scripts/Build-ProviderSkillPackages.ps1. Differing files:`n" + ($StaleFiles -join "`n")
     }
     if ($OrphanFiles.Count -gt 0) {
-        $Problems += "Unplanned files found inside generated skill package directories (remove them, or declare them as support files under skills-src/<skill>/files, files-claude, or files-codex):`n" + ($OrphanFiles -join "`n")
+        $Problems += "Unplanned files found inside generated skill package directories (remove them, or declare them as support files under skills-src/<skill>/files, files-claude, files-grok, or files-codex):`n" + ($OrphanFiles -join "`n")
     }
     if ($Problems.Count -gt 0) {
         # Plain output + exit 1 (no Write-Error): under ErrorActionPreference

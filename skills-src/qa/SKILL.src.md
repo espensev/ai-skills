@@ -253,7 +253,12 @@ Generate targeted regression tests for specific changed files.
    - Use descriptive test names: `test_<function>_<scenario>`
    - Keep tests deterministic — no network calls, no real DB
 
+{{#claude,codex}}
 4. **Write tests** to the appropriate test file using the Edit tool.
+{{/claude,codex}}
+{{#grok}}
+4. **Write tests** in the appropriate test file using the available editor.
+{{/grok}}
    - If a test file exists for the module, add to it
    - If no test file exists, create one following the project's naming convention
      (`tests/test_<module>.py` for pytest; `<Module>Tests.cs` for dotnet/xUnit;

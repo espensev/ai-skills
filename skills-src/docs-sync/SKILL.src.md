@@ -49,9 +49,9 @@ and inspect key claims in other root Markdown files and `docs/**/*.md`.
 {{#claude}}
 Use Glob for file inventory and Grep to locate claims.
 {{/claude}}
-{{#codex}}
+{{#codex,grok}}
 Use `rg --files` and `rg -n` or direct file checks to locate claims.
-{{/codex}}
+{{/codex,grok}}
 
 ## Verify claims in context
 

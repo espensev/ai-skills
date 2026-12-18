@@ -299,8 +299,9 @@ times, the builder 15, the critic 6, the fixer 3 and QA once.
      `check_for_update_on_startup = false` in the main home, which that
      home had lost. Codex 0.178.0 loads all four, and rejects a wrong type
      for the key by name.
-   - No Codex child has run under the default yet, so its effect on a
-     rollout is not observed.
+   - Observed minutes after the sync: a `CODEX_HOME` parent at `ultra`
+     spawned three `worker` children, naming no model and no effort. All
+     three ran at `high`. The account homes had no new child yet.
    - Two costs. A spawn that names a cheap model but no effort used that
      model's own default, often `low` or `medium`, and now runs at `high`.
      A parent at `low` or `medium` now gets `high` children.

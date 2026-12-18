@@ -13,7 +13,10 @@ or `reasoning_effort`, so the parent decides for each launch. A `model` or
 `model_reasoning_effort` in an agent file would override the spawn, so the
 generator writes neither. A cost-careful default belongs in
 `[agents] default_subagent_model` or `default_subagent_reasoning_effort` in
-the Codex config, which an explicit spawn value overrides.
+the Codex config, which an explicit spawn value overrides. On a DevHome
+machine, DevHome's `provider-config` sets `default_subagent_reasoning_effort`
+to `high` in every Codex home, so a worker whose spawn names no effort runs
+at `high`.
 
 ## Generate and check
 

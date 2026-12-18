@@ -5,8 +5,9 @@ agents and the Claude skills did in recorded sessions. It follows the
 [same-day evidence review](review-2026-12-18-skills-agents.md), which covered
 the scorers and fixtures. Two source changes came out of it at first. The
 expert-team changes followed the same day, once the owner approved them,
-and so did the `verify` rename, the generated Codex agents and the model
-defaults. The rest is open.
+and so did the `verify` rename, the generated Codex agents, the model
+defaults, the Codex effort default and the `alt` agent refresh. The rest
+is open.
 
 ## What changed in source
 
@@ -256,14 +257,17 @@ times, the builder 15, the critic 6, the fixer 3 and QA once.
      `inherit`, builder and critic ran nine times on Mythos in 30 days,
      about 3.9M output tokens. Of 63 QA and scout launches in that time, 51
      asked for Opus, 9 for Sonnet and 3 used the default. The launch tool
-     offers sonnet, opus, haiku and fable, so with these defaults a Mythos
-     lead can no longer run a builder or critic on Mythos.
+     offers sonnet, opus, haiku and fable, so a Mythos lead cannot name
+     Mythos on a launch. The owner wants the lead strongly encouraged to use
+     other models and never blocked. The defaults are that encouragement. The
+     way to the lead's own model stays open: a fork, or a general-purpose
+     launch with the role's brief. The agent README says so.
    - Codex: a `model` or `model_reasoning_effort` in an agent file
      overrides the parent's spawn, so the generated files carry neither. A
      worker inherits the parent's model and effort unless the spawn names
      them. Parents named a model on 222 of 947 spawns across the four Codex
      homes in 30 days. Children with no role, `explorer` and `worker` mostly
-     ran at the parent's `ultra`. No cost-careful Codex default is set yet;
+     ran at the parent's `ultra`. The cost-careful default is now set;
      see decision 7.
    - Grok: its config runs sessions on `grok-4.7-build-fast` at `xhigh` and
      passes the model to subagents. All 237 recorded children ran on that
@@ -283,13 +287,30 @@ times, the builder 15, the critic 6, the fixer 3 and QA once.
    has used the new text.
 6. Rerun this measurement after the crew has runs on the current text.
    Provider CLI trials remain opt-in.
-7. Decide whether to set `[agents] default_subagent_reasoning_effort` in each
-   Codex home's config. An explicit spawn value overrides it, so the parent
-   keeps the choice. The docs imply it would also apply when a spawn names a
-   model but no effort. Those spawns now run at that model's own default.
-   DevHome's Codex launcher already passes `-c model_reasoning_effort` for
-   each session, so it is the likely place to pass the subagent default too.
-8. The `alt` Claude home under `claude-accounts` has its own six agent
-   files, dated 2026-09-25 to 2026-11-22, and all differ from this
-   repository. It ran 1,217 transcripts in 30 days. Decide whether to install
-   the current definitions there.
+7. Done on 2026-12-18 with the owner's go. Every Codex home's `config.toml`
+   now sets `agents.default_subagent_reasoning_effort = "high"`. A worker
+   whose spawn names no effort runs at `high`. An effort named on the spawn
+   still wins, so the parent keeps the choice.
+   - DevHome's `provider-config` owns the setting, not the launcher. The
+     launcher reaches only sessions started through it, and Codex marks `-c`
+     overrides as deprecated. `Sync-ProviderConfig.ps1` owned top-level TOML
+     keys only, so DevHome PR 319 extended it to a key one table deep.
+   - The sync added one line to each of the four configs. It also restored
+     `check_for_update_on_startup = false` in the main home, which that
+     home had lost. Codex 0.178.0 loads all four, and rejects a wrong type
+     for the key by name.
+   - No Codex child has run under the default yet, so its effect on a
+     rollout is not observed.
+   - Two costs. A spawn that names a cheap model but no effort used that
+     model's own default, often `low` or `medium`, and now runs at `high`.
+     A parent at `low` or `medium` now gets `high` children.
+   - DevHome's Codex config drift check already reported drift before this
+     change, mostly security-class keys in the main home. Its baseline was
+     left alone.
+8. Done on 2026-12-18 with the owner's go. The `alt` Claude home under
+   `claude-accounts` had six agent files dated 2026-09-25 to 2026-11-22. Each
+   matched an old committed version, so none carried local edits. They were
+   replaced with the current definitions after a backup into that home's
+   `backups` folder, and `compare_claude_agents.py` reports all six as
+   matching. That home ran 1,217 transcripts in 30 days. A session was live
+   there at the time and keeps the agents it started with.

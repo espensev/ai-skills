@@ -42,6 +42,13 @@ use opus, and the evidence roles use sonnet. None uses `inherit`, so a lead
 on a costlier model does not pass that cost to its workers by default.
 Verdicts return to the lead, which decides.
 
+The defaults steer the lead to a cheaper model. They do not stop it using
+its own. The launch tool offers only sonnet, opus, haiku and fable, so a
+lead on another model cannot name that model on a launch. That lead forks
+itself or launches the general-purpose agent with the role's brief. A fork
+always runs on the lead's model. A general-purpose launch does too, unless
+a default subagent model is configured.
+
 Grok lists these agents too. Its spawn tool takes no model, so it runs them
 on its own worker model.
 

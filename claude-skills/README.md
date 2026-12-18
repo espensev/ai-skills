@@ -47,7 +47,7 @@ vendor into their own `.claude/skills` runtime tree.
 | Review | `/review` | Review branch, staged, or working-tree diffs against standards, specs, and regression risk |
 | Usage Stats | `/usage-stats` | Analyze token/cost/budget usage, session/tool activity, and agent performance, preferring measured telemetry data when available |
 | Memory Management | `/memory-management` | Govern auto-memory: typed write schema, locality routing, index budget, and audits |
-| Deep Audit | `/deep-audit` | Run evidence-first, resumable runtime-efficiency audits while keeping product code read-only by default |
+| Deep Audit | `/deep-audit` | Trace runtime costs and lifecycle, reconcile conflicting evidence and resume the next actionable decision. Keep the entire skill directory together for mode selection. |
 | Skill Authoring | `/skill-authoring` | Create and revise Agent Skills with focused discovery metadata, progressive disclosure, and package wiring |
 
 `verify` remains a source-only DevHome shell recipe, generated from the same

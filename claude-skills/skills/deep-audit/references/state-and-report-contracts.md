@@ -1,7 +1,8 @@
 # Deep Audit State and Report Contracts
 
-Use repository-local state only when authorized. The default layout supports
-multiple concurrent audits without collisions:
+Use repository-local state only when authorized. Otherwise return the same
+decisions, evidence and next step in the response. Each audit has its own
+slug and a single writer. These files are created as needed.
 
 ```text
 .audit/deep-audit/<audit-slug>/
@@ -51,6 +52,36 @@ sibling record file; it is not `STATE.md`-only. The file-specific templates belo
 start after this required block. Before handoff, verify that every persisted state
 file begins with `Schema: deep-audit/v1`.
 
+## Consistent updates and recovery
+
+The detailed record for each ID owns its current decision. Link it to parent
+IDs and the evidence it depends on. The queue, index, handoff and report
+are derived views. Mark prior decisions as superseded and retain the history.
+If interrupted, recover from the latest complete, supported detail. A newer
+timestamp alone cannot resolve conflicting evidence.
+
+Keep a compact work index in `STATE.md`. Include open and blocked items,
+pending decisions after trace, stale dependencies and the highest allocated
+ID per namespace, including closed records. Keep evidence references stable.
+Write affected details first, reconcile every affected view, then update the
+index and handoff last. Record the set and content fingerprints of sibling
+record files there, excluding `STATE.md` itself. Check the index against
+record IDs and current decision fields using a compact search. Never treat
+an update in progress as complete. If another writer intervenes, stop and
+reconcile before allocating IDs or writing again.
+
+On resume verify identity, current authority, revision, dirty paths, workload,
+runtime, sibling inventory and fingerprints. With an intact checkpoint, load
+the index and relevant details, evidence, blockers and dependents. Recheck
+the actual evidence behind the selected action. Avoid reloading unrelated
+history into context. If the index or fingerprints are missing, unverifiable,
+inconsistent or stale, scan all records, including historical and rejected
+entries, and rebuild the index before relying on it. This also applies to
+older v1 audits. Preserve unaffected decisions. Allocate above the verified
+maximum in each namespace, never from row counts. If records are missing
+or no trustworthy maximum can be established, use provisional labels and
+report the gap. Do not run fingerprint commands outside current authority.
+
 ## `STATE.md`
 
 ```markdown
@@ -62,6 +93,16 @@ file begins with `Schema: deep-audit/v1`.
 - Reason:
 - Current mode:
 - Exact next mode:
+
+## Work index
+
+| Priority | ID | Detail and dependencies | Decision | Pending mode and target | Blocker and wake condition |
+|---|---|---|---|---|---|
+
+- Highest allocated IDs per namespace:
+- Sibling files and content fingerprints:
+- Evidence IDs, locators and revision or capture identity:
+- Predictions, alternatives and outcome:
 
 ## Revision drift
 
@@ -103,6 +144,8 @@ file begins with `Schema: deep-audit/v1`.
 
 ### D-### - Short title
 
+- Current decision, related IDs and pending mode:
+- Blocker, last check and condition for resuming:
 - Location:
 - Runtime entry or suspected path:
 - FACT evidence:
@@ -271,8 +314,10 @@ Exact next mode:
 
 ## Report Contract
 
-Write `REPORT.md` only on explicit `report` or when the requested audit scope is
-complete. Lead with findings rather than process narration.
+Create `REPORT.md` only with state-write authority and either an explicit
+`report` request or completed scope. Correct existing current claims whenever
+they change. Lead with findings. If none survive, say so and explain the
+coverage, preserved safeguards and remaining gaps.
 
 ```markdown
 # Final Deep Audit Report
@@ -350,16 +395,21 @@ objective validation.
 A final report requires:
 
 - current revision and source/runtime boundary revalidated
-- frozen scope and major runtime roots represented in `COVERAGE.md`
+- frozen scope and major runtime roots represented in `COVERAGE.md` or
+  equivalent response-only coverage
 - high-frequency and high-cardinality entry points identified
 - applicable timers, workers, queues, handlers, callbacks, render/update loops,
   and external I/O boundaries inspected
-- P0/P1 discoveries audited, measured, rejected, or explicitly blocked
+- P0/P1 discoveries resolved or explicitly blocked on measurement, with
+  the missing observation, reason and condition for resuming recorded
 - Critical/High findings adversarially verified
 - important CPU, allocation, retained-memory, I/O, concurrency, failure, retry,
   cancellation, and shutdown paths inspected
 - facts separated from inferences, hypotheses, and measurements
 - rejected hypotheses and preserve-worthy implementation recorded
+- open disagreements and superseded claims excluded from the ranking
+- each ranked claim still supported by current evidence, with affected
+  verification, measurement and summary records reconciled
 - remaining gaps explicit
 
 If any condition is unmet, publish an interim report and list the exact work

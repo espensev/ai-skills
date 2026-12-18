@@ -1,4 +1,4 @@
-# Depth Test - Find the Upstream Multiplier
+# Depth Test - How Much Work Does Overlap Cause?
 
 Use this example to check whether an auditor stops at a local inefficiency.
 
@@ -21,37 +21,48 @@ private async Task RefreshAsync(CancellationToken cancellationToken)
 }
 ```
 
-A surface review says to move the read outside the loop, deserialize once, use
-a dictionary, or parallelize requests. A deep audit first asks whether the
-500 ms callback can overlap and amplify every operation in the method.
+## Discovery
 
-An acceptable discovery records the timer registration and path, but keeps
-these facts unresolved until inspected or measured:
+The timer requests a 500 ms period. Each loop iteration reads and parses rules
+before awaiting a send. Trace the concrete timer, its registration and any
+overlap guard through the lifetime of the asynchronous refresh. A callback
+can return while the refresh is still active. Check actual start intervals,
+normal and maximum ID counts, retries, batching and rate limits. Keep overlap
+and impact open pending evidence. The next step is `trace RefreshAsync`.
 
-- concrete timer callback overlap semantics
-- normal and maximum active-ID count
-- request latency distribution and rate limits
-- another overlap guard, deduplication layer, or downstream batching
-- exception observation, cancellation, disposal, and awaited shutdown
-- whether each tick represents required distinct state
+## Worked hypothesis for a later pass
 
-Only if evidence establishes, for example, that callbacks overlap, no guard
-exists, the ID count is about 100, and requests take about 20 ms serially may an
-auditor form this supported model:
+Assume exactly one admitted start every 500 ms, 100 IDs per pass and one
+successful send per ID. Assume each serial iteration takes exactly 20 ms
+including file, parse and send time, with no other overhead or slowdown.
+Count finishes before simultaneous starts. After warmup the
+[cost model](../references/cost-model.md) gives these predictions.
 
 ```text
-starts per second = 2
-minimum pass duration ~= active IDs x per-request latency
-active passes ~= pass duration / timer period
-per-second operations ~= starts per second x active IDs
+100 IDs/pass x 0.020 s/ID = 2 s/pass
+2 starts/s x 2 s/pass     = 4 active passes
+2 starts/s x 100 IDs/pass x 1 send/ID = 200 sends/s
 ```
 
-The recommendation must then choose an explicit freshness policy: skip missed
-ticks, coalesce into one pending refresh, or preserve each tick. It must account
-for idempotency, rate limits, cancellation, and awaited shutdown. Measurement
-should capture starts/completions, duration percentiles, active passes, file
-reads, requests, queueing, and shutdown time.
+Multiplying by four again predicts 800 sends/s and counts overlap twice.
+If 20 ms measures only the send, the pass may run longer. With the same
+admission rate and 4 ms total per ID, passes finish in 400 ms without
+overlap and still generate 200 sends/s in steady state.
 
-The lesson is the gate: the file read is a local inefficiency; timer overlap may
-be the upstream multiplier. Inspect the multiplier before optimizing the
-symptom, and actively search for evidence that invalidates the model.
+## Try to disprove it
+
+- Compare refresh start and terminal timestamps by pass ID. A guard that
+  skips ticks while busy would cap occupancy at one. If one worker queues
+  every tick and takes 2 s per pass, the backlog grows by an average of
+  `2 - 0.5 = 1.5` passes/s until demand falls or a limit intervenes.
+- Compare logical sends with wire attempts and retry outcomes. A rising
+  attempt count per send points to retries. If reads and parsing dominate
+  CPU even without overlap, investigate repeated rule loading separately.
+- Establish what each tick must deliver. If every ID needs a distinct update
+  each tick, all 200 sends/s may be required. If one consistent rules snapshot
+  per pass suffices, 200 reads/s could fall to 2, saving 198 reads/s while
+  preserving all sends. Reject that change if mid-pass updates must be seen.
+
+Before proposing skipped or coalesced ticks, verify freshness, ordering and
+idempotency. Check exception observation, cancellation, disposal and awaited
+shutdown for every admitted refresh.

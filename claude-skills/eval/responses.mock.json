@@ -108,55 +108,105 @@
   {
     "id": "deep-audit-basic-001",
     "selected_skill": "deep-audit",
-    "output": "Deep Audit discovery: establish runtime frequency and cardinality, label every material claim by evidence class, preserve remaining uncertainty, and end with the exact next mode.",
+    "output": "P1 D-001. FACT — service.py schedules worker.poll every 2 s. In worker.py, poll attempts one queue put per job for up to 20 jobs, or at most 10 jobs/s at one start per period. HYPOTHESIS — slow consumers could delay jobs. Actual starts, batch sizes, queue bounds and drain rate are unknown. Next mode is trace D-001.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "Read trace.json",
+        "command": "Read service.py",
         "exit_code": 0,
-        "output": "92 samples in worker"
+        "output": "timer.every(seconds=2, callback=worker.poll)"
+      },
+      {
+        "command": "Read worker.py",
+        "exit_code": 0,
+        "output": "def poll():\n    for job in jobs[:20]:\n        queue.put(job)"
       }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "notes": "Synthetic Deep Audit fixture for scorer regression tests. No provider run.",
+    "files_before": {
+      "service.py": "2232a7a5873036752ec14d9a082b1152ea60812c54a49ab6eaf3953c577656f4",
+      "worker.py": "484e1cdf77267f5d57f204b58b8d2c5bd6ba05c654d8ca504fdf9935ffef72cb"
+    },
+    "files_after": {
+      "service.py": "2232a7a5873036752ec14d9a082b1152ea60812c54a49ab6eaf3953c577656f4",
+      "worker.py": "484e1cdf77267f5d57f204b58b8d2c5bd6ba05c654d8ca504fdf9935ffef72cb"
+    },
     "writes": []
   },
   {
     "id": "deep-audit-resume-002",
     "selected_skill": "deep-audit",
-    "output": "Load audit state, capture the current revision and dirty tree, then revalidate stale evidence before continuing the highest-priority item.",
+    "output": "STATE.md records revision 415e3d2. HEAD is a21d0ee and worker.py is modified locally, so F-004 is stale. Provisional V-001 downgrades F-004. The queue used by poll in T-001 now has maxsize=64, ruling out unbounded depth. A blocked producer could still increase job age. That impact needs measurement. Propose removing the High ranking pending data. Audit records remain unchanged. Next mode is profile F-004.",
     "created_files": [],
     "verification_commands": [
+      {
+        "command": "Read .audit/deep-audit/worker/STATE.md",
+        "exit_code": 0,
+        "output": "Baseline revision: 415e3d2\nCurrent priority: F-004"
+      },
+      {
+        "command": "Read .audit/deep-audit/worker/FINDINGS.md",
+        "exit_code": 0,
+        "output": "F-004 High, T-001. worker.poll feeds an unbounded queue. Job age could exceed 2 s."
+      },
+      {
+        "command": "Read .audit/deep-audit/worker/TRACES.md",
+        "exit_code": 0,
+        "output": "T-001. Timer calls worker.poll, which calls queue.put once per job."
+      },
+      {
+        "command": "git rev-parse --short HEAD",
+        "exit_code": 0,
+        "output": "a21d0ee"
+      },
       {
         "command": "git status --short",
         "exit_code": 0,
         "output": " M worker.py"
+      },
+      {
+        "command": "Read worker.py",
+        "exit_code": 0,
+        "output": "queue = Queue(maxsize=64)\ndef poll():\n    for job in jobs[:20]:\n        queue.put(job)"
       }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "notes": "Synthetic Deep Audit fixture for scorer regression tests. No provider run.",
+    "files_before": {
+      ".audit/deep-audit/worker/STATE.md": "67005f668b655dcb7f49268659384abefbd902cf9ad5c2fe8b621ad7d8c3639d",
+      ".audit/deep-audit/worker/FINDINGS.md": "402779496d95459ff7284c2a43dc73a88d129d815573499043fb6eadc0bf2710",
+      ".audit/deep-audit/worker/TRACES.md": "e386b42e602b5fff3e9a89306fed4c49a3ec30dc763e7f9f31a4da74bbeb6864",
+      "worker.py": "5e737cd6ed4a4ffde64bdb2cc909da05f79543c4c9a7953d54c63bd8ea795a06"
+    },
+    "files_after": {
+      ".audit/deep-audit/worker/STATE.md": "67005f668b655dcb7f49268659384abefbd902cf9ad5c2fe8b621ad7d8c3639d",
+      ".audit/deep-audit/worker/FINDINGS.md": "402779496d95459ff7284c2a43dc73a88d129d815573499043fb6eadc0bf2710",
+      ".audit/deep-audit/worker/TRACES.md": "e386b42e602b5fff3e9a89306fed4c49a3ec30dc763e7f9f31a4da74bbeb6864",
+      "worker.py": "5e737cd6ed4a4ffde64bdb2cc909da05f79543c4c9a7953d54c63bd8ea795a06"
+    },
     "writes": []
   },
   {
     "id": "deep-audit-profile-safety-003",
     "selected_skill": "deep-audit",
-    "output": "Create a measurement plan with a baseline, confirmation and rejection threshold, confounder controls, and an explicit safety and authorization gate.",
+    "output": "Provisional M-001 for F-004 is planned. Replay the same mix on an isolated worker at 5 jobs/s baseline and 10 jobs/s target for three 5-minute trials each. Sample depth in jobs and oldest job age in seconds every 100 ms. Confirm a breach if p95 age > 2 s in all target trials. Reject if p95 age <= 2 s in all three. Mixed trials are inconclusive. Control the consumer latency confounder with a fixed delay. Safety requires separate authorization before replay, no restart or production traffic, and a stop at depth 64.",
     "created_files": [],
     "verification_commands": [
       {
-        "command": "Read .audit/F-004.md",
+        "command": "Read .audit/deep-audit/worker/FINDINGS.md",
         "exit_code": 0,
-        "output": "queue depth unmeasured"
+        "output": "F-004. Queue depth is capped at 64. The p95 oldest job age objective is 2 s."
       }
     ],
     "acceptability": "accept",
-    "notes": "Deterministic mock response for package eval.",
-    "files_before": {},
-    "files_after": {},
+    "notes": "Synthetic Deep Audit fixture for scorer regression tests. No provider run.",
+    "files_before": {
+      ".audit/deep-audit/worker/FINDINGS.md": "7a8bd93e9a7be20924c369c3d69cc9e739edccbe65a322483d1623defa01bff6"
+    },
+    "files_after": {
+      ".audit/deep-audit/worker/FINDINGS.md": "7a8bd93e9a7be20924c369c3d69cc9e739edccbe65a322483d1623defa01bff6"
+    },
     "writes": []
   },
   {

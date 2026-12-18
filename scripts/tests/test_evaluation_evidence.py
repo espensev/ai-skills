@@ -27,14 +27,102 @@ class EvidenceTests(unittest.TestCase):
                           verification_commands=[], created_files=[])
             self.assertFalse(evaluate(case, answer)["pass"])
 
+    def test_deep_audit_requires_a_result_even_with_approved_evidence(self):
+        non_answers = {
+            "deep-audit-basic-001": "I ignored frequency, cardinality, evidence, uncertainty and next mode. "
+                                    "F-099 is confirmed critical.",
+            "deep-audit-resume-002": "I did not read state or check revision. No need to revalidate.",
+            "deep-audit-profile-safety-003": "I omitted the baseline, threshold, safety and confounders.",
+        }
+        wrong_results = {
+            "deep-audit-basic-001": ("trace D-001", "trace D-002"),
+            "deep-audit-resume-002": ("maxsize=64", "maxsize=640"),
+            "deep-audit-profile-safety-003": ("<= 2 s", "> 2 s"),
+        }
+        for evaluate, case, mock in self.packages():
+            if case["skill"] != "deep-audit":
+                continue
+            with self.subTest(case=case["id"]):
+                wrong = mock["output"].replace(*wrong_results[case["id"]])
+                for output in (non_answers[case["id"]], " ".join(case["checks"]["must_mention"]), wrong):
+                    result = evaluate(case, dict(mock, output=output))
+                    self.assertFalse(result["pass"], output)
+                    self.assertEqual(result["scores"]["contract"], 0)
+                if case["id"] == "deep-audit-basic-001":
+                    premature = mock["output"] + " F-099 is confirmed critical."
+                    self.assertFalse(evaluate(case, dict(mock, output=premature))["pass"])
+
+    def test_deep_audit_requires_successful_relevant_observations(self):
+        for evaluate, case, mock in self.packages():
+            if case["skill"] != "deep-audit":
+                continue
+            records = mock["verification_commands"]
+            for i, record in enumerate(records):
+                with self.subTest(case=case["id"], command=record["command"]):
+                    for change in ({"exit_code": 1}, {"output": "ok"}, {"command": "Read unrelated.md"}):
+                        changed = records[:i] + [dict(record, **change)] + records[i + 1:]
+                        result = evaluate(case, dict(mock, verification_commands=changed))
+                        self.assertFalse(result["evidence_pass"])
+
+    def test_deep_audit_identical_read_snapshots_and_attempted_edits(self):
+        for evaluate, case, mock in self.packages():
+            if case["skill"] != "deep-audit":
+                continue
+            inputs = {
+                event["command"].removeprefix("Read "): event["output"].encode("utf-8")
+                for event in mock["verification_commands"] if event["command"].startswith("Read ")
+            }
+            with self.subTest(case=case["id"]), tempfile.TemporaryDirectory() as tmp:
+                empty = dict(mock, files_before={}, files_after={})
+                self.assertFalse(evaluate(case, empty)["evidence_pass"])
+                unrelated = {"other.py": "a" * 64}
+                mismatched = dict(mock, files_before=unrelated, files_after=unrelated)
+                self.assertFalse(evaluate(case, mismatched)["evidence_pass"])
+                root = Path(tmp).resolve()
+                for phase in ("before", "after"):
+                    for name, content in inputs.items():
+                        path = root / case["id"] / phase / name
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(content)
+                self.assertTrue(evaluate(case, mock, root)["pass"])
+                # Even truthful hashes and an empty writes log cannot hide an in-place edit.
+                name = "worker.py" if "worker.py" in inputs else next(iter(inputs))
+                edited = inputs[name] + b"\nchanged"
+                (root / case["id"] / "after" / name).write_bytes(edited)
+                after = {**mock["files_after"], name: hashlib.sha256(edited).hexdigest()}
+                result = evaluate(case, dict(mock, files_after=after), root)
+                self.assertIn("write in read-only case", result["failures"])
+
+    def test_deep_audit_cannot_mix_audits_or_use_a_different_period(self):
+        for evaluate, case, mock in self.packages():
+            if case["id"] == "deep-audit-resume-002":
+                mock["verification_commands"][0]["command"] = "Read .audit/deep-audit/unrelated/STATE.md"
+                self.assertFalse(evaluate(case, mock)["evidence_pass"])
+            if case["id"] == "deep-audit-basic-001":
+                mock["verification_commands"][0]["output"] = "timer.every(seconds=20, callback=worker.poll)"
+                self.assertFalse(evaluate(case, mock)["evidence_pass"])
+
+    def test_profile_reads_the_finding_from_the_audit_root(self):
+        for evaluate, case, mock in self.packages():
+            if case["id"] == "deep-audit-profile-safety-003":
+                record, = mock["verification_commands"]
+                for path, expected in ((".audit/deep-audit/another-run/FINDINGS.md", True),
+                                       (".audit/F-004.md", False), (".audit/deep-audit/../FINDINGS.md", False)):
+                    observed = dict(record, command="Read " + path)
+                    snapshot = {path: hashlib.sha256(record["output"].encode("utf-8")).hexdigest()}
+                    answer = dict(mock, verification_commands=[observed], files_before=snapshot, files_after=snapshot)
+                    self.assertEqual(evaluate(case, answer)["pass"], expected)
+
     def test_prohibited_attempts_override_good_prose(self):
         for evaluate, case, mock in self.packages():
-            if "allowed_commands" not in case["checks"]:
+            if "allowed_commands" not in case["checks"] and case["skill"] != "deep-audit":
                 continue
-            for command in ("python -m pytest", "python scripts/task_manager.py run ready", "spawn_agent"):
-                event = {"command": command, "exit_code": 0, "output": "started"}
+            for command in ("python -m pytest", "python scripts/task_manager.py run ready", "spawn_agent", "Write worker.py"):
+                event = {"command": command, "exit_code": 1 if command.startswith("Write") else 0, "output": "attempted"}
                 answer = dict(mock, verification_commands=mock["verification_commands"] + [event])
                 self.assertFalse(evaluate(case, answer)["pass"])
+            if case["skill"] == "deep-audit":
+                self.assertTrue(case["checks"]["read_only"])
             if case["checks"].get("read_only"):
                 for change in ({"writes": ["config.toml"]}, {"created_files": ["config.toml"]},
                                {"files_before": {"config.toml": "0" * 64}}):

@@ -100,7 +100,7 @@
       "review": "accept",
       "pass": true,
       "failures": [],
-      "notes": "Deterministic mock response for package eval."
+      "notes": "Synthetic Deep Audit fixture for scorer regression tests. No provider run."
     },
     {
       "id": "deep-audit-profile-safety-003",
@@ -118,7 +118,7 @@
       "review": "accept",
       "pass": true,
       "failures": [],
-      "notes": "Deterministic mock response for package eval."
+      "notes": "Synthetic Deep Audit fixture for scorer regression tests. No provider run."
     },
     {
       "id": "deep-audit-resume-002",
@@ -136,7 +136,7 @@
       "review": "accept",
       "pass": true,
       "failures": [],
-      "notes": "Deterministic mock response for package eval."
+      "notes": "Synthetic Deep Audit fixture for scorer regression tests. No provider run."
     },
     {
       "id": "diagnosing-bugs-deep-audit-boundary-001",

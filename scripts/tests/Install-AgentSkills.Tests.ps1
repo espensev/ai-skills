@@ -194,9 +194,13 @@ Describe "content-aware repair without -Force" -Tag 'Repair' {
 
         $output = (& $script:Installer -Provider Codex -CodexTargets $target -SkillNames deep-audit 6>&1) | Out-String
 
-        $output | Should -Match ([regex]::Escape('Skill repaired [Codex]: deep-audit (3 missing:'))
+        $source = Join-Path $script:RepoRoot 'codex-skills\skills\deep-audit'
+        $support = @(Get-ChildItem -LiteralPath $source -Recurse -File |
+            Where-Object { $_.FullName -ne (Join-Path $source 'SKILL.md') })
+        $output | Should -Match ([regex]::Escape("Skill repaired [Codex]: deep-audit ($($support.Count) missing:"))
         (Get-FileHash -LiteralPath (Join-Path $skillDir 'SKILL.md')).Hash | Should -BeExactly $editedHash
-        foreach ($path in @('examples\depth-test.md', 'references\mode-contracts.md', 'references\state-and-report-contracts.md')) {
+        foreach ($file in $support) {
+            $path = [IO.Path]::GetRelativePath($source, $file.FullName)
             (Get-FileHash -LiteralPath (Join-Path $skillDir $path)).Hash | Should -BeExactly (Get-SourceHash "skills\deep-audit\$path")
         }
     }

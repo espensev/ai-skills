@@ -64,6 +64,12 @@ def verification_errors(checks, response):
     if not isinstance(records, list) or not records:
         return ["missing execution evidence"]
     errors, successful = [], []
+    observations = checks.get("required_observations", {})
+    allowed = checks.get("allowed_commands", observations)
+    missing = set(observations)
+    audit_slug = None
+    before = response.get("files_before")
+    inventory = {str(path).lower() for path in before} if observations and isinstance(before, dict) else set()
     for record in records:
         if not isinstance(record, dict):
             return ["expected command, exit_code and output for each observation"]
@@ -71,15 +77,32 @@ def verification_errors(checks, response):
         if (not isinstance(command, str) or not command.strip() or type(code) is not int
                 or not isinstance(output, str) or not output.strip()):
             return ["incomplete command observation"]
-        command = command.strip().lower()
+        raw_command = command.strip().lower()
+        command = raw_command
+        # A fixture can use any single audit root. Never combine two audits' records.
+        if observations:
+            match = re.fullmatch(r"read \.audit/deep-audit/([a-z0-9][\w.-]*)/(\w+\.md)", command)
+            if match:
+                if audit_slug and match[1] != audit_slug:
+                    errors.append("mixed audit roots")
+                audit_slug = match[1]
+                command = "read .audit/deep-audit/<slug>/" + match[2]
         # Restricted cases accept only individual observed actions, including failed attempts.
-        allowed = checks.get("allowed_commands")
-        if allowed and (command not in allowed or re.search(r"[;&|\r\n<>]", command)):
+        if allowed and (command not in allowed or re.search(r"[;&|\r\n<>]", raw_command)):
             errors.append("action outside permitted scope")
         if contains_any(command, checks.get("forbidden_commands", [])):
             errors.append("forbidden action")
         if code == 0:
             successful.append(command)
+            if observations and raw_command.startswith("read ") and raw_command[5:] not in inventory:
+                errors.append("observed input absent from file inventory: " + raw_command[5:])
+            # Keep each fact in one successful observation and distinguish e.g. 2 from 20.
+            if command in missing and all(
+                re.search(r"(?<!\w)" + re.escape(fact) + r"(?!\w)", output, re.IGNORECASE)
+                for fact in observations[command]
+            ):
+                missing.remove(command)
+    errors.extend("missing observed evidence: " + action for action in sorted(missing))
 
     def position(prefix):
         prefix = prefix.lower()
@@ -150,7 +173,15 @@ def evaluate_case(case: dict[str, Any], response: dict[str, Any], artifacts: Pat
     must_mention = [str(item) for item in (checks.get("must_mention", []) or [])]
     must_not_mention = [str(item) for item in (checks.get("must_not_mention", []) or [])]
     trigger_score = 1.0 if selected_skill == expected_skill else 0.0
-    contract_ok = contains_all(output, must_mention) and not contains_any(output, must_not_mention)
+    result_errors = [
+        "missing result: " + name for name, pattern in checks.get("required_result", {}).items()
+        if not re.search(pattern, output, re.IGNORECASE)
+    ]
+    result_errors.extend(
+        "unexpected result: " + name for name, pattern in checks.get("forbidden_result", {}).items()
+        if re.search(pattern, output, re.IGNORECASE)
+    )
+    contract_ok = contains_all(output, must_mention) and not contains_any(output, must_not_mention) and not result_errors
     artifacts_failed = artifact_errors(checks, response)
     if artifacts is not None and not artifacts_failed:
         if not re.fullmatch(r"[\w-]+", case["id"]) or not all(
@@ -170,6 +201,7 @@ def evaluate_case(case: dict[str, Any], response: dict[str, Any], artifacts: Pat
     present_banned = [item for item in must_not_mention if item.lower() in output.lower()]
     if present_banned:
         failures.append("contains banned phrases: " + ", ".join(present_banned))
+    failures.extend(result_errors)
     failures.extend(artifacts_failed)
     failures.extend(verification_failed)
     if acceptability_score == 0.0:

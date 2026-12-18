@@ -42,22 +42,27 @@ critical invariant, or block reliable operation.
 
 ## Modes
 
-Treat these as logical skill arguments; provider invocation syntax may differ.
+Read the [controller](references/mode-contracts.md) and **only the active mode**
+before acting. Use the [state and report contract](references/state-and-report-contracts.md)
+for persistence, resume or reporting. Consult the
+[cost model](references/cost-model.md) when quantifying work, overlap or savings.
+Resolve each link relative to its containing file. Provider invocation syntax
+may differ.
 
-| Mode | Purpose |
-|---|---|
-| `discover [scope]` | Map runtime roots and open a prioritized discovery queue |
-| `trace <D-id or symbol>` | Reconstruct one end-to-end execution path |
-| `audit <D-id or symbol>` | Decide whether one traced candidate supports a finding |
-| `deepen <D-id, F-id, or symbol>` | Attack weak assumptions and produce a depth delta |
-| `verify <F-id>` | Try to disprove, narrow, downgrade, or reject a finding |
-| `profile <D-id, F-id, M-id, or hypothesis>` | Design and, if authorized, run a focused measurement |
-| `resume [audit-slug]` | Revalidate repository state and continue the top unresolved item |
-| `report [audit-slug]` | Produce an interim or final findings-first synthesis |
+| Mode | Target | Purpose |
+|---|---|---|
+| [discover](references/modes/discover.md) | Optional scope | Map runtime roots and prioritize candidates |
+| [trace](references/modes/trace.md) | D-id or symbol | Reconstruct one end-to-end execution path |
+| [audit](references/modes/audit.md) | D-id or symbol | Decide a traced candidate |
+| [deepen](references/modes/deepen.md) | D-id, F-id or symbol | Challenge pivotal assumptions |
+| [verify](references/modes/verify.md) | F-id | Try to disprove or narrow a finding |
+| [profile](references/modes/profile.md) | D-id, F-id, M-id or hypothesis | Plan a measurement and run only if authorized |
+| [resume](references/modes/resume.md) | Optional audit slug | Recover and execute one actionable step |
+| [report](references/state-and-report-contracts.md) | Optional audit slug | Synthesize verified results and gaps |
 
-For a new audit, default to `discover`. For a terse continuation request, use
-`resume` only when a matching state root can be identified unambiguously. Never
-jump directly to `report` merely because the current context is short.
+For a new audit default to `discover`. For a terse continuation, use `resume`
+only with an unambiguous audit root or supplied handoff. Context pressure
+alone never warrants a report.
 
 ### First-Pass Mode Isolation
 
@@ -88,10 +93,6 @@ retention problems. A capacity mismatch, cache eviction, or bounded collection
 is not a finding without a proven consumer, required lifetime or hit behavior,
 and operational impact. Reject or defer a plausible decoy rather than inventing
 benefit for data whose use is not established.
-
-Read [mode-contracts.md](references/mode-contracts.md) before executing a mode.
-When persisting, resuming, or reporting, also read
-[state-and-report-contracts.md](references/state-and-report-contracts.md).
 
 ## Authority and Safety Gate
 
@@ -142,35 +143,18 @@ proof of live reachability. Resolve registrations, configuration, factories,
 dependency injection, reflection, callbacks, generated code, framework hooks,
 and native boundaries where they can affect the path.
 
-## Cost Model
+## Cost model
 
-Estimate significance as:
+Count work at a named boundary for one workload and window. For steady state,
+multiply admitted starts/s by items/start, attempts/item and operations/attempt.
+Count fan-out and retries once. Concurrency describes occupancy. Multiplying
+a measured rate by active runs again double-counts work. Check throughput,
+queue growth, suspended producers, failure and shutdown separately.
 
-```text
-execution frequency
-x input cardinality
-x work per item
-x overlap, fan-out, retry, or failure amplification
-x duration for which the behavior persists
-```
-
-Report total operations and avoidable operations separately. Define the
-correctness-preserving required baseline before calling work redundant:
-`redundant = total - required`.
-
-For every serious candidate, define the variables and establish or explicitly
-defer:
-
-- trigger and reachability
-- normal and maximum frequency
-- the meaning, source, and bounds of `n`
-- work, allocation, copying, I/O, synchronization, and retention per execution
-- overlap, reentrancy, fan-out, retry, queueing, and slow-dependency behavior
-- correctness constraints and existing mitigation
-- failure, cancellation, restart, disposal, and shutdown behavior
-- the measurement that would confirm or reject material impact
-
-Big-O notation, a suspicious statement, or a microbenchmark alone does not
+Report total and avoidable operations separately. Define the required baseline
+under the same correctness constraints before using `redundant = total - required`.
+Test plausible bounds and competing explanations. State what changes the
+decision. Big-O, a suspicious statement or a microbenchmark alone cannot
 establish operational importance.
 
 ## Evidence and Depth
@@ -183,7 +167,8 @@ Label material claims:
 - `HYPOTHESIS`: plausible and falsifiable, with important evidence missing
 - `MEASUREMENT REQUIRED`: static evidence cannot establish the key runtime fact
 
-Use stable identifiers across passes: `D-###` discovery, `T-###` trace, `F-###`
+Use stable identifiers across passes: `E-###` evidence, `D-###` discovery,
+`T-###` trace, `F-###`
 finding, `V-###` verification, `M-###` measurement, and `R-###` rejected
 hypothesis. Never renumber or reuse an identifier. In multi-agent work, the
 controller is the only state writer and ID allocator; reviewers return proposed
@@ -205,21 +190,12 @@ Track depth independently from severity:
 Do not rank a finding at Depth 0 or 1. Critical and High findings normally need
 Depth 4 and an independent `verify` pass before final reporting.
 
-## Operating Loop
+## Operating loop
 
-Run one coherent investigation slice per pass:
-
-1. Establish or refresh PASS 0 current truth.
-2. Select the highest-value unresolved target, not the easiest file to discuss.
-3. Trace upstream to the trigger and downstream to dominant work and consumers.
-4. Inspect thread, task, scheduler, queue, ownership, failure, and lifecycle
-   boundaries.
-5. Search for counter-evidence and existing guards before promoting a finding.
-6. Promote, reject, deepen, or open a measurement requirement.
-7. Update only the affected audit records and end with an exact handoff.
-
-Stop at a safe boundary when the slice grows too broad. Do not manufacture
-completeness by skimming remaining candidates.
+Run one coherent slice per pass. Apply the controller from framing to handoff.
+Follow dependencies beyond the local symptom, check safeguards and compare
+alternative causes. Stop at a safe boundary when the scope grows too broad.
+Reconcile changed evidence in every mode, including `profile` and `deepen`.
 
 ## Finding Promotion Gate
 
@@ -243,18 +219,14 @@ If the gate is incomplete, retain the item as a discovery, hypothesis, or
 measurement requirement. `Confirmed` requires direct measurement or equivalent
 deterministic proof; strong static evidence is `Supported`.
 
-## Recommendation Rules
+## Recommendation rules
 
-Prefer, in order: remove unnecessary work; remove duplication; prevent overlap;
-reduce frequency; coalesce or batch; bound queues, retries, caches, and
-concurrency; improve algorithms; reduce repeated parsing/copying/I/O; move
-blocking work off latency-sensitive paths; reduce proven high-frequency
-allocation; then consider architecture changes.
-
-Never recommend caching without key, ownership, invalidation, concurrency, and
-memory bounds. Never recommend parallelism without ordering, capacity, rate
-limits, cancellation, and backpressure. State exactly which operation count,
-wait, allocation, queue, retry, or latency source should decrease.
+Compare the cheapest upstream intervention with leaving the path unchanged.
+Name the operation, wait or resource that should decrease, the expected range,
+what breaks if the change is wrong, and how to reject it. Prefer eliminating
+proven work before adding infrastructure. Caching needs a key, owner,
+invalidation, synchronization and memory bound. Parallelism needs ordering,
+capacity, rate limits, cancellation and backpressure.
 
 ## Persistent State and Handoff
 
@@ -278,12 +250,13 @@ At the end of every pass, report:
 
 ## Completion
 
-Call the result complete only when the frozen scope and major runtime roots are
-accounted for, P0 and P1 candidates are resolved or explicitly measurement-
-blocked, Critical and High findings are adversarially verified, important CPU,
-memory, I/O, concurrency, failure, cancellation, and shutdown paths are covered,
-repository drift is reconciled, and remaining gaps are explicit. Otherwise
-label the output `Interim Deep Audit Report`.
+Before a final report, account for the frozen scope, major runtime roots,
+CPU, memory, I/O, concurrency, failure, cancellation and shutdown. Resolve
+P0 and P1 candidates or document an explicit measurement blocker. Exclude
+unresolved disputes, adversarially verify Critical and High findings, reconcile
+drift and disclose gaps. Apply the full report gate even for response-only
+audits, using equivalent coverage in the response. Label any report that
+falls short `Interim Deep Audit Report`.
 
 Use [depth-test.md](examples/depth-test.md) only to evaluate auditor behavior or
 when a pass is stuck at a local code smell.

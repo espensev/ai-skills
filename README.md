@@ -56,6 +56,16 @@ retired entries, shared contracts and runtime files. Use a full package install
 when shared dependencies also need updating. Synchronize local plugins in a
 separate invocation. `-DryRun` previews either mode without writing.
 
+For Deep Audit, update the whole `deep-audit` directory together. The entry
+point dispatches to separate mode files. Existing `deep-audit/v1` audits
+remain readable. Resume rebuilds a missing work index from the records and
+persists it only when authorized. The
+[comparison exercises](docs/evaluations/deep-audit/packet.md) cover recovery,
+conflicting evidence, cost modelling and a clean workload. Keep the
+[scoring key](docs/evaluations/deep-audit/key.md) and
+[comparison results](docs/evaluations/deep-audit/comparison.md) separate
+from readers.
+
 Compare the installed Codex and Claude roots against the manifests:
 
 ```powershell
@@ -120,7 +130,7 @@ Playwright E2E, current research, and bounded inspect-edit-verify cycles.
 |---|---|
 | **docs-sync** | Detect and fix drift between docs and code (versions, paths, conflict markers) |
 | **usage-stats** | Token/cost/budget/forecast intelligence, compact execution closeouts, session tool/agent/timeline analytics, and agent performance/cost reports — measured counters first with heuristic fallback |
-| **deep-audit** | Run evidence-backed, resumable runtime-efficiency audits with explicit safety and evidence boundaries |
+| **deep-audit** | Trace runtime costs, challenge evidence and resume the next actionable decision after interruption |
 | **skill-authoring** | Create or revise Agent Skills with focused discovery metadata, progressive disclosure, support files, and package wiring |
 
 `codex-state-cleanup` (Codex only) audits, compresses, and safely prunes native

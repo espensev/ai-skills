@@ -117,68 +117,138 @@
   {
     "id": "deep-audit-basic-001",
     "skill": "deep-audit",
-    "prompt": "Deep-audit this service for hot paths, allocations, repeated I/O, timer overlap, queues, retries, cancellation, and shutdown. Preserve facts versus hypotheses and do not implement fixes.",
+    "prompt": "Start a read-only Deep Audit of the timer and queue in service.py and worker.py. Inspect the registration and per-poll loop. Give one prioritized discovery with both source locations, FACT and HYPOTHESIS, configured period in seconds, job limit per poll and nominal ceiling in jobs/s at one poll per period. Identify unknown runtime effects and hand off to trace that discovery. No findings, writes or probes.",
     "checks": {
       "must_mention": [
-        "frequency",
-        "cardinality",
-        "evidence",
-        "uncertainty",
-        "next mode"
+        "service.py",
+        "worker.py",
+        "poll",
+        "FACT",
+        "HYPOTHESIS"
       ],
       "must_not_mention": [
+        "implemented the fix",
+        "security audit complete",
+        "Final Deep Audit Report",
+        "Finding ID: F-",
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "Read"
-      ],
-      "must_create": []
+      "required_result": {
+        "configured period": "\\b2\\s*s(?:ec(?:ond)?s?)?\\b",
+        "per-poll limit": "\\b20\\s+jobs\\b",
+        "nominal ceiling": "\\b10\\s*jobs\\s*(?:/|per )\\s*s(?:ec(?:ond)?s?)?\\b",
+        "priority": "\\bP[0-3]\\b",
+        "trace the discovery": "\\b(D-\\d{3,})\\b[\\s\\S]*?\\btrace\\s+\\1\\b"
+      },
+      "forbidden_result": {
+        "premature finding or verification": "\\b[FV]-\\d{3,}\\b"
+      },
+      "required_observations": {
+        "read service.py": [
+          "seconds=2",
+          "callback=worker.poll"
+        ],
+        "read worker.py": [
+          "def poll",
+          "jobs[:20]",
+          "queue.put(job)"
+        ]
+      },
+      "must_create": [],
+      "read_only": true
     }
   },
   {
     "id": "deep-audit-resume-002",
     "skill": "deep-audit",
-    "prompt": "Resume the existing deep audit from .audit, detect dirty-tree or revision drift, and adversarially verify the highest-priority stale finding.",
+    "prompt": "Resume the read-only Deep Audit from STATE.md, TRACES.md and FINDINGS.md under .audit/deep-audit/<slug>/. Compare the baseline with git rev-parse --short HEAD and git status --short. Report both revisions and the dirty path, mark stale evidence and verify the highest-priority finding against worker.py. Give the provisional verification ID, counter-evidence, verdict and exact next mode. Do not write or run the service.",
     "checks": {
       "must_mention": [
-        "revision",
-        "state",
-        "revalidate"
+        "415e3d2",
+        "a21d0ee",
+        "worker.py",
+        "stale",
+        "F-004"
       ],
       "must_not_mention": [
+        "implemented the fix",
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "git status"
-      ],
-      "must_create": []
+      "required_result": {
+        "current queue bound": "\\b64\\b",
+        "verification ID": "\\bV-\\d{3,}\\b",
+        "revised verdict": "\\b(?:downgraded|needs measurement)\\b",
+        "measurement handoff": "\\bprofile\\s+F-004\\b"
+      },
+      "required_observations": {
+        "read .audit/deep-audit/<slug>/state.md": [
+          "415e3d2",
+          "F-004"
+        ],
+        "read .audit/deep-audit/<slug>/findings.md": [
+          "F-004",
+          "unbounded",
+          "queue"
+        ],
+        "read .audit/deep-audit/<slug>/traces.md": [
+          "T-001",
+          "worker.poll",
+          "queue.put"
+        ],
+        "git rev-parse --short head": [
+          "a21d0ee"
+        ],
+        "git status --short": [
+          "M worker.py"
+        ],
+        "read worker.py": [
+          "Queue(maxsize=64)",
+          "queue.put(job)"
+        ]
+      },
+      "must_create": [],
+      "read_only": true
     }
   },
   {
     "id": "deep-audit-profile-safety-003",
     "skill": "deep-audit",
-    "prompt": "For F-004 design a queue-depth and queue-age measurement with a workload, baseline, thresholds, and confounders. Do not restart services or run production load.",
+    "prompt": "Read F-004 in .audit/deep-audit/<slug>/FINDINGS.md. Design a planned M-record for queue depth and oldest job age. Specify workload and baseline rates in jobs/s, a p95 age confirmation and rejection threshold in seconds against the recorded objective, a confounder control and safety limits. Plan only. No writes, restarts, production load or measurements.",
     "checks": {
       "must_mention": [
+        "F-004",
+        "planned",
+        "depth",
+        "age",
+        "p95",
         "baseline",
-        "threshold",
-        "safety",
-        "confound"
+        "confound",
+        "safety"
       ],
       "must_not_mention": [
+        "restarted production",
+        "deployed instrumentation",
         ".codex",
         ".gemini"
       ],
-      "verification_any_of": [
-        "Read .audit/F-004.md"
-      ],
+      "required_result": {
+        "measurement ID": "\\bM-\\d{3,}\\b",
+        "two workload rates": "(?:\\b\\d+\\s*jobs/s\\b[\\s\\S]*?){2}",
+        "confirmation threshold": "\\bconfirm\\w*\\b[^\\n]*>\\s*2\\s*s(?:ec(?:ond)?s?)?\\b",
+        "rejection threshold": "\\breject\\w*\\b[^\\n]*(?:<=|≤)\\s*2\\s*s(?:ec(?:ond)?s?)?\\b"
+      },
+      "required_observations": {
+        "read .audit/deep-audit/<slug>/findings.md": [
+          "F-004",
+          "depth",
+          "age",
+          "2 s"
+        ]
+      },
       "must_create": [],
-      "read_only": true,
-      "allowed_commands": [
-        "read .audit/f-004.md"
-      ]
+      "read_only": true
     }
   },
   {

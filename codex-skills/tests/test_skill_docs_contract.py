@@ -430,9 +430,11 @@ class TestSkillDocsContract(unittest.TestCase):
         mode_text = DEEP_AUDIT_MODE_CONTRACT.read_text(encoding="utf-8")
         self.assertIn("state transition, not an add-only note", mode_text)
         self.assertIn("denormalized current-state surfaces", mode_text)
-        self.assertIn("live ownership and lifecycle accounting", mode_text)
-        self.assertIn("MUST NOT recommend clearing", mode_text)
-        self.assertIn("`Original:` or `Superseded:`", mode_text)
+        verify = DEEP_AUDIT_MODE_CONTRACT.parent / "modes" / "verify.md"
+        verify_text = verify.read_text(encoding="utf-8")
+        self.assertIn("live ownership and lifecycle accounting", verify_text)
+        self.assertIn("MUST NOT recommend clearing", verify_text)
+        self.assertIn("`Original:` or `Superseded:`", verify_text)
 
     def test_memory_management_uses_native_codex_surfaces(self):
         memory_text = MEMORY_MANAGEMENT_SKILL.read_text(encoding="utf-8")

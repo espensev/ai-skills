@@ -79,7 +79,7 @@ slash commands; they add Codex-native guidance for common engineering tasks.
 | Audit-Gated Subagents | auto | Run review-first multi-agent audits with PASS 0 maps, chief/operator gates, lane ownership, independent reviewers, and safety stops |
 | Browser Control | auto | Inspect and operate the selected DevHome browser |
 | Codex State Cleanup | auto | Audit, compress, and safely prune native memory, archived sessions, databases, caches, logs, and temporary Codex state |
-| Deep Audit | auto | Run evidence-first, resumable runtime-efficiency audits across hot paths, allocation/retention, I/O, concurrency, queues, retries, scaling, and lifecycle behavior |
+| Deep Audit | auto | Trace runtime costs and lifecycle, reconcile conflicting evidence and resume the next actionable decision. Keep the entire skill directory together for mode selection. |
 | Diagnosing Bugs | auto | Build a red-capable feedback loop, reproduce/minimize the symptom, fix, and verify hard bugs or regressions |
 | Docs Sync | auto | Check documentation against current code |
 | Grand Sweep | auto | Run multi-tier grand audit campaigns as ZCode dynamic workflows with the bundled campaign kit (`crew.py` freeze/lanes/units/agg, kit snapshot under `build/kit/`, generic drivers), ask-content-gated probes, tiered reviewers, independent confirmation, lifecycle tend and recovery, and per-tier accounting |

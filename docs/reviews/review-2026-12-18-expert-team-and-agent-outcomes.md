@@ -224,12 +224,26 @@ had no runs.
    folder under `CLAUDE_CONFIG_DIR` and in `archived-skills` under
    `CODEX_HOME`. The Codex agent files were left alone. Sessions already
    running keep the agents they started with.
-3. This session's Bash tool guidance says to run `/verify` before each
-   commit, and `verify` is the only skill with that name. Requests titled
-   "pre-commit check" point the same way. The instruction was not found in the
-   selected Claude settings, rules, plugins or skills. Rename the DevHome
-   recipe or change that instruction.
-4. Keep or drop `model: sonnet` on QA and scout.
-5. Adopt or retire the Codex agent files.
+3. Decided on 2026-12-18: the DevHome recipe is renamed
+   `devhome-shell-verify`, and `verify` is registered as retired. Claude Code
+   ships its own `verify` skill. Its skills page says a personal skill with a
+   bundled skill's name replaces it, and that a session starting with a skill
+   named `verify` in place is told to run it before each commit, except for
+   docs or tests. So the recipe had replaced the bundled skill and was the
+   target of that instruction in every repository. The bundled `verify` is
+   left on. Codex read the old path in 20 sessions over 45 days. Fourteen were
+   sent there by the August `builder.toml` and six took the path from the
+   skill catalog, so neither depends on the old name once that file is
+   replaced.
+4. Decided on 2026-12-18: keep `model: sonnet` on QA and scout. Leads name a
+   model on almost every launch. Of 63 QA and scout launches in 30 days, 51
+   asked for Opus, 9 for Sonnet and 3 used the default. Dropping the field
+   would move those three to the session's model.
+5. Decided on 2026-12-18: the Codex agent files are generated from the Claude
+   definitions by `scripts/build_codex_agents.py` and versioned in
+   `codex-skills/agent-definitions/`. This replaces the five August files,
+   which still forced the handoff shape, sent every builder change to
+   `verify` and, in three files, routed to the retired `chief-operator`.
+   `review-specialist` is not generated. No Codex run has used the new text.
 6. Rerun this measurement after the crew has runs on the current text.
    Provider CLI trials remain opt-in.

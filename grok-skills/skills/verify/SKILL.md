@@ -5,6 +5,12 @@ description: "Use when a DevHome shell/powershell profile or module change needs
 
 # Verifying DevHome shell changes
 
+This recipe covers changes under DevHome's `shell/powershell` tree. A standing
+instruction to verify before every commit does not widen it. For any other
+change, including PowerShell in another repository, say in one line that this
+skill does not apply and stop reading here. Run the checks that project owns,
+or use `qa` to select and run them.
+
 Automated tests are the default gate. Live consoles establish final runtime
 acceptance for profile presentation and other behavior that requires a console.
 Resolve the source from the authoritative environment variable:

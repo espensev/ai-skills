@@ -23,6 +23,10 @@ checks. Never change product code or weaken an assertion to make it pass.
    repro scripts or evidence files only within explicit write scope. If
    adding a test, distinguish its result from the original suite. Honor a
    no-commit hold. Test authoring alone grants no staging or commit authority.
+   Undo a temporary edit by reversing it or from a copy you saved. Before
+   `git restore`, `git checkout --` or `git stash` on a path, confirm it had
+   no uncommitted changes when you started. A builder under a hold leaves
+   its work unstaged there.
 4. Record the target, command, exit code, test selection and count, and a
    short redacted excerpt. A successful launch, a third-party report or
    zero selected tests cannot prove a pass. Keep failures visible across

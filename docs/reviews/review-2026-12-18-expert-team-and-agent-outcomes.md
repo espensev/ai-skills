@@ -1,0 +1,185 @@
+# Expert-team, agent and skill outcomes, 2026-12-18
+
+This review measures what the Grok `expert-team` crew, the Claude standing
+agents and the Claude skills did in recorded sessions. It follows the
+[same-day evidence review](review-2026-12-18-skills-agents.md), which covered
+the scorers and fixtures. Two source changes came out of it. Everything else
+is a proposal or an open decision.
+
+## What changed in source
+
+| Change | Evidence |
+|---|---|
+| `verify` now opens with a scope check and sends other work to the project's own checks or `qa`. | 7 of 14 main-session requests were for work outside DevHome `shell/powershell`. Two of those said so in their own arguments. |
+| `qa-engineer` must confirm a path was clean before `git restore`, `git checkout --` or `git stash`. | QA workers ran those commands 48 times in 26 runs. A builder under a hold leaves its work unstaged on the same paths. No loss was observed. This closes a gap between two rules. |
+
+No change was warranted for `handoff`, `review`, `land` or
+`memory-management`. Their requests loaded without error and matched the
+prompts that preceded them.
+
+## Method and limits
+
+All counts come from local session records under `GROK_HOME`, `CLAUDE_CONFIG_DIR`
+and `CODEX_HOME` as selected on this machine at review time.
+
+- Grok: every `subagents/<id>/meta.json` under `sessions/`, joined to its
+  `output.json`, the child's `events.jsonl` and `usage.json`, and the parent's
+  `chat_history.jsonl`. A launch counts only when a child record exists. A skill
+  name in a catalog reminder does not count.
+- Claude: every `agent-*.meta.json` and its transcript in sessions modified in
+  the last 30 days, and every `Skill` request in those sessions. Long sessions
+  bring in some older rows, so these counts are larger than the 30-day figures
+  from `scripts/measure_hook_cost.py`.
+- Codex: the `agent_role` in the first record of each subagent session.
+
+The measured text is the installed text, not this repository's HEAD. All 180
+crew launches predate the rewrite of the crew files at 06:30 on 2026-12-18. The
+installed Claude and Codex skills and all six Claude agents differ from HEAD.
+No run has exercised the current wording of either. Verdict accuracy was not
+checked against the target repositories. The analysis scripts were one-off and
+are not in the repository. No raw transcript was copied.
+
+## Grok expert-team
+
+Sixteen parent sessions launched 180 crew children between 2026-10-08 and
+2026-12-18. One of the sixteen was a session about the skill itself.
+
+| Type | Launches | Mean tokens per child, where recorded |
+|---|---:|---:|
+| `crew-skeptic` | 114 | 203,000 |
+| `crew-scout` | 37 | 556,000 |
+| `crew-reviewer` | 10 | 1,638,000 |
+| `crew-auditor` | 8 | 1,546,000 |
+| `crew-builder` | 6 | 2,680,000 |
+| `crew-verifier` | 5 | 694,000 |
+
+What held up:
+
+- 17 sessions had team wording in a prompt and 14 of them read the skill.
+  The other three were a slash invocation and two pasted prompts for other
+  workflows. The wording was "super groks", "grok superteams", "swarm" and
+  "use ur teams".
+- 178 of 180 final messages carried all eight handoff fields. No child ended
+  without output. 18 put a sentence before the block, including 5 of 10
+  reviewers. No parent resumed a child for a reformat.
+- Launches were batched, up to 19 calls in one assistant turn. No launch set
+  `isolation` or `model`, so removing those options in the rewrite cost
+  nothing observed.
+- The pipeline loop worked when it ran. One verifier returned FAIL on a named
+  criterion, the builder was resumed, and the next verifier returned PASS.
+
+### Findings
+
+1. **The skeptic's `real` flag flips meaning in pipeline mode.** The prompt
+   says `real=true` means evidence supports the claim. For a builder's diff the
+   claim is "this change works". All five pipeline skeptics used the opposite
+   sense. Four confirmed the builder and returned `real=false`. One found a
+   defect and returned `real=true`. Step 4 of the skill reads it that second
+   way too. The default is `real=false`, so a skeptic that cannot inspect a
+   diff reports the passing value. Findings fail closed. Diffs fail open.
+2. **The shell rule contradicts the work.** Agent files allow only four git
+   subcommands. Fourteen of the sixteen parents ran in the DevHome tree or
+   its `operations/home` workspace, mostly to list open work, where the facts
+   are scheduled tasks, registry values and file listings. Auditors and
+   skeptics opened 27 commands with `Get-ScheduledTask` or
+   `Get-ScheduledTaskInfo`. Nine confirmed verdicts rest on
+   command output alone. The rewrite tightened the scout prompt to the same
+   git-only rule.
+3. **Headless runs refuse shell calls.** 20 calls returned "No user is
+   available to approve this command". All 20 were under headless parents,
+   which launched 87 of the 180 children. Primary sessions had none.
+4. **The catalog cuts off the exclusions.** Grok renders 409 characters of
+   the description. It stops at "for /imp…". The exclusions for `review` and
+   `chief-operator` never reach the model. `chief-operator` is retired and does
+   not exist in Grok. Grok now also has `deep-audit` and `review` installed,
+   and this skill claims "deep audit" and "PASS 0" as triggers.
+5. **One builder result shipped without a verify wave.** In the 2026-10-19
+   run the third builder launch, a test-only fix, had no verifier or skeptic.
+   The closeout reported three build-and-review passes.
+6. **Skeptics confirmed 100 of 109 findings and refuted 7.** Two returned no
+   verdict line. That is about 22 million tokens for seven refutations. The
+   2026-12-18 review board confirmed 19 of 19. Either the reviewers are
+   precise or the skeptic is lenient. These records cannot tell which.
+7. **Two specifications for the skeptic's `next`.** The agent file allows
+   `keep`, `drop` or `inspect-further`. The shared handoff asks for one action.
+   44 of 114 used free text, and 4 paired `real=false` with `keep`.
+8. **Unrelated files ship with the skill.** `references/unzip-skill.md` is a
+   ChatGPT unzip skill. It is 42% of the directory's bytes and nothing refers
+   to it. `expert-team.zip` in the skills root holds the pre-rewrite copy. The
+   skill and the six agents have no version control.
+9. **One of two auditor runs wrote no audit state.** The 2026-10-19 run used
+   four auditors and wrote nothing under `.audit/crew/`.
+
+### Proposed changes, not applied
+
+`GROK_HOME` is a live root and these files have no source in this repository.
+
+- Add a diff variant of the skeptic prompt that returns
+  `holds: true | false | unverified`. Treat `unverified` and a blocked skeptic
+  as not passed. Keep `real` for findings only.
+- Replace the git-only rule with "read-only commands only: no writes,
+  installs, or changes to services, tasks, the registry or git state". Tell
+  children that a refused command goes in `not_done` and is not evidence.
+- Shorten the description so the exclusions fit in 409 characters. Drop
+  `chief-operator`. Give "deep audit" to `deep-audit` and keep "crew audit of a
+  named root".
+- State that every builder result gets a verify wave, including test-only
+  fixes. Make the skeptic's `next` one specification.
+- Remove `unzip-skill.md` and the zip. Put the skill and agents under version
+  control.
+- Leave the "exactly this shape" rule alone. A leading sentence did no harm.
+
+## Claude standing agents
+
+604 subagent transcripts fell in the window.
+
+| Agent | Runs | Last message was the 8-field handoff | `StructuredOutput` calls |
+|---|---:|---:|---:|
+| `adversarial-critic` | 181 | 29 | 90 |
+| `research-scout` | 124 | 11 | 58 |
+| `builder` | 55 | 13 | 26 |
+| `qa-engineer` | 26 | 2 | 3 |
+| `review-specialist` | 2 | 0 | 0 |
+| `system-fixer` | 0 | | |
+
+- Leads supply their own return format in most briefs. The installed
+  definitions demand "exactly this shape". HEAD already says "use the
+  requested format when supplied", which matches the data.
+- Builders requested `verify` 15 times, two of them in the DevHomeAgent
+  repository. The
+  installed definition tells every builder to use it. HEAD limits it to
+  DevHome shell work.
+- No QA run used the `qa` skill, although both versions suggest it. No
+  main session requested `qa` either.
+- QA and scout declare `model: sonnet`. Leads launched them on Opus in 23 of
+  26 and 100 of 124 runs.
+- One critic removed a git worktree. HEAD already forbids repairs.
+- No agent launched a child.
+- The installed `system-fixer` describes a OneDrive layout this machine no
+  longer has. It had no runs. HEAD corrects it.
+
+The HEAD definitions answer the failures seen here. They are not installed,
+and the skill installer leaves agents alone.
+
+## Codex
+
+`expert-team` is not installed for Codex. The Codex records that mention it
+are one 2026-12-17 session and the session that generated the Grok skills. Of 449 subagent sessions, 319 had no role, 46 used `research-scout`,
+41 `explorer`, 22 `worker` and 15 `builder`. The five agent files in
+`CODEX_HOME` date from 2026-08-13 and have no source here. Three of them
+route `next` to the retired `chief-operator`. The critic, QA and fixer roles
+had no runs.
+
+## Open decisions
+
+1. Apply the expert-team proposals in `GROK_HOME`, and choose where the skill
+   and crew agents are versioned.
+2. Install HEAD skills into the Claude and Codex roots, and copy the six agent
+   definitions. Nothing measured here describes HEAD until that happens.
+3. Decide whether a standing "verify before commit" instruction should name a
+   DevHome-only skill. Requests titled "pre-commit check" suggest that is why
+   `verify` is chosen for unrelated work.
+4. Keep or drop `model: sonnet` on QA and scout.
+5. Adopt or retire the Codex agent files.
+6. Rerun this measurement after the crew has runs on the current text.
+   Provider CLI trials remain opt-in.

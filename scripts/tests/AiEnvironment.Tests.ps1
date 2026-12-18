@@ -371,6 +371,18 @@ Describe 'AI environment module contract' {
         $lockJson | Test-Json -SchemaFile (Join-Path $script:ModuleRoot 'schemas\lock.schema.json') | Should -BeTrue
     }
 
+    It 'observes the main Claude startup wrapper and keeps capture disabled separately from relay' {
+        $profile = Get-Content -Raw -LiteralPath (Join-Path $script:ModuleRoot 'profiles/snd-desk.json') | ConvertFrom-Json
+        $startup = ($profile.resources | Where-Object id -eq 'hook:claude-handoff-verify').desired
+        $startup.scriptPath | Should -BeExactly '%MACHINE_CODE_ROOT%DevHome/state/claude/hooks/Invoke-ClaudeSessionHandoff.ps1'
+        $startup.command | Should -BeExactly ('pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $startup.scriptPath + '" -Summary')
+        ($profile.resources | Where-Object id -eq 'hook:claude-handoff-relay').ownership | Should -BeExactly 'managed'
+        $capture = ($profile.resources | Where-Object id -eq 'plugin:remember').desired
+        $capture.name | Should -BeExactly 'remember@remember-pinned'
+        $capture.enabled | Should -BeFalse
+        $profile.acceptance.id | Should -Contain 'remember-capture-disabled'
+    }
+
     It 'keeps the checked-in candidate lock backed by raw blobs at its commit' {
         $profile = Get-Content -Raw -LiteralPath (Join-Path $script:ModuleRoot 'profiles\snd-desk.json') | ConvertFrom-Json -Depth 100
         $lock = Get-Content -Raw -LiteralPath (Join-Path $script:ModuleRoot 'locks\snd-desk.lock.json') | ConvertFrom-Json -Depth 100
@@ -810,6 +822,26 @@ source = 'https://example.invalid/wt-local.git'
         $registryCheck.Result | Should -BeExactly $Result
         $registryCheck.ReasonCode | Should -BeExactly $Code
         @($state.Reasons | Where-Object Code -eq 'CLAUDE_PLUGIN_RECORD_MISSING') | Should -HaveCount $Missing
+    }
+
+    It 'reports disabled Claude capture policy consistently when the setting is <Setting>' -ForEach @(
+        @{ Setting = 'disabled'; Value = $false; Result = 'PASS'; Status = 'CURRENT' }
+        @{ Setting = 'enabled'; Value = $true; Result = 'FAIL'; Status = 'DRIFTED' }
+        @{ Setting = 'omitted'; Value = $null; Result = 'FAIL'; Status = 'DRIFTED' }
+        @{ Setting = 'nonboolean'; Value = 0; Result = 'FAIL'; Status = 'DRIFTED' }
+    ) {
+        $profile = Get-Content -Raw -LiteralPath $script:Fixture.ProfilePath | ConvertFrom-Json -Depth 100
+        $capture = ($profile.resources | Where-Object id -eq 'plugin:remember').desired
+        $capture.enabled = $false
+        Write-TestJson -Path $script:Fixture.ProfilePath -Value $profile
+        $settingsPath = Join-Path $script:Fixture.ClaudeHome 'settings.json'
+        $settings = Get-Content -Raw -LiteralPath $settingsPath | ConvertFrom-Json -AsHashtable
+        if ($null -eq $Value) { $settings.enabledPlugins.Remove($capture.name) }
+        else { $settings.enabledPlugins[$capture.name] = $Value }
+        Write-TestJson -Path $settingsPath -Value $settings
+        $state = Get-AiEnvironmentState -ProfilePath $script:Fixture.ProfilePath -LockPath $script:Fixture.LockPath
+        ($state.Checks | Where-Object Id -eq 'resource.plugin:remember.activation').Result | Should -BeExactly $Result
+        $state.Status | Should -BeExactly $Status
     }
 
     It 'observes empty Claude enabledPlugins and empty shared skill lock maps under strict mode' {

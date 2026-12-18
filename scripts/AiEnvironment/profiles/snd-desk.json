@@ -91,8 +91,8 @@
       "desired": {
         "event": "SessionStart",
         "matcher": "startup|resume|clear",
-        "command": "pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"%MACHINE_CODE_ROOT%DevHome/shell/powershell/scripts/Test-HandoffNote.ps1\" -Summary",
-        "scriptPath": "%MACHINE_CODE_ROOT%DevHome/shell/powershell/scripts/Test-HandoffNote.ps1",
+        "command": "pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"%MACHINE_CODE_ROOT%DevHome/state/claude/hooks/Invoke-ClaudeSessionHandoff.ps1\" -Summary",
+        "scriptPath": "%MACHINE_CODE_ROOT%DevHome/state/claude/hooks/Invoke-ClaudeSessionHandoff.ps1",
         "timeout": 10
       }
     },
@@ -102,8 +102,8 @@
       "kind": "plugin",
       "ownership": "observed",
       "desired": {
-        "name": "remember@claude-plugins-official",
-        "enabled": true
+        "name": "remember@remember-pinned",
+        "enabled": false
       }
     },
     {
@@ -130,10 +130,10 @@
   ],
   "acceptance": [
     {
-      "id": "remember-posttooluse",
+      "id": "remember-capture-disabled",
       "provider": "claude",
       "ownership": "manual-gate",
-      "description": "Installed Remember PostToolUse capture completes within the accepted timeout."
+      "description": "A fresh Claude session runs the handoff relay with Remember PostToolUse capture disabled."
     }
   ]
 }

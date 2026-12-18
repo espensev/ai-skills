@@ -62,6 +62,11 @@ Repeated prompt events preserve an active baseline. A missing or stale draft
 requests at most one recovery continuation without refreshing that baseline;
 the stale attempt is archived. If another Stop handler has already continued
 the turn, stale prepared content fails neutrally instead of creating a loop.
+For both outcomes, archived `result.details.reason` and health `details.reason`
+record a fixed code such as `draft-missing`, `draft-too-large`, `pending-call`,
+`user-message`, or `draft-content-mismatch`. No transcript or draft text goes
+into these details. An outstanding call takes precedence over the last
+disqualifying transcript record.
 Q&A still skips draft authoring/publication, although prompt-time preparation
 adds one bounded process and temporary state write. Background-work skips remain.
 Compaction or missing instructions cannot grant publication on file existence.
@@ -428,9 +433,10 @@ sessions pick it up.
 
 `hooks/Invoke-ClaudeSessionHandoff.ps1` resolves `Test-HandoffNote.ps1` through
 the installed DevHome runtime manifest under `$env:MACHINE_TOOLS_ROOT`. It
-retains the runtime path and manifest checks, forwards Claude's `-Summary`
-argument, and exits 0 when the verifier returns normally without a note.
-An explicit nonzero verifier exit is propagated.
+retains the runtime path and manifest checks and runs the verifier in a child
+PowerShell process with Claude's stdin and `-Summary` argument. A missing
+note or stale claim returns 0 regardless of the last Git lookup. Explicit
+nonzero exits and unhandled verifier exceptions still fail the hook.
 
 From the canonical main checkout, install or check its projection in the
 selected `CLAUDE_CONFIG_DIR` home:

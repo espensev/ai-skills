@@ -35,6 +35,7 @@ $target = Get-PhysicalPath (Join-Path $releaseRoot 'shell/powershell/scripts/Tes
 if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
     throw "Installed DevHome handoff script missing: $target"
 }
-$global:LASTEXITCODE = 0
-& $target @args
+# A stale claim can leave Git's failure in LASTEXITCODE after a normal return.
+# Isolate the verifier so only its own process status reaches Claude.
+& (Join-Path $PSHOME 'pwsh') -NoLogo -NoProfile -NonInteractive -File $target @args
 exit $LASTEXITCODE

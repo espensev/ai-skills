@@ -1506,23 +1506,29 @@ function Test-DedicatedDraftCall {
         (Test-SamePath -Left $files[0].Groups['path'].Value -Right $DraftPath)
 }
 
-function Test-PreparedDraftFresh {
+function Get-PreparedDraftStatus {
     param([object] $State, [object] $Payload, [object] $Paths)
 
+    # Only fixed codes reach the health record and archived result. Never copy
+    # transcript values, paths, draft content or exception text into details.
+    if (-not (Test-Path -LiteralPath $Paths.Draft -PathType Leaf)) { return 'draft-missing' }
+    if ((Get-Item -LiteralPath $Paths.Draft).Length -gt $MaxDraftBytes) { return 'draft-too-large' }
     $stream = $null
     $reader = $null
+    $readFailure = 'transcript-unreadable'
     try {
         if ([string] $State.sessionId -cne [string] $Payload.session_id -or
             [string] $State.turnId -cne [string] $Payload.turn_id -or
-            -not (Test-SamePath -Left $State.transcript -Right $Payload.transcript_path)) { return $false }
+            -not (Test-SamePath -Left $State.transcript -Right $Payload.transcript_path)) { return 'ownership-mismatch' }
         $stream = [System.IO.FileStream]::new($State.transcript, 'Open', 'Read',
             [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
         $offset = [long] $State.transcriptOffset
-        if ($offset -lt 0 -or $offset -gt $stream.Length) { return $false }
+        if ($offset -lt 0 -or $offset -gt $stream.Length) { return 'transcript-offset-invalid' }
         $null = $stream.Seek($offset, [System.IO.SeekOrigin]::Begin)
         $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8, $true)
         $pending = @{}
-        $fresh = $false
+        $readFailure = 'transcript-invalid'
+        $status = 'draft-edit-missing'
         $draftContent = $null
         while ($null -ne ($line = $reader.ReadLine())) {
             if ([string]::IsNullOrWhiteSpace($line)) { continue }
@@ -1530,43 +1536,53 @@ function Test-PreparedDraftFresh {
             $entry = $record.payload
             if ($record.type -ceq 'response_item') {
                 if ($entry.type -match '_call$') {
-                    $fresh = $false
+                    $status = 'later-call'
                     $pending[[string] $entry.call_id] = Test-DedicatedDraftCall -Call $entry -DraftPath $Paths.Draft
                 }
                 elseif ($entry.type -match '_call_output$') {
-                    if (-not $pending.ContainsKey([string] $entry.call_id)) { $fresh = $false }
+                    if (-not $pending.ContainsKey([string] $entry.call_id)) { $status = 'unmatched-output' }
                     $pending.Remove([string] $entry.call_id)
                 }
                 elseif ($entry.type -ceq 'message' -and $entry.role -ceq 'assistant') { }
                 elseif ($entry.type -ceq 'reasoning') { }
-                else { $fresh = $false }
+                elseif ($entry.type -ceq 'message' -and $entry.role -ceq 'user') { $status = 'user-message' }
+                else { $status = 'unexpected-response' }
             }
             elseif ($record.type -ceq 'event_msg') {
                 if ($entry.type -ceq 'item_completed') {
                     $item = $entry.item
                     if ($item.type -ceq 'FileChange') {
-                        $fresh = $false
+                        $status = 'file-change-mismatch'
                         $changes = @($item.changes.PSObject.Properties)
-                        if ($entry.thread_id -ceq $State.sessionId -and $entry.turn_id -ceq $State.turnId -and
-                            $item.status -ceq 'completed' -and $pending.Count -eq 1 -and
-                            @($pending.Values)[0] -eq $true -and $changes.Count -eq 1 -and
+                        if ($pending.Count -ne 1 -or @($pending.Values)[0] -ne $true) {
+                            $status = 'non-dedicated-call'
+                        }
+                        elseif ($entry.thread_id -ceq $State.sessionId -and $entry.turn_id -ceq $State.turnId -and
+                            $item.status -ceq 'completed' -and $changes.Count -eq 1 -and
                             (Test-SamePath -Left $changes[0].Name -Right $Paths.Draft) -and
                             $changes[0].Value.type -ceq 'add') {
                             $draftContent = [string] $changes[0].Value.content
-                            $fresh = $true
+                            $status = 'edit-recorded'
                         }
                     }
-                    elseif ($item.type -notin @('AgentMessage', 'Reasoning')) { $fresh = $false }
+                    elseif ($item.type -notin @('AgentMessage', 'Reasoning')) { $status = 'unexpected-item' }
                 }
-                elseif ($entry.type -notin @('token_count')) { $fresh = $false }
+                elseif ($entry.type -notin @('token_count')) { $status = 'unexpected-event' }
             }
-            elseif ($record.type -cne 'token_usage_record') { $fresh = $false }
+            elseif ($record.type -ceq 'compacted') { $status = 'compaction' }
+            elseif ($record.type -cne 'token_usage_record') { $status = 'unexpected-record' }
         }
         $script:ValidatedTranscriptLength = $stream.Position
-        return $fresh -and $pending.Count -eq 0 -and $null -ne $draftContent -and
-            $draftContent.Replace("`r`n", "`n") -ceq (Read-SharedText -Path $Paths.Draft).Replace("`r`n", "`n")
+        if ($pending.Count -ne 0) { return 'pending-call' }
+        if ($status -cne 'edit-recorded') { return $status }
+        $readFailure = 'draft-unreadable'
+        if ($null -eq $draftContent -or
+            $draftContent.Replace("`r`n", "`n") -cne (Read-SharedText -Path $Paths.Draft).Replace("`r`n", "`n")) {
+            return 'draft-content-mismatch'
+        }
+        return 'fresh'
     }
-    catch { return $false }
+    catch { return $readFailure }
     finally {
         if ($null -ne $reader) { $reader.Dispose() }
         elseif ($null -ne $stream) { $stream.Dispose() }
@@ -1791,20 +1807,20 @@ function Complete-HandoffDraft {
             Write-HealthRecord -Status SKIPPED -Code 'tool-free-turn'
             Write-NeutralHookResult
         }
-        $hasBoundedDraft = (Test-Path -LiteralPath $Paths.Draft -PathType Leaf) -and
-            (Get-Item -LiteralPath $Paths.Draft).Length -le $MaxDraftBytes
-        if (-not $hasBoundedDraft -or -not (Test-PreparedDraftFresh -State $state -Payload $Payload -Paths $Paths)) {
+        $draftStatus = Get-PreparedDraftStatus -State $state -Payload $Payload -Paths $Paths
+        if ($draftStatus -cne 'fresh') {
+            $details = @{ reason = $draftStatus }
             if (-not $InitialStop) {
-                Move-AttemptToArchive -Paths $Paths -Kind failed -Code 'prepared-draft-stale'
-                Write-HealthRecord -Status FAILED -Code 'prepared-draft-stale'
+                Move-AttemptToArchive -Paths $Paths -Kind failed -Code 'prepared-draft-stale' -Details $details
+                Write-HealthRecord -Status FAILED -Code 'prepared-draft-stale' -Details $details
                 Write-HandoffFailureResult -Code 'prepared-draft-stale'
             }
             # Keep the original hash. In particular, do not rebaseline after a
             # concurrent publisher when recovering a missing or stale draft.
-            Move-AttemptToArchive -Paths $Paths -Kind orphaned -Code 'prepared-draft-recovery'
+            Move-AttemptToArchive -Paths $Paths -Kind orphaned -Code 'prepared-draft-recovery' -Details $details
             $state.preparation = 'recovery'
             Write-AtomicJson -Path $Paths.State -Value $state
-            Write-HealthRecord -Status PREPARED -Code 'prepared-draft-recovery'
+            Write-HealthRecord -Status PREPARED -Code 'prepared-draft-recovery' -Details $details
             Write-DraftInstruction -Context $Context -Paths $Paths
         }
     }

@@ -1,4 +1,7 @@
 BeforeDiscovery {
+    $script:hasVerifierSource = $env:MACHINE_CODE_ROOT -and (Test-Path -LiteralPath (
+        Join-Path $env:MACHINE_CODE_ROOT 'DevHome/shell/powershell/scripts/Test-HandoffNote.ps1'
+    ) -PathType Leaf)
     $verifier = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'common_dev/v2/Test-LocalMachineIdentity.ps1'
     $script:onController = $false
     if (Test-Path -LiteralPath $verifier -PathType Leaf) {
@@ -59,6 +62,53 @@ if (Test-Path -LiteralPath $Path -PathType Leaf) { exit 9 }
         $null = New-InstalledHandoffFixture 'exit 7'
         $result = Invoke-SessionHandoff (Join-Path $TestDrive 'missing-remember.md')
         $result.Code | Should -Be 7 -Because ($result.Lines -join ' | ')
+    }
+
+    It 'preserves redirected hook input and ignores a failed native probe on normal return' {
+        $null = New-InstalledHandoffFixture @'
+param([switch]$Summary)
+git cat-file -e 'missing-revision^{commit}' 2>$null
+if ($LASTEXITCODE -eq 0) { throw 'Expected the lookup to fail' }
+([Console]::In.ReadToEnd() | ConvertFrom-Json).cwd
+'@
+        $lines = @('{"cwd":"fixture workspace"}' | & pwsh -NoProfile -NonInteractive -File $hook -Summary 2>&1)
+        $LASTEXITCODE | Should -Be 0 -Because ($lines -join ' | ')
+        $lines | Should -Be 'fixture workspace'
+    }
+
+    It 'propagates an unhandled verifier exception' {
+        $null = New-InstalledHandoffFixture "throw 'fixture verifier failed'"
+        $result = Invoke-SessionHandoff (Join-Path $TestDrive 'unused.md')
+        $result.Code | Should -Be 1
+        ($result.Lines -join ' | ') | Should -Match 'fixture verifier failed'
+    }
+
+    Context 'DevHome report-only verifier' -Skip:(-not $hasVerifierSource) {
+        BeforeAll {
+            $source = Join-Path $env:MACHINE_CODE_ROOT 'DevHome/shell/powershell/scripts/Test-HandoffNote.ps1'
+            $null = New-InstalledHandoffFixture ([IO.File]::ReadAllText($source))
+            $repo = Join-Path $TestDrive 'fixture repo'
+            git init -q -b main $repo
+            git -C $repo -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline --allow-empty
+            $head = git -C $repo rev-parse HEAD
+            $null = [IO.Directory]::CreateDirectory((Join-Path $repo 'docs'))
+            [IO.File]::WriteAllText((Join-Path $repo 'docs/test.md'), 'fixture')
+        }
+
+        It 'reports <claims> without failing startup' -ForEach @(
+            @{ claims = 'HEAD'; confirmed = 1; stale = 0 }
+            @{ claims = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'; confirmed = 0; stale = 1 }
+            @{ claims = 'fix/missing'; confirmed = 0; stale = 1 }
+            @{ claims = 'docs/test.md'; confirmed = 1; stale = 0 }
+            @{ claims = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef HEAD'; confirmed = 1; stale = 1 }
+            @{ claims = 'HEAD deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'; confirmed = 1; stale = 1 }
+        ) {
+            $note = Join-Path $repo 'fixture note.md'
+            $claims.Replace('HEAD', $head).Split(' ') | ForEach-Object { '`' + $_ + '`' } | Set-Content -LiteralPath $note
+            $lines = @(& pwsh -NoProfile -NonInteractive -File $hook -Summary -Path $note -RepoRoot $repo 2>&1)
+            $LASTEXITCODE | Should -Be 0 -Because ($lines -join ' | ')
+            $lines[0] | Should -Match "confirmed=$confirmed stale=$stale unverifiable=0 uncheckable=0"
+        }
     }
 
     It 'rejects a releaseRoot that differs from the manifest commit path' {

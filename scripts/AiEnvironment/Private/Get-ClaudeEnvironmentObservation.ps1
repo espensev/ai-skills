@@ -119,8 +119,7 @@ function Get-ClaudeEnvironmentObservation {
     $hookRows = [System.Collections.Generic.List[object]]::new()
     foreach ($resource in @($Profile.resources | Where-Object { $_.provider -ceq 'claude' -and $_.kind -ceq 'hook' } | Sort-Object id)) {
         if ([string]$resource.ownership -ceq 'observed') {
-            # Observe an externally owned startup command without inventing a
-            # payload lock or an installer for its source in another repository.
+            # Observe the registration without assuming a payload lock.
             $desired = $resource.desired
             $expectedCommand = [Environment]::ExpandEnvironmentVariables([string]$desired.command).Replace('\', '/')
             $scriptPresent = Test-Path -LiteralPath (Resolve-AiPath ([string]$desired.scriptPath)) -PathType Leaf
@@ -199,14 +198,22 @@ function Get-ClaudeEnvironmentObservation {
             $pluginProperty = $enabledPlugins.PSObject.Properties[$name]
             if ($null -ne $pluginProperty) {
                 $configured = $true
-                $enabled = [bool]$pluginProperty.Value
+                if ($pluginProperty.Value -is [bool]) { $enabled = $pluginProperty.Value }
             }
         }
         $desiredEnabled = Get-AiProperty $resource.desired 'enabled'
-        if ($null -ne $desiredEnabled -and [bool]$enabled -ne [bool]$desiredEnabled) {
-            Add-AiReason -Reasons $Reasons -Code 'CLAUDE_PLUGIN_DISABLED' -Status 'DRIFTED' -Severity $(if ([string]$resource.ownership -ceq 'managed') { 'ERROR' } else { 'WARNING' }) -Lane 'activation' -Provider 'claude' -ResourceId ([string]$resource.id) -Detail 'Claude plugin enablement does not match the wanted-state profile.' -Evidence "configured=$configured;enabled=$enabled;desired=$desiredEnabled"
+        # Missing and malformed settings cannot prove explicit disablement.
+        $matchesDesired = $null -ne $enabled -and $enabled -eq $desiredEnabled
+        $activationCode = if ($matchesDesired) { 'CLAUDE_PLUGIN_ACTIVATION_CURRENT' }
+            elseif ($desiredEnabled) { 'CLAUDE_PLUGIN_DISABLED' }
+            else { 'CLAUDE_PLUGIN_DISABLEMENT_UNCONFIRMED' }
+        $owned = [string]$resource.ownership -ceq 'managed'
+        $severity = if ($matchesDesired) { 'INFO' } elseif ($owned) { 'ERROR' } else { 'WARNING' }
+        $evidence = "configured=$configured;enabled=$enabled;desired=$desiredEnabled"
+        if (-not $matchesDesired) {
+            Add-AiReason -Reasons $Reasons -Code $activationCode -Status 'DRIFTED' -Severity $severity -Lane 'activation' -Provider 'claude' -ResourceId ([string]$resource.id) -Detail 'Claude plugin enablement does not match the wanted-state profile.' -Evidence $evidence
         }
-        Add-AiCheck -Checks $Checks -Id "resource.$($resource.id).activation" -Result $(if ($configured -and [bool]$enabled -eq [bool]$desiredEnabled) { 'PASS' } else { 'FAIL' }) -Severity $(if ([string]$resource.ownership -ceq 'managed') { 'ERROR' } else { 'WARNING' }) -ReasonCode 'CLAUDE_PLUGIN_DISABLED' -Owned $([string]$resource.ownership -ceq 'managed') -Evidence "configured=$configured;enabled=$enabled;desired=$desiredEnabled"
+        Add-AiCheck -Checks $Checks -Id "resource.$($resource.id).activation" -Result $(if ($matchesDesired) { 'PASS' } else { 'FAIL' }) -Severity $severity -ReasonCode $activationCode -Owned $owned -Evidence $evidence
 
         $registryRecordPresent = $registryAvailable -and
             @($registryRecords.Keys) -ccontains $name -and

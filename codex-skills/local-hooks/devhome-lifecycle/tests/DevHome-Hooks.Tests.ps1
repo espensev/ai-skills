@@ -578,18 +578,32 @@ This paragraph is intentionally ignored.
             }
 
             It 'retains the baseline and requests one recovery for <Case>' -ForEach @(
-                @{ Case='missing' }, @{ Case='steering' }, @{ Case='later-tool' }, @{ Case='compaction' }
-                @{ Case='mixed-work' }, @{ Case='pending-work' }, @{ Case='changed-file' }, @{ Case='malformed-transcript' }
-                @{ Case='template-literal' }
+                @{ Case='missing'; Reason='draft-missing' }
+                @{ Case='oversized'; Reason='draft-too-large' }
+                @{ Case='steering'; Reason='user-message' }
+                @{ Case='later-tool'; Reason='pending-call' }
+                @{ Case='compaction'; Reason='compaction' }
+                @{ Case='mixed-work'; Reason='non-dedicated-call' }
+                @{ Case='pending-work'; Reason='pending-call' }
+                @{ Case='changed-file'; Reason='draft-content-mismatch' }
+                @{ Case='malformed-transcript'; Reason='transcript-invalid' }
+                @{ Case='template-literal'; Reason='non-dedicated-call' }
+                @{ Case='unknown-record'; Reason='unexpected-record' }
+                @{ Case='orphan-output'; Reason='unmatched-output' }
+                @{ Case='no-edit'; Reason='draft-edit-missing' }
             ) {
                 $first = Invoke-HandoffRelayProcess -RememberProjectsRoot $script:RememberProjectsRoot -Payload $script:PreparedPayload
                 $draft = Get-HandoffRelayDraftPath -Output $first.Output
                 $statePath = $draft -replace '\.draft\.md$', '.state.json'
                 $baseline = (Get-Content -Raw -LiteralPath $statePath | ConvertFrom-Json).baselineHash
-                if ($Case -ne 'missing') {
+                if ($Case -notin 'missing','no-edit') {
                     Write-PreparedDraft -DraftPath $draft -MixedWork:($Case -eq 'mixed-work') -PendingWork:($Case -eq 'pending-work') -TemplateLiteral:($Case -eq 'template-literal')
                 }
                 switch ($Case) {
+                    'oversized' { ('x' * 131073) | Set-Content -LiteralPath $draft }
+                    'unknown-record' { Add-PreparedRecords @(@{ type='private-record-name'; payload=@{} }) }
+                    'orphan-output' { Add-PreparedRecords @(@{ type='response_item'; payload=@{ type='function_call_output'; call_id='private-id' } }) }
+                    'no-edit' { Set-Content -LiteralPath $draft -Value 'unrecorded edit' }
                     'steering' { Add-PreparedRecords @(@{ type='response_item'; payload=@{ type='message'; role='user'; content=@(@{type='input_text';text='Also fix the second issue.'}) } }) }
                     'later-tool' { Add-PreparedRecords @(@{ type='response_item'; payload=@{ type='function_call'; name='exec_command';call_id='later';arguments='{}' } }) }
                     'compaction' { Add-PreparedRecords @(@{ type='compacted'; payload=@{} }) }
@@ -600,6 +614,13 @@ This paragraph is intentionally ignored.
                 $stop = Invoke-HandoffRelayProcess -RememberProjectsRoot $script:RememberProjectsRoot -Payload $script:PreparedPayload
                 ($stop.Output | ConvertFrom-Json).decision | Should -BeExactly 'block'
                 (Get-Content -Raw -LiteralPath $statePath | ConvertFrom-Json).baselineHash | Should -BeExactly $baseline
+                $archive = Get-ChildItem -LiteralPath (Split-Path $draft) -Filter '*.orphaned.*.state.json'
+                $result = (Get-Content -Raw -LiteralPath $archive.FullName | ConvertFrom-Json).result
+                $result.code | Should -BeExactly 'prepared-draft-recovery'
+                $result.details.PSObject.Properties.Name | Should -BeExactly 'reason'
+                $result.details.reason | Should -BeExactly $Reason
+                $healthPath = Join-Path (Split-Path $script:RememberProjectsRoot) 'handoff-relay/latest-status.json'
+                (Get-Content -Raw -LiteralPath $healthPath | ConvertFrom-Json).details.reason | Should -BeExactly $Reason
                 (Get-Content -Raw -LiteralPath $script:PreparedTarget).Trim() | Should -BeExactly '# baseline'
                 $script:PreparedPayload.stop_hook_active = $true
                 $retry = Invoke-HandoffRelayProcess -RememberProjectsRoot $script:RememberProjectsRoot -Payload $script:PreparedPayload
@@ -635,6 +656,10 @@ This paragraph is intentionally ignored.
                 $script:PreparedPayload.stop_hook_active=$true
                 $stop=Invoke-HandoffRelayProcess -RememberProjectsRoot $script:RememberProjectsRoot -Payload $script:PreparedPayload
                 ($stop.Output | ConvertFrom-Json).PSObject.Properties.Name | Should -Not -Contain 'decision'
+                $failed = Get-ChildItem -LiteralPath (Split-Path $draft) -Filter '*.failed.*.state.json'
+                $result = (Get-Content -Raw -LiteralPath $failed.FullName | ConvertFrom-Json).result
+                $result.code | Should -BeExactly 'prepared-draft-stale'
+                $result.details.reason | Should -BeExactly 'user-message'
                 (Get-Content -Raw -LiteralPath $script:PreparedTarget).Trim() | Should -BeExactly '# baseline'
             }
 

@@ -32,11 +32,12 @@ persisted Codex hook trust hashes. `Approve-AiEnvironmentLock` promotes a
 observation, compatibility, trust, and behavioral acceptance gate passes with
 `CURRENT` status. Provider adapters remain private to the module.
 
-The Claude adapter also observes the existing `Test-HandoffNote.ps1`
-SessionStart registration: event, matcher, exact command, timeout, synchronous
-execution, script existence, duplicate registrations, and `disableAllHooks`.
-This is an observed resource owned by DevHome, so it needs no Ai-Skills payload
-lock and grants no repair authority. The observer expands `%NAME%` references
+The Claude adapter observes the main home's `Invoke-ClaudeSessionHandoff.ps1`
+SessionStart registration. It checks event, matcher, exact command, timeout,
+synchronous execution, script existence, duplicate registrations, and
+`disableAllHooks`. The wrapper resolves the installed DevHome verifier. Its
+registration remains observation-only, with no payload lock or repair
+authority. The observer expands `%NAME%` references
 in its profile's expected command and script path at read time; Claude's
 `settings.json` still contains a concrete command. A passing observation proves
 the selected settings file, not effective policy from other settings layers
@@ -48,6 +49,11 @@ is missing, or a persisted Codex hook trust hash differs from the lock.
 The Claude registry check counts every declaration in `enabledPlugins`.
 Only an explicit JSON `false` exempts a declaration from requiring a record.
 Plugins listed in the wanted-state profile have a separate installation check.
+The main Claude profile expects `remember@remember-pinned` explicitly disabled.
+An absent or malformed setting leaves disablement unconfirmed. The
+`remember-capture-disabled` manual gate requires fresh-session evidence that
+the relay still runs with capture off. Earlier PostToolUse receipts cannot
+satisfy this gate.
 Foreign marketplace failures stay in a separate owner-review lane so they do not hide
 the health of managed payloads.
 

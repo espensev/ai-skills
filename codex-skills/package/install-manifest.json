@@ -21,8 +21,8 @@
     "usage-stats"
   ],
   "source_only_skills": [
-    "telemetry-live-ops",
-    "verify"
+    "devhome-shell-verify",
+    "telemetry-live-ops"
   ],
   "contract_files": [
     "planning-contract.md",

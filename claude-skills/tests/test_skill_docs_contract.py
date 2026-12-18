@@ -296,9 +296,10 @@ class TestSkillDocsContract(unittest.TestCase):
             "qa",
             "review",
             "usage-stats",
-            # 2026-10-26 audit: 7 of 25 automatic `verify` selections were in
-            # projects unrelated to the DevHome shell profile.
-            "verify",
+            # 2026-10-26 audit: 7 of 25 automatic selections of this skill,
+            # then named `verify`, were in projects unrelated to the DevHome
+            # shell profile.
+            "devhome-shell-verify",
         ):
             text = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
             description = next(line for line in text.splitlines() if line.startswith("description:"))

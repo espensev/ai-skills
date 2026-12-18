@@ -1492,7 +1492,7 @@ followUpQueueMode = "steer"
         $lockPath = Join-Path $script:Fixture.AgentsHome '.skill-lock.json'
         Remove-Item -LiteralPath $lockPath -Force
 
-        foreach ($skillName in @('agents-sdk', 'verify', 'custom-local')) {
+        foreach ($skillName in @('agents-sdk', 'devhome-shell-verify', 'custom-local')) {
             $skillFile = Join-Path $skillsRoot "$skillName\SKILL.md"
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $skillFile) -Force
             Set-Content -LiteralPath $skillFile -Value "# $skillName" -Encoding utf8NoBOM
@@ -1540,7 +1540,7 @@ followUpQueueMode = "steer"
 
         $writtenLock = Get-Content -Raw -LiteralPath $lockPath | ConvertFrom-Json -Depth 50
         $writtenLock.skills.'agents-sdk'.source | Should -BeExactly 'cloudflare/skills'
-        $writtenLock.skills.verify.source | Should -BeExactly 'espensev/ai-skills'
+        $writtenLock.skills.'devhome-shell-verify'.source | Should -BeExactly 'espensev/ai-skills'
         $writtenLock.skills.'custom-local'.source | Should -BeExactly 'local/agents-skills'
         $writtenLock.skills.PSObject.Properties['uninstalled-legacy'] | Should -BeNullOrEmpty
 

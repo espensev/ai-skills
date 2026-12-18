@@ -34,7 +34,7 @@ the selected files with PowerShell.
 
 Kimi Code and Z.ai through Claude Code can reuse portable instructions.
 Check for client-specific commands and local dependencies first. For example,
-`verify` requires DevHome. The release installer and exporter still target
+`devhome-shell-verify` requires DevHome. The release installer and exporter still target
 Claude and Codex only.
 
 ## Quick Start

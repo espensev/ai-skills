@@ -108,16 +108,17 @@ material such as `telemetry-live-ops` by default.
 
 ### Maintain the local DevHome verification recipe
 
-`verify` is a machine-specific, source-only skill generated for both providers
-from `skills-src/verify/SKILL.src.md`. Its existing Codex discovery path is the
-shared agents root; its Claude path is below `CLAUDE_CONFIG_DIR`. Preserve these
-paths so existing discovery and explicit reads continue to work:
+`devhome-shell-verify` is a machine-specific, source-only skill generated for
+each provider from `skills-src/devhome-shell-verify/SKILL.src.md`. It was
+named `verify` until 2026-12-18. That name replaced Claude Code's own `verify`
+skill, which Claude Code runs before each commit. Codex discovers it in the
+shared agents root, and Claude below `CLAUDE_CONFIG_DIR`. Keep those two roots:
 
 ```powershell
 $agentsRoot = Join-Path $env:MACHINE_CODE_ROOT 'DevHome/state/agents/skills'
 $claudeRoot = Join-Path $env:CLAUDE_CONFIG_DIR 'skills'
-.\scripts\Install-AgentSkills.ps1 -Provider Codex -CodexTargets $agentsRoot -SkillNames verify -AllowSourceOnly -Force
-.\scripts\Install-AgentSkills.ps1 -Provider Claude -ClaudeTargets $claudeRoot -SkillNames verify -AllowSourceOnly -Force
+.\scripts\Install-AgentSkills.ps1 -Provider Codex -CodexTargets $agentsRoot -SkillNames devhome-shell-verify -AllowSourceOnly -Force
+.\scripts\Install-AgentSkills.ps1 -Provider Claude -ClaudeTargets $claudeRoot -SkillNames devhome-shell-verify -AllowSourceOnly -Force
 ```
 
 Replace `-Force` with `-Check` for a read-only drift check, or with `-DryRun`

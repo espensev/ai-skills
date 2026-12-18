@@ -49,13 +49,13 @@ Describe "selective skill installation" -Tag 'SelectiveSkills' {
 
     It "requires explicit selection, destination and opt-in for source-only skills" {
         $target = Join-Path $TestDrive 'source-only'
-        { & $script:Installer -Provider Codex -CodexTargets $target -SkillNames verify } |
+        { & $script:Installer -Provider Codex -CodexTargets $target -SkillNames devhome-shell-verify } |
             Should -Throw '*Invalid selected skill*'
         { & $script:Installer -Provider Codex -CodexTargets $target -AllowSourceOnly } |
             Should -Throw '*requires SkillNames and explicit targets*'
-        { & $script:Installer -Provider Codex -SkillNames verify -AllowSourceOnly } |
+        { & $script:Installer -Provider Codex -SkillNames devhome-shell-verify -AllowSourceOnly } |
             Should -Throw '*requires SkillNames and explicit targets*'
-        { & $script:Installer -Provider Codex -CodexTargets $target -SkillNames @('verify', '../escape') -AllowSourceOnly } |
+        { & $script:Installer -Provider Codex -CodexTargets $target -SkillNames @('devhome-shell-verify', '../escape') -AllowSourceOnly } |
             Should -Throw '*Invalid selected skill*'
         Test-Path -LiteralPath $target | Should -BeFalse
     }
@@ -65,17 +65,17 @@ Describe "selective skill installation" -Tag 'SelectiveSkills' {
         @{ Provider = 'Claude'; Package = 'claude-skills'; TargetParameter = 'ClaudeTargets' }
     ) {
         $target = Join-Path $TestDrive "local-$Provider"
-        $selection = @{ Provider = $Provider; SkillNames = 'verify'; AllowSourceOnly = $true }
+        $selection = @{ Provider = $Provider; SkillNames = 'devhome-shell-verify'; AllowSourceOnly = $true }
         $selection[$TargetParameter] = $target
         & $script:Installer @selection -DryRun | Out-Null
         Test-Path -LiteralPath $target | Should -BeFalse
         & $script:Installer @selection | Out-Null
         @(Get-ChildItem -LiteralPath $target) | Should -HaveCount 1
-        (Get-FileHash -LiteralPath (Join-Path $target 'verify/SKILL.md')).Hash |
-            Should -BeExactly (Get-FileHash -LiteralPath (Join-Path $script:RepoRoot "$Package/skills/verify/SKILL.md")).Hash
+        (Get-FileHash -LiteralPath (Join-Path $target 'devhome-shell-verify/SKILL.md')).Hash |
+            Should -BeExactly (Get-FileHash -LiteralPath (Join-Path $script:RepoRoot "$Package/skills/devhome-shell-verify/SKILL.md")).Hash
         & $script:Installer @selection -Check | Out-Null
         $LASTEXITCODE | Should -Be 0
-        Add-Content -LiteralPath (Join-Path $target 'verify/SKILL.md') -Value 'local drift'
+        Add-Content -LiteralPath (Join-Path $target 'devhome-shell-verify/SKILL.md') -Value 'local drift'
         { & $script:Installer @selection -Check | Out-Null } | Should -Throw '*1 drifted*'
         & $script:Installer @selection -Force | Out-Null
         & $script:Installer @selection -Check | Out-Null

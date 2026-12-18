@@ -3,6 +3,7 @@
   "generated_skills": [
     "browser-control",
     "deep-audit",
+    "devhome-shell-verify",
     "diagnosing-bugs",
     "docs-sync",
     "handoff",
@@ -11,8 +12,7 @@
     "qa",
     "review",
     "skill-authoring",
-    "usage-stats",
-    "verify"
+    "usage-stats"
   ],
   "provider_owned_shared_skills": [
     "telemetry-live-ops"

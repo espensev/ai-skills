@@ -51,7 +51,7 @@ vendor into their own `.claude/skills` runtime tree.
 | Deep Audit | `/deep-audit` | Trace runtime costs and lifecycle, reconcile conflicting evidence and resume the next actionable decision. Keep the entire skill directory together for mode selection. |
 | Skill Authoring | `/skill-authoring` | Create and revise Agent Skills with focused discovery metadata, progressive disclosure, and package wiring |
 
-`verify` remains a source-only DevHome shell recipe, generated from the same
+`devhome-shell-verify` is a source-only DevHome shell recipe, generated from the same
 source as the Codex version. It separates source tests from installed console
 acceptance. Maintain its existing local copy with the explicit opt-in commands
 in [Local Agent Skill Access](../docs/local-agent-skill-access.md#maintain-the-local-devhome-verification-recipe).

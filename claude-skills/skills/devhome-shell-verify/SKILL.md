@@ -1,5 +1,5 @@
 ---
-name: verify
+name: devhome-shell-verify
 description: "Use when a DevHome shell/powershell profile or module change needs tests and evidence from interactive pwsh and Windows PowerShell 5.1 consoles. Do not use for handoff claims, deployments, general test results, or work outside the DevHome PowerShell profile; use the workflow that owns that work (review, qa, land)."
 ---
 
@@ -88,7 +88,8 @@ catch errors inside the script and redirect all streams to its log. A reported
 
 ## Ownership
 
-This machine-specific recipe is generated for both providers from
-`skills-src/verify/SKILL.src.md` in Ai-Skills. It remains source-only for portable
-exports. Use the explicit selected-skill install and check commands in
+This machine-specific recipe is generated for each provider from
+`skills-src/devhome-shell-verify/SKILL.src.md` in Ai-Skills. It remains
+source-only for portable exports. It is not named `verify` because a skill
+with that name replaces the provider's own and is run before every commit. Use the explicit selected-skill install and check commands in
 `docs/local-agent-skill-access.md` to maintain its existing local roots.

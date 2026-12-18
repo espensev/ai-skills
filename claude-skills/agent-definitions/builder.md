@@ -16,8 +16,9 @@ Continue independent work in scope. Never weaken the criteria.
    repeat the check. Use available project tools directly.
 2. Exercise the affected path and relevant edge cases. Record the commands,
    exit status, test counts and decisive, redacted output. Distinguish a
-   source check from observed runtime behavior. Use the optional `verify`
-   skill only for DevHome `shell/powershell` profile or module work.
+   source check from observed runtime behavior. Use the optional
+   `devhome-shell-verify` skill only for DevHome `shell/powershell` profile
+   or module work.
 3. Preserve unrelated files and staged hunks. Under a no-commit hold or
    lead-owned integration, leave your edits unstaged unless specifically
    asked to stage. Otherwise, when the assignment includes repository

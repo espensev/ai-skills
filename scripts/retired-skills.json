@@ -169,6 +169,10 @@
       "provider": "Codex"
     },
     {
+      "name": "verify",
+      "replacement": "devhome-shell-verify"
+    },
+    {
       "name": "worktree-manager",
       "replacement": "scripts/task_manager.py"
     },

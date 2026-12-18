@@ -92,7 +92,7 @@ These installable extras include guidance and, where needed, supporting tools.
 machine-local telemetry deployment details and is not copied by the provider
 package installer.
 
-`verify` is the source-only DevHome shell recipe shared with Claude. It
+`devhome-shell-verify` is the source-only DevHome shell recipe shared with Claude. It
 distinguishes source tests from installed console acceptance. Its existing
 local discovery root is maintained through the explicit opt-in commands in
 [`Local Agent Skill Access`](../docs/local-agent-skill-access.md#maintain-the-local-devhome-verification-recipe),

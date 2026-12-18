@@ -4,8 +4,9 @@ This review measures what the Grok `expert-team` crew, the Claude standing
 agents and the Claude skills did in recorded sessions. It follows the
 [same-day evidence review](review-2026-12-18-skills-agents.md), which covered
 the scorers and fixtures. Two source changes came out of it at first. The
-expert-team changes followed the same day, once the owner approved them.
-Everything else is an open decision.
+expert-team changes followed the same day, once the owner approved them,
+and so did the `verify` rename, the generated Codex agents and the model
+defaults. The rest is open.
 
 ## What changed in source
 
@@ -13,6 +14,9 @@ Everything else is an open decision.
 |---|---|
 | `verify` now opens with a scope check and sends other work to the project's own checks or `qa`. | 7 of 14 main-session requests were for work outside DevHome `shell/powershell`. Two of those said so in their own arguments. The installed copy matched HEAD, so this describes the current text. |
 | `qa-engineer` must confirm a path was clean before `git restore`, `git checkout --` or `git stash`. | 18 of 26 QA runs issued those commands 48 times. Eight were `git restore -- .` and most touched product source during mutation checks. A builder under a hold leaves its work unstaged on the same paths. Whether any work was lost was not examined. |
+| The DevHome recipe is renamed `devhome-shell-verify`, and `verify` is registered as retired. | Claude Code ships its own `verify` skill. A personal skill with that name replaces it and is run before each commit in every repository. See decision 3. |
+| The Codex agent files are generated from the Claude definitions. | The August files had no source here and still routed to the retired `chief-operator`. Codex ran the scout 51 times and the builder 15 in 30 days. See decision 5. |
+| Every Claude worker names a default model below the top tier. | Under `inherit`, builder and critic ran nine times on Mythos in 30 days. The owner asked for cost-careful defaults with the lead deciding. See decision 4. |
 
 Routing gave no reason to change the other skills. What happened after a
 skill loaded was not examined.
@@ -205,11 +209,13 @@ are one 2026-12-17 session and the session that generated the Grok skills.
 Its nearest Codex analogs, `audit-gated-subagents` and `manager`, were not
 evaluated here.
 
-Of 449 subagent sessions, 319 had no role, 46 used `research-scout`, 41
-`explorer`, 22 `worker` and 15 `builder`. The five agent files in
-`CODEX_HOME` date from 2026-08-13 and have no source here. Three of them
-route `next` to the retired `chief-operator`. The critic, QA and fixer roles
-had no runs.
+Of 449 subagent sessions in `CODEX_HOME`, 319 had no role, 46 used
+`research-scout`, 41 `explorer`, 22 `worker`, 15 `builder`, 5 `guardian`
+and one `adversarial-critic`. The five agent files there date from
+2026-08-13 and have no source here. Three of them route `next` to the
+retired `chief-operator`. Two account homes under `codex-accounts` hold the
+same five files. Over 30 days across the three homes, the scout ran 51
+times, the builder 15, the critic 6, the fixer 3 and QA once.
 
 ## Open decisions
 
@@ -231,19 +237,45 @@ had no runs.
    named `verify` in place is told to run it before each commit, except for
    docs or tests. So the recipe had replaced the bundled skill and was the
    target of that instruction in every repository. The bundled `verify` is
-   left on. Codex read the old path in 20 sessions over 45 days. Fourteen were
-   sent there by the August `builder.toml` and six took the path from the
-   skill catalog, so neither depends on the old name once that file is
-   replaced.
-4. Decided on 2026-12-18: keep `model: sonnet` on QA and scout. Leads name a
-   model on almost every launch. Of 63 QA and scout launches in 30 days, 51
-   asked for Opus, 9 for Sonnet and 3 used the default. Dropping the field
-   would move those three to the session's model.
+   left on. Codex read the old path in 22 sessions over 45 days across its
+   three homes. Fifteen were sent there by the August `builder.toml` and
+   seven took the path from the skill catalog, so neither depends on the old
+   name once those files are replaced. Installed on 2026-12-18 from
+   `a038090`. The new name went to the Claude, shared agents and Grok skill
+   roots, and the three old `verify` folders were removed after a backup.
+   `Sync-SharedSkillLock.ps1` reconciled the shared `.skill-lock.json`. It
+   also dropped four stale entries: `cc-workflow-builder`, `chief-operator`,
+   `docs-clean` and `ship`.
+4. Decided on 2026-12-18 by the owner. Defaults are sane and the stronger
+   lead decides. Grok may run at its highest setting to use its quota.
+   Claude and Codex stay careful with cost.
+   - Claude: every worker names a default below the top tier. Builder,
+     critic and review-specialist use opus, and QA, scout and fixer use
+     sonnet. A model named on the launch overrides the default. Under
+     `inherit`, builder and critic ran nine times on Mythos in 30 days,
+     about 3.9M output tokens. Of 63 QA and scout launches in that time, 51
+     asked for Opus, 9 for Sonnet and 3 used the default.
+   - Codex: a `model` or `model_reasoning_effort` in an agent file
+     overrides the parent's spawn, so the generated files carry neither. A
+     worker inherits the parent's model and effort unless the spawn names
+     them. Parents named a model on 222 of 947 spawns across the three homes
+     in 30 days. Spawns with no role mostly ran at the parent's `ultra`.
+   - Grok: its config runs sessions on `grok-4.7-build-fast` at `xhigh` and
+     passes the model to subagents. All 237 recorded children ran on that
+     model, including three launches of the Claude `research-scout`. The
+     spawn tool takes no model.
 5. Decided on 2026-12-18: the Codex agent files are generated from the Claude
    definitions by `scripts/build_codex_agents.py` and versioned in
-   `codex-skills/agent-definitions/`. This replaces the five August files,
-   which still forced the handoff shape, sent every builder change to
-   `verify` and, in three files, routed to the retired `chief-operator`.
-   `review-specialist` is not generated. No Codex run has used the new text.
+   `codex-skills/agent-definitions/`. They replace the August files in
+   `CODEX_HOME` and two account homes, fifteen copies of five files. Those
+   still forced the handoff shape, sent every builder change to `verify` and,
+   in three files, routed to the retired `chief-operator`.
+   `review-specialist` is not generated. Installed on 2026-12-18 in all
+   three homes, and the package skills in the two account homes were
+   refreshed. No Codex run has used the new text.
 6. Rerun this measurement after the crew has runs on the current text.
    Provider CLI trials remain opt-in.
+7. Decide whether to set `[agents] default_subagent_reasoning_effort` in each
+   Codex home's config. An explicit spawn value overrides it, so the parent
+   keeps the choice. The docs imply it would also apply when a spawn names a
+   model but no effort. Those spawns now run at that model's own default.

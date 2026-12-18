@@ -9,7 +9,11 @@ the workers Codex gets and the exact text that differs for Codex.
 Each file carries `name`, `description` and `developer_instructions`. The
 Claude `tools` and `model` fields are not carried over. A worker inherits the
 parent's model, reasoning effort and sandbox unless the spawn names a `model`
-or `reasoning_effort`, so the parent decides for each launch.
+or `reasoning_effort`, so the parent decides for each launch. A `model` or
+`model_reasoning_effort` in an agent file would override the spawn, so the
+generator writes neither. A cost-careful default belongs in
+`[agents] default_subagent_model` or `default_subagent_reasoning_effort` in
+the Codex config, which an explicit spawn value overrides.
 
 ## Generate and check
 
@@ -28,7 +32,8 @@ more than once, is an error.
 ## Install and compare
 
 The skill installer skips agents. Copy the `.toml` files into the `agents`
-directory under `CODEX_HOME`, then compare:
+directory of each Codex home in use, then compare each with `CODEX_HOME` set
+to that home:
 
 ```sh
 python -B scripts/build_codex_agents.py --installed

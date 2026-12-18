@@ -1,6 +1,6 @@
 ---
 name: codex-state-cleanup
-description: "Audit, compress, and safely prune a local Codex home, native memory, archived sessions, databases, caches, logs, and temporary state. Use when asked to clean, shrink, compact, or reclaim space under $CODEX_HOME. Do not use for deciding what facts belong in memory, ordinary repository cleanup, or deleting active credentials and sessions."
+description: "Use when auditing disk usage or reclaiming space under $CODEX_HOME. Do not use for memory content decisions or repository cleanup."
 ---
 
 # Codex State Cleanup
@@ -55,7 +55,8 @@ Audit first. Mutate only when the user asked for cleanup.
 Measure bytes, file counts, oldest/newest timestamps, and link type for each
 top-level directory. List large root files separately.
 
-For SQLite files, read only:
+For SQLite files, first ensure inspection cannot create sidecars or change
+the database. Otherwise use existing evidence or defer measurement. Read only
 
 - `PRAGMA journal_mode`
 - `PRAGMA page_size`
@@ -74,7 +75,10 @@ Classify every candidate:
 | Offline | database free pages, live-file ambiguity | defer until Codex closes |
 | Blocked | unknown ownership, failed gate, reparse-boundary doubt | report only |
 
-Show projected gross and net reclaimed bytes before deletion.
+Show projected gross and net reclaimed bytes before deletion. For an audit or
+preview, stop here. Report estimates, exclusions and unknowns inline. Skip
+archives, update notes, database maintenance, process changes and deletion.
+For cleanup, perform only the authorized steps below.
 
 ### 3. Compact native memory
 

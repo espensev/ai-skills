@@ -21,6 +21,11 @@ instance by hand.
 **Allowed:** the CDP endpoints below, driven by chrome-devtools-mcp or direct
 CDP calls (helper script included).
 
+Running a repository's own Playwright suite belongs to `/qa`. Use its
+configured runner and isolated test profile only when project and machine
+rules allow it. A test runner never authorizes attaching to a personal
+profile or bypassing the CDP rules for interactive inspection.
+
 ## Endpoints
 
 | Port | Instance | Profile |

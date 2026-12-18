@@ -1,6 +1,6 @@
 ---
 name: usage-stats
-description: "Use when reviewing token/cost usage, budgets, rate-limit forecasts, session tool or timeline activity, agent/campaign efficiency, or execution closeouts. Prefers measured telemetry with an explicitly estimated fallback. Do not use to operate a live telemetry deployment."
+description: "Use when reporting token usage, cost, budgets, rate limits, session activity or execution closeouts. Do not use to operate live telemetry."
 {{#claude}}
 argument-hint: "<summary|window|closeout|cost|breakdown|budget|forecast|history|tools|agents|timeline|compare|efficiency|trends|export> — usage, cost & agent analytics"
 user-invocable: true

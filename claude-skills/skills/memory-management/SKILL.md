@@ -10,27 +10,9 @@ metadata:
 
 # Memory Management — Durable Memory Hygiene
 
-Keeps durable project memory searchable as it grows: a typed write spec, a
-routing rule for where each fact belongs, and budget discipline for the
-always-loaded surface — plus an audit pass that flags drift and a cleanup
-pass that acts on it: cutting filler, merging duplicates, and fixing or
-dropping false and irrelevant entries before they cost recall.
-
-## Scope
-
-The repo-owned observation log (`data/observations.jsonl`, plus any
-synthesized health notes under `docs/observer/`) holds passive project
-intelligence. Memory-management owns memory hygiene — schema, placement,
-budget, and audits for durable conventions and lessons. Append to the
-observation log when the ask is "watch and record patterns over time";
-prefer this skill when the ask is "write, reorganize, or audit durable
-memory."
-
-## Dependencies
-
-- Required: none.
-- Optional: a repo observation log (`data/observations.jsonl`) this skill
-  promotes lessons from.
+Decide which facts will help a later session and where they belong.
+Use the repository observation log (`data/observations.jsonl`) for passive
+observations. Verify a reusable lesson before proposing it for memory.
 
 ## Commands
 
@@ -51,16 +33,14 @@ report-only audit that changes nothing.
 
 ## Discipline Core
 
-> Shared core: sections 1–8 are kept identical across the claude-skills and
-> codex-skills packages; the provider mechanics sections below intentionally
-> differ. Change both packages together, and never copy provider-specific
-> paths or write contracts across sides.
+Use the criteria below to assess candidate content. Apply the provider's
+storage and permission rules before acting on any recommendation.
 
 ### 1. Decide whether it is worth recording
 
 | Signal | Record? |
 |---|---|
-| Same trap hit a second time | Yes — mandatory |
+| Same trap hit a second time | Propose a reusable lesson with its trigger |
 | Non-obvious conclusion from an adversarial review or debugging session | Yes — record the Why |
 | Reusable baseline numbers (benchmarks, limits, comparisons) | Yes |
 | One-off bug, fixed, no reusable lesson | No — the commit message is enough |
@@ -177,7 +157,6 @@ existing groups; cross-theme entries get an "also see" pointer).
 ## Claude Code Mechanics
 
 ### Where memory lives
-
 Auto-memory is per project: `~/.claude/projects/<slug>/memory/`, where the
 slug is the absolute project path with `:`/`\`/`/` characters replaced by `-`
 (worktrees share the main repo's directory). `MEMORY.md` is the index loaded
@@ -269,10 +248,8 @@ backfill.
    backing topic files needed; verify drift-prone facts live when practical.
 3. For `record` or `update`: apply the gate and schema, determine machine
    scope, then write the topic file and index entry per the mechanics above.
-4. For `audit`: run the provider audit surface described in the mechanics
-   section. Audit alone is read-only; when the invocation asked for cleanup
-   (or was bare), feed the findings into the cleanup pass instead of
-   stopping at the report.
+4. For `audit`, run the audit tool and report the findings. For cleanup or
+   a bare invocation, continue to compression as described above.
 5. For `compress`: follow `references/compress.md` end to end — back up,
    verify claims against live state, classify (always-loaded duplicates
    first, false or drifted claims, tombstones, irrelevant entries,
@@ -291,7 +268,7 @@ backfill.
 | Observation log | `data/observations.jsonl` records observations; memory-management routes durable lessons into schema-clean memory |
 | `/docs-sync` | Docs drift checks complement memory audits — different truth surfaces |
 | `/review` | Review findings worth keeping become `feedback` entries with a Why |
-| `/qa` | Repeated QA findings are second-hit signals — record them |
+| `/qa` | Repeated QA findings are candidates for reusable lessons |
 
 ---
 

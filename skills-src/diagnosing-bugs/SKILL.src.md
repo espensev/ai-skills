@@ -1,6 +1,6 @@
 ---
 name: diagnosing-bugs
-description: "Use when the user wants the cause or fix for a reproducible bug, runtime or hook error, flaky behavior, or performance regression. Builds a red-capable feedback loop before changing code. Do not use merely to run or classify a known test suite (use qa), review a diff (use review), or audit runtime efficiency broadly (use deep-audit)."
+description: "Use when reproducing, diagnosing or fixing a specific bug, hook failure or performance regression. Do not use for routine test triage or a broad runtime audit."
 {{#claude}}
 argument-hint: "[<symptom|command>] - loop | perf | fix | postmortem"
 user-invocable: true
@@ -9,36 +9,31 @@ user-invocable: true
 
 # Diagnosing Bugs - Tight Feedback Loop
 
-Diagnose hard bugs by first building a command that can catch the user's exact
-symptom. Do not jump to a theory before a red-capable loop exists.
+Use `{{cmd}}diagnosing-bugs <symptom>` to isolate a reported failure. Match
+the evidence and stopping point to the question.
 
-**Default command:** `{{cmd}}diagnosing-bugs <symptom>`
-**Primary output:** a fix verified by the original loop, or a clear blocked
-diagnostic note listing what evidence is missing.
+## Choose the stopping point
 
----
+| Request | Command | Finish with |
+|---|---|---|
+| Reproduce or isolate | `loop` | A repeatable command, expected result and observed symptom |
+| Explain the cause | Diagnosis only | The evidence, likely cause, uncertainty and smallest next check |
+| Measure a slowdown | `perf` | A comparable baseline and a measured regression or a stated gap |
+| Correct the bug | `fix` | A minimal correction verified by the original reproduction and regression test |
+| Explain a resolved incident | `postmortem` | Cause, evidence, coverage and prevention |
 
-## Commands
-
-| Command | Usage | Purpose |
-|---------|-------|---------|
-| `loop` | `{{cmd}}diagnosing-bugs loop <symptom>` | Build or tighten the red-capable feedback loop. |
-| `perf` | `{{cmd}}diagnosing-bugs perf <symptom>` | Establish timing/profiling evidence before fixing a performance regression. |
-| `fix` | `{{cmd}}diagnosing-bugs fix <symptom>` | Reproduce, minimize, fix, and verify the bug. |
-| `postmortem` | `{{cmd}}diagnosing-bugs postmortem` | Capture cause, regression coverage, and prevention notes after the fix. |
-
-Default to `fix` when the user reports a concrete bug and has not requested a
-diagnosis-only pass.
-
-Select this skill from a bug report even when the user does not name it.
-Carry out the requested diagnosis or fix within the current task's authority;
-loading the skill does not authorize service restarts or other live changes.
-
----
+A concrete bug report defaults to `fix` unless the user limits the scope.
+For a question about why something failed, stop after diagnosis. Use existing
+evidence and permitted probes. A read-only request excludes instrumentation
+edits, new tests and temporary harness files. No mode grants permission to
+restart services or change live state.
 
 ## Core Rule
 
-No red-capable command, no confident diagnosis.
+For a fix, establish a check that fails on the reported symptom before
+editing. For diagnosis from supplied evidence alone, explain what that
+evidence establishes, label hypotheses and identify the smallest missing
+check. Do not claim to have reproduced anything you did not run.
 
 A valid loop is:
 
@@ -49,9 +44,8 @@ A valid loop is:
 - **Fast enough:** seconds if possible; narrow minutes only when the system
   genuinely requires it.
 
-When no loop can be built, stop and report what was tried. Ask for the missing
-artifact or access: logs, HAR, trace, core dump, screen recording with
-timestamps, fixture input, or permission to add temporary instrumentation.
+If reproduction is blocked, report what was tried and which evidence is
+missing. Ask for a log, trace or fixture only when needed to proceed.
 
 ---
 
@@ -60,7 +54,7 @@ timestamps, fixture input, or permission to add temporary instrumentation.
 Read local context first: `CONTEXT.md`, `{{ctx}}`, nearby ADRs, failing test
 docs, and the smallest relevant source area.
 
-Try loop shapes in this order:
+Choose the first permitted loop that can expose the symptom.
 
 1. Existing failing test narrowed to the bug.
 2. New regression test at the seam that reaches the real bug path.
@@ -150,8 +144,8 @@ not present. Test the highest-value falsifiable probe first.
 
 ## Phase 4: Instrument
 
-Probe one variable at a time. Prefer debugger or REPL inspection when available;
-otherwise add targeted logs at boundaries that distinguish hypotheses.
+Probe one variable at a time. Prefer existing traces, a debugger or a REPL.
+Add temporary logs only when edits are in scope.
 
 For temporary logs:
 
@@ -167,7 +161,7 @@ the change.
 
 ## Phase 5: Fix and Lock Down
 
-When a correct seam exists:
+For an authorized fix, use the following steps when a suitable test seam exists.
 
 1. Turn the minimized repro into a failing regression test.
 2. Run it and confirm it fails for the expected reason.
@@ -183,7 +177,7 @@ real failure mode.
 
 ## Phase 6: Cleanup and Handoff
 
-Before declaring done:
+For an implemented fix, confirm the following before reporting completion.
 
 - Re-run the original loop and report the command.
 - Run the regression test or explain why no correct seam exists.

@@ -270,7 +270,6 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertIn("name: repo-conventions", text)
         for heading in (
             "## Repository-First Workflow",
-            "## Capability Map",
             "## API Contracts",
             "## Backend Structure",
             "## Frontend Structure",
@@ -280,15 +279,16 @@ class TestSkillDocsContract(unittest.TestCase):
             "## Output Contract",
         ):
             self.assertIn(heading, text)
-        for former in (
-            "`api-design` / Start Here",
-            "`backend-patterns` / Workflow",
-            "`frontend-patterns` / Accessibility Rules",
-            "`e2e-testing` / Anti-Flake Rules",
-            "`deep-research` / Research Rules",
-            "`loop` / Output Contract",
+        # Preserve what each playbook teaches without requiring a list of retired names.
+        for practice in (
+            "idempotency and conflict handling",
+            "Are retries safe and bounded?",
+            "Preserve focus order and complete keyboard access",
+            "Do not hide deterministic bugs with global retries",
+            "Separate sourced fact, inference, and recommendation",
+            "Run the narrowest meaningful verification",
         ):
-            self.assertIn(former, text)
+            self.assertIn(practice, " ".join(text.split()))
 
     def test_development_skills_remain_available_for_implicit_invocation(self):
         automatic = (

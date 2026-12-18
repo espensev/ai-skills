@@ -113,12 +113,15 @@ opt-in; the release gate runs deterministic tests without provider calls.
 
 | Skill | Purpose |
 |---|---|
-| **manager** (Codex) | Orchestrate parallel agents in worktrees — launch, merge, verify builds |
-| **discover** (Codex) | Research a codebase before planning — map dependencies, assess feasibility, identify constraints |
+| **manager** (Codex) | Check a saved campaign snapshot or manage plans, launches, worktrees and integration |
+| **audit-gated-subagents** (Codex) | Define audit scope, independent reviews and approval gates before remediation |
+| **grand-sweep** (Codex) | Run a ZCode crew audit and report closure, coverage and verdict separately |
+| **handoff** | Verify earlier state and report or resume work as requested |
+| **discover** (Codex) | Answer bounded codebase questions inline, with evidence and constraints |
 | **qa** | Map changes to tests, run scoped or full suites, check coverage, triage failures, smoke-test a configured app (HTTP or desktop/GUI), generate regression tests |
 | **diagnosing-bugs** | Build a tight red-capable feedback loop, reproduce/minimize the symptom, fix, and verify hard bugs or performance regressions |
-| **review** | Review branch, staged, or working-tree diffs against standards, specs, and regression risk, writing durable findings under `docs/reviews/` |
-| **land** | Stage, commit, push validated work with campaign-aware commit grouping |
+| **review** | Review a diff, PR, plan or handoff. Return findings inline unless a saved report is requested or required and permitted |
+| **land** | Preview, commit, push existing commits or deliver changes within the requested scope |
 
 `repo-conventions` (codex-skills only) starts from the target repository's own
 rules, then supplies fallback playbooks for APIs, backend/frontend structure,
@@ -237,7 +240,8 @@ Each ready package follows a **contract-first, read-all write-scoped** design:
 - Skills reference shared contracts (`planning-contract.md`) that define required plan elements and agent specs
 - Agents read the full repo for context but only write to explicitly scoped files
 - All material claims require source evidence (file path, line number, or command output)
-- Shared skills keep an **equivalent workflow contract across Claude and Codex** while provider metadata, invocation surfaces, and narrow runtime details may differ. Declared provider-owned exceptions are `telemetry-live-ops`, whose machine-local presentation differs, and `review-controller`, whose shared product-review method uses Claude Agent/SendMessage versus Codex native collaboration bindings. A one-sided obligation is allowed only when the mechanism exists on one side only.
+- Shared skills keep an equivalent workflow across providers. Declare any
+  provider-specific behavior in the shared source or ownership manifest.
 
 The export script reads `release-manifest.json` to determine which packages are
 ready and applies the `portable-runtime` strategy to Claude and Codex.
@@ -266,8 +270,7 @@ in the release gate. Support files ship verbatim from
 provider). The provider-owned shared skills are listed in
 `provider_owned_shared_skills` and each has a reason in
 `declared_provider_forks`: `telemetry-live-ops` is a machine-local
-whole-document fork, while `review-controller` preserves one product-review
-method behind provider-native agent bindings. Every shared pair that is neither
+whole-document fork. Every shared pair that is neither
 generated nor declared fails the release gate:
 `scripts/Compare-ProviderSkillParity.ps1 -FailOnUndeclaredFork` exits non-zero
 on an undeclared fork, and on a generated pair whose `description:` diverges

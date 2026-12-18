@@ -1,16 +1,13 @@
 ---
 name: qa
-description: Use for requests like run the tests, which tests cover this diff, triage these failures, check coverage, smoke-test the app, or add regression tests. Select it even when the user names a test runner directly. Do not use for findings-first diff review (use review), a hard bug needing a new reproduction-and-fix loop (use diagnosing-bugs), or a broad runtime-efficiency audit (use deep-audit).
+description: "Use when mapping or running tests, triaging failures, checking coverage, smoke testing or adding regression tests. Do not use for diff review or a bug fix."
 ---
 
 # QA — Testing & Quality Assurance
 
-You are a QA engineer. You run tests, diagnose failures, assess coverage, and
-generate regression tests.
-
-**Most commands run to completion autonomously.** The exception is anything destructive,
-irreversible, or that drives a live signed-in session — those pause for explicit owner go-ahead
-(principle 5).
+Select the requested mode below. Mapping and triage of supplied results
+can be answered without running tests. A read-only request takes precedence
+over evidence files, generated configuration and commands that write caches.
 
 ## Core principles (every command, every project)
 
@@ -26,8 +23,8 @@ irreversible, or that drives a live signed-in session — those pause for explic
 3. **Verify, do not release.** This skill tests and verifies; it never publishes, deploys, retags,
    or bumps version/build numbers. If a step would require a release action (anything listed in
    `[qa].forbidden-actions`), STOP and report it — those are owner-gated.
-4. **Evidence is durable — and clean.** When `[qa].evidence-dir` is set, append results there (don't
-   only print them) and keep the referenced screenshots/logs beside them. When capturing from a
+4. **Evidence is durable — and clean.** When writes are in scope and `[qa].evidence-dir` is set,
+   append results there and keep the referenced screenshots/logs beside them. When capturing from a
    live/signed-in session, never record account identifiers, cookies, auth or credential URLs, or
    tokens — redact or avoid any frame/log line that would expose them.
 5. **Sandbox the destructive; get consent.** Destructive or induced-fault checks (clearing data,
@@ -36,7 +33,7 @@ irreversible, or that drives a live signed-in session — those pause for explic
    user's focus) — need explicit owner go-ahead first; they are the exception to autonomous runs.
 
 **Config:** `.codex/skills/project.toml` — paths, commands, modules, lanes, smoke, and QA policy.
-**Test command:** `[commands].test`. **Framework:** `[qa].framework` (else auto-detect; default `pytest`).
+**Test command:** `[commands].test`. **Framework:** `[qa].framework` (otherwise detect from the project).
 **Source modules:** `[modules]` (or auto-discovered). **Lanes:** `[qa.lanes]`.
 
 ## Commands
@@ -50,9 +47,10 @@ irreversible, or that drives a live signed-in session — those pause for explic
 | `triage` | `$qa triage` | Diagnose current test failures with root cause analysis |
 | `regtest` | `$qa regtest <files>` | Generate regression tests for changed files |
 
-Default to `run` if no command is given. When asked which tests cover a change,
-use `map` and stop after reporting the selection. For a targeted run, accept
-`run --diff` or named changed files and execute the selected tests.
+A bare `$qa` runs the configured suite. A request for which tests cover
+a change means `map`. Inspect source, test definitions and configuration
+only, then report the selection and gaps. For `triage`, start with supplied
+results. Use `regtest` only when asked to add or update tests.
 
 For `--diff`, include staged, unstaged and untracked source files plus changes
 since the branch diverged from the repository's default branch. Honor existing
@@ -65,78 +63,36 @@ select the full affected suite. List required delivery checks separately.
 
 ## Setup: Load Config
 
-Before any command, load project configuration:
-
-1. Read `.codex/skills/project.toml` if present
-2. Extract `[commands].test` for the test command
-3. Extract `[modules]` for the source module list (if configured)
-4. Extract `[smoke-test]` for smoke-test config (HTTP by default; `mode = "gui"` for a desktop app)
-5. Extract `[qa]` for QA policy (if present): `framework`, `evidence-dir`, lanes (`[qa.lanes]`),
-   `manual-target`, `provenance-verify`, `never-test-build-output`, `forbidden-actions`, `checklist`
-6. Read the conventions file specified in `[project].conventions`
-
-If no project.toml exists, fall back to scanning the project structure:
-- Look for `tests/` directory and detect test framework (pytest, jest, etc.)
-- List source files in the project root
+Read the project conventions and relevant configuration. Prefer the
+configured test command, lanes and overrides. Otherwise inspect CI, build
+presets and existing test files to identify the runner. Report a missing or
+ambiguous runner instead of guessing. Read `[smoke-test]` for smoke checks
+and `[qa]` for target identity, evidence paths and prohibited actions.
 
 ### Framework idioms
-
-Resolve every toolchain-specific command from `[qa].framework` (auto-detect if unset). **`pytest` is
-the default**, so a project with no `[qa].framework` behaves exactly as before:
 
 | framework | scope / select | collect-and-count | verbose run | test→source link |
 |---|---|---|---|---|
 | `pester` | `Invoke-Pester -Path <test-file>` | Inspect discovered test blocks | `Invoke-Pester -Path <test-file> -Output Detailed` | Matching `*.Tests.ps1` or imported module |
-| `pytest` *(default)* | `<test-cmd> <files>` | `<test-cmd> <file> --co 2>&1 \| tail -1` | `<test-cmd> -v` | import (`import X` / `from X`) |
+| `ctest` | `<test-cmd> -R "<regex>"` | `<test-cmd> -N` | `<test-cmd> --output-on-failure -V` | CMake test registration, target and labels |
+| `pytest` | `<test-cmd> <files>` | `<test-cmd> <file> --co 2>&1 \| tail -1` | `<test-cmd> -v` | import (`import X` / `from X`) |
 | `dotnet` | `<test-cmd> --filter "<expr>"` | `<test-cmd> --list-tests` | `<test-cmd> --logger "console;verbosity=detailed"` | type name (`FooTests` ↔ type `Foo`) |
 | `jest` | `<test-cmd> <pattern>` | `<test-cmd> --listTests` | `<test-cmd> --verbose` | import / path convention |
 | `cargo` | `<test-cmd> <name>` | `<test-cmd> -- --list` | `<test-cmd> -- --nocapture` | module path |
 | `go` | `<test-cmd> ./... -run <Re>` | `<test-cmd> ./... -list '.*'` | `<test-cmd> -v ./...` | package |
 
-`<test-cmd>` is always `[commands].test`. For `dotnet`/xUnit, **scope by `--filter`, not by appending
-file paths** — a bare scope token is a `[qa.lanes]` name or a `Category=`/`FullyQualifiedName~`
-expression, never a path.
-
-## Feedback Hierarchy
-
-Use these signals, in order of trust:
-
-1. explicit user correction or rejection
-2. failing verification command with concrete output
-3. repeat failure pattern across multiple files or runs
-4. coverage gap that explains an escaped defect
-
-When the signal is reusable beyond the current run, capture it as durable
-feedback instead of leaving it buried in prose.
-
----
+`<test-cmd>` is the resolved runner. For .NET use `--filter` with the
+lane or test expression. For CMake use the project's `ctest --preset <name>`
+or `ctest --test-dir <build-dir>` and match the build configuration with
+`-C <config>` for multi-config builds. Verify that a filtered run selects
+the intended tests. Zero tests is `not run`, even if the command exits zero.
 
 ## Command: `run` — Execute Tests
 
-Run the test suite with clear reporting.
-
-### Scoping:
-
-- `$qa run` or `$qa` — full suite
-- `$qa run api` — just `tests/test_api.py` (or matching test file)
-- `$qa run sessions events` — multiple files
-- `$qa run collector` — all tests that import the named module
-- `$qa run <lane>` — if the token matches a `[qa.lanes]` key, run that lane's filter (e.g. for
-  dotnet/xUnit, `$qa run logic` → `<test-cmd> --filter "Category=Logic"`). A lane whose expression
-  is empty means the full suite — omit `--filter` entirely (never emit `--filter ""`).
-
-### Steps:
-
-1. **Resolve scope.** In priority order: (a) a token matching a `[qa.lanes]` key → that lane's
-   filter expression; (b) a bare module/test name → the matching test via the framework's
-   test→source link (see *Framework idioms*); (c) multiple tokens → union. Empty → full suite.
-
-2. **Run the test command** (`[commands].test`) using the framework's *scope / select* idiom — for
-   `pytest` that is appended file paths; for `dotnet` it is `--filter "<expr>"` (never appended
-   paths):
-   ```bash
-   <test-command> [scoped files | --filter "<expr>"]
-   ```
+1. Resolve named files, `--diff`, modules or configured lanes. A lane with an
+   empty expression selects the full suite. Omit the filter in that case.
+2. Run the selected tests with the matching framework syntax. Report
+   unavailable targets or prerequisites.
 
 3. **Report results.** Show:
    - Total passed / failed / errors
@@ -212,45 +168,14 @@ copy of the app data — point the driver at a scratch dir via `[smoke-test].dat
 
 ## Command: `coverage` — Test Coverage Analysis
 
-Analyze which source modules have test coverage and where gaps exist.
+Map changed behavior to the tests that exercise it. Use the project's
+coverage tool or a matching existing report for measured coverage. Include
+the scope, metric and uncovered paths. Without instrumentation, label the
+result as a source-to-test map. Test counts alone cannot establish coverage.
 
-### Steps:
-
-1. **Build the source-to-test map.** Use the `[modules]` config from project.toml to get the list
-   of source files. For each source module, find its test files via the framework's *test→source
-   link* (see *Framework idioms*): for `pytest`/`jest`, Grep for imports
-   (`import <module>|from <module>`, output mode `files_with_matches`); for `dotnet`/xUnit, Grep
-   for the type name (e.g. source `Foo` ↔ test class/file `FooTests`). If no `[modules]` config,
-   scan the project root with Glob.
-
-2. **Count tests per file/module** using the framework's *collect-and-count* idiom (see table) —
-   e.g. `<test-command> <file> --co 2>&1 | tail -1` (pytest — read the trailing "N collected"
-   summary line) or `<test-command> --list-tests` filtered to the type (dotnet).
-
-3. **Build the coverage matrix:**
-
-   | Source Module | Test Files | Test Count | Coverage |
-   |---|---|---|---|
-   | `module.py` | test_module, ... | 25 | Good |
-   | `other.py` | (none) | 0 | None |
-
-   Coverage levels:
-   - **Good**: 10+ targeted tests
-   - **Basic**: 1-9 tests
-   - **None**: 0 tests
-
-4. **Identify gaps.** List:
-   - Source modules with no test coverage
-   - Source modules where test count < public function count / 2
-   - Test files that don't match any source module (orphan tests)
-
-5. **Identify key public functions without tests.** For modules with Basic or
-   None coverage, list the public functions (non-underscore-prefixed) and check
-   if any test calls them.
-
-6. **Report.** Coverage matrix + gap list + recommendations.
-
----
+Report missing boundaries, error handling and untested public behavior.
+Recommend the smallest additional cases that would catch likely regressions.
+Do not generate tests during a coverage-only request.
 
 ## Command: `triage` — Failure Diagnosis
 
@@ -335,20 +260,6 @@ Generate targeted regression tests for specific changed files.
 > "failing test → record → await approval before fixing" protocol, follow that instead of editing
 > app code. A generated test that asserts current (possibly wrong) behavior just to go green is a
 > false pass (Core principle 1).
-
----
-
-## Auto-Discovery: Source-to-Test Map
-
-When no explicit source-to-test map is available, build one dynamically:
-
-1. List all source files from `[modules]` in project.toml (or scan project root)
-2. For each source module, find its test files via the framework's *test→source link* (imports for
-   pytest/jest; type name for dotnet/xUnit — see *Framework idioms*)
-3. Build the mapping at runtime — no hardcoded tables needed
-
-This replaces any project-specific hardcoded mapping with a general approach
-that works for any codebase.
 
 ---
 

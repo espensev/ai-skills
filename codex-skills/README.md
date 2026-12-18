@@ -64,15 +64,14 @@ for its operator contract.
 | Skill | Command | Purpose |
 |---|---|---|
 | Manager | `$manager` | Orchestrate parallel agents: plan, launch, merge, verify |
-| Handoff | `$handoff` | Resume prior work from verified project state |
+| Handoff | `$handoff` | Verify prior state and report or continue as requested |
 | Discover | `$discover` | Research codebase before planning (supports optimization discovery) |
 | QA | `$qa` | Run tests, coverage, triage failures, and optional configured smoke checks |
-| Land | `$land` | Stage, commit, and push with smart file classification |
+| Land | `$land` | Preview, commit, push existing commits or deliver scoped changes |
 
 ### Optional Engineering Skills
 
-These skills are installable package extras. They do not add runtime scripts or
-slash commands; they add Codex-native guidance for common engineering tasks.
+These installable extras include guidance and, where needed, supporting tools.
 
 | Skill | Trigger | Purpose |
 |---|---|---|
@@ -82,10 +81,10 @@ slash commands; they add Codex-native guidance for common engineering tasks.
 | Deep Audit | auto | Trace runtime costs and lifecycle, reconcile conflicting evidence and resume the next actionable decision. Keep the entire skill directory together for mode selection. |
 | Diagnosing Bugs | auto | Build a red-capable feedback loop, reproduce/minimize the symptom, fix, and verify hard bugs or regressions |
 | Docs Sync | auto | Check documentation against current code |
-| Grand Sweep | auto | Run multi-tier grand audit campaigns as ZCode dynamic workflows with the bundled campaign kit (`crew.py` freeze/lanes/units/agg, kit snapshot under `build/kit/`, generic drivers), ask-content-gated probes, tiered reviewers, independent confirmation, lifecycle tend and recovery, and per-tier accounting |
+| Grand Sweep | auto | Run and resume ZCode crew audits. Report closure, coverage and verdict separately. Terminal failures or reported gaps require `PARTIAL` |
 | Memory Management | auto | Govern explicit updates to native Codex memory, keep generated registries read-only, enforce index budgets, and label controller/target machine provenance |
 | Repository Conventions | auto | Follow the target repo first, with fallback playbooks for API/backend/frontend structure, Playwright E2E, current research, and bounded local cycles |
-| Review | auto | Review branch, staged, or working-tree diffs against standards, specs, and regression risk |
+| Review | auto | Review diffs, plans and handoffs inline by default |
 | Skill Authoring | auto | Create and revise Agent Skills with focused discovery metadata, progressive disclosure, and package wiring |
 | Usage Stats | auto | Analyze tokens, costs, budgets, forecasts, session/tool activity, and agent performance, preferring measured telemetry API data when available |
 
@@ -101,12 +100,14 @@ not through full package installs or portable exports.
 
 ## Workflow
 
-The generic campaign workflow moves through four stages:
+Select the requested stage. For a read-only progress check, inspect the
+last saved `[paths].state` file (default `data/tasks.json`). The backend
+`status --json` command refreshes state and may write changes.
 
 ```text
-$discover <question>        -> findings document (docs/discovery-*.md)
-$manager plan <description> -> campaign plan with agent specs
-$manager run ready          -> launches agents in parallel worktrees
+$discover <question>        -> inline findings or an authorized saved report
+$manager plan <description> -> draft plan and specs for review
+$manager run ready          -> reserves and launches authorized ready agents
 $manager merge              -> merges agent work into main
 $manager verify             -> validates build, tests, and readiness
 $qa run                     -> run test suite

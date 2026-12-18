@@ -9,33 +9,15 @@ metadata:
   portable-since: 2026-07-02
 {{/claude}}
 {{#codex}}
-description: "Use when recording lessons or decisions into Codex memory, updating or pruning memory, auditing memory health, or deciding whether a fact belongs in memory, rules, code comments, or always-loaded context. Governs Codex native memory reads and explicitly authorized update notes with typed routing, index budgets, generated-surface health, and verified machine provenance. Do not use for the repo observation log or for ordinary code comments and docs."
+description: "Use when deciding what belongs in Codex memory, auditing claims or recording requested corrections. Do not use for disk cleanup or routine documentation."
 {{/codex}}
 ---
 
 # Memory Management — Durable Memory Hygiene
 
-Keeps durable project memory searchable as it grows: a typed write spec, a
-routing rule for where each fact belongs, and budget discipline for the
-always-loaded surface — plus an audit pass that flags drift and a cleanup
-pass that acts on it: cutting filler, merging duplicates, and fixing or
-dropping false and irrelevant entries before they cost recall.
-
-## Scope
-
-The repo-owned observation log (`data/observations.jsonl`, plus any
-synthesized health notes under `docs/observer/`) holds passive project
-intelligence. Memory-management owns memory hygiene — schema, placement,
-budget, and audits for durable conventions and lessons. Append to the
-observation log when the ask is "watch and record patterns over time";
-prefer this skill when the ask is "write, reorganize, or audit durable
-memory."
-
-## Dependencies
-
-- Required: none.
-- Optional: a repo observation log (`data/observations.jsonl`) this skill
-  promotes lessons from.
+Decide which facts will help a later session and where they belong.
+Use the repository observation log (`data/observations.jsonl`) for passive
+observations. Verify a reusable lesson before proposing it for memory.
 
 ## Commands
 
@@ -59,10 +41,8 @@ report-only audit that changes nothing.
 {{/claude}}
 {{#codex}}
 Default to `route` when the request is a bare fact, `record` when it is
-explicitly a lesson to save. A bare invocation runs `audit` and then, for
-each claim the audit verified as false against live state, drafts a
-correction note for the runtime-authorized update queue — report plus
-proposed fixes, never a report alone.
+explicitly a lesson to save. For a bare invocation, audit and draft any
+verified corrections inline. Leave the update queue untouched.
 {{/codex}}
 {{#codex}}
 
@@ -83,16 +63,14 @@ do not misclassify it as a request to update generated Codex memory.
 
 ## Discipline Core
 
-> Shared core: sections 1–8 are kept identical across the claude-skills and
-> codex-skills packages; the provider mechanics sections below intentionally
-> differ. Change both packages together, and never copy provider-specific
-> paths or write contracts across sides.
+Use the criteria below to assess candidate content. Apply the provider's
+storage and permission rules before acting on any recommendation.
 
 ### 1. Decide whether it is worth recording
 
 | Signal | Record? |
 |---|---|
-| Same trap hit a second time | Yes — mandatory |
+| Same trap hit a second time | Propose a reusable lesson with its trigger |
 | Non-obvious conclusion from an adversarial review or debugging session | Yes — record the Why |
 | Reusable baseline numbers (benchmarks, limits, comparisons) | Yes |
 | One-off bug, fixed, no reusable lesson | No — the commit message is enough |
@@ -132,6 +110,15 @@ Anti-over-migration guardrails (prefer memory when unsure):
 - Platform/SDK behavior that reproduces across files stays in memory.
 - Tombstones ("X retired — see Y"), investigation SOPs, and business/economics reasoning stay in memory.
 
+{{#codex}}
+### Correct a stale claim
+
+Compare the claim to its source. For an audit, report the mismatch inline
+with the evidence and draft a correction. An explicit update request can
+authorize a note through the declared queue. Check its type, scope, evidence,
+reason and reuse trigger. Never restructure generated topic files or indexes.
+{{/codex}}
+{{#claude}}
 ### 4. Update before create
 
 Prefer updating the existing topic file; create a new one only when the topic
@@ -203,6 +190,7 @@ existing groups; cross-theme entries get an "also see" pointer).
 - Indexed under an existing group (no new groups)?
 - Split thresholds respected?
 - Index still under budget?
+{{/claude}}
 
 ---
 
@@ -216,13 +204,6 @@ existing groups; cross-theme entries get an "also see" pointer).
 {{#claude}}
 ### Where memory lives
 {{/claude}}
-{{#codex}}
-**Codex override:** the shared Discipline Core defines the quality of a memory
-candidate. Its references to creating topic files, editing an index, or writing
-frontmatter do not grant write authority in Codex. The active runtime memory
-instructions own physical storage and take precedence.
-{{/codex}}
-
 {{#claude}}
 Auto-memory is per project: `~/.claude/projects/<slug>/memory/`, where the
 slug is the absolute project path with `:`/`\`/`/` characters replaced by `-`
@@ -266,7 +247,7 @@ entries near the top as truncation insurance.
 {{/claude}}
 {{#codex}}
 - Write memory only when the user explicitly asks to record, update, or retire it through the authorized update queue.
-- For a vague but explicit request, propose candidates and wait for confirmation.
+- For an ambiguous request, propose candidates and clarify what to save.
 - Search `MEMORY.md` and the relevant rollout evidence before proposing an update.
 - Submit one small update note; never hand-edit generated memory surfaces.
 - Never delete an ad-hoc note.
@@ -373,13 +354,15 @@ backfill.
    scope, then write the topic file and index entry per the mechanics above.
 {{/claude}}
 {{#codex}}
-   scope, then write one note through the runtime-authorized queue.
+   scope, then apply the explicit request and write authority checks above.
 {{/codex}}
-4. For `audit`: run the provider audit surface described in the mechanics
-   section. Audit alone is read-only; when the invocation asked for cleanup
-   (or was bare), feed the findings into the cleanup pass instead of
-   stopping at the report.
+{{#codex}}
+4. For `audit`, use the checklist above. Report verified errors, proposed
+   corrections and any unavailable evidence inline. Stop before writing.
+{{/codex}}
 {{#claude}}
+4. For `audit`, run the audit tool and report the findings. For cleanup or
+   a bare invocation, continue to compression as described above.
 5. For `compress`: follow `references/compress.md` end to end — back up,
    verify claims against live state, classify (always-loaded duplicates
    first, false or drifted claims, tombstones, irrelevant entries,
@@ -399,7 +382,7 @@ backfill.
 | Observation log | `data/observations.jsonl` records observations; memory-management routes durable lessons into schema-clean memory |
 | `{{cmd}}docs-sync` | Docs drift checks complement memory audits — different truth surfaces |
 | `{{cmd}}review` | Review findings worth keeping become `feedback` entries with a Why |
-| `{{cmd}}qa` | Repeated QA findings are second-hit signals — record them |
+| `{{cmd}}qa` | Repeated QA findings are candidates for reusable lessons |
 
 ---
 
@@ -411,11 +394,11 @@ backfill.
   authorizes the safe-fix classes in `references/compress.md`.
 {{/claude}}
 {{#codex}}
-- Propose-then-confirm for vague triggers; never bulk-write memory unprompted.
+- Keep proposed corrections inline until an explicit update request.
 {{/codex}}
+{{#claude}}
 - Update before create; no new index groups once grouping is frozen.
 - Descriptions carry scenario keywords + conclusion, ≤ 160 chars.
-{{#claude}}
 - `audit` alone is read-only; `compress` acts — with the backup in place it
   deletes, merges, and rewrites without re-asking, confirming only
   deletions it cannot verify live.

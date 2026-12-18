@@ -1,6 +1,6 @@
 ---
 name: deep-audit
-description: Use when the user asks for an evidence-backed, multi-pass runtime-efficiency or scalability audit across real execution paths. Covers hot-path reconstruction, CPU, allocation/retention, I/O, concurrency, queues, retries, scheduling, and lifecycle. Do not use for diff review, one known regression with a requested fix, tests, security assessment, bounded feasibility research, or parallel remediation.
+description: "Use for multi-pass audits of runtime cost, concurrency, resource lifetime or scalability across real execution paths. Do not use for diff review or a single regression."
 {{#claude}}
 argument-hint: "[discover|trace|audit|deepen|verify|profile|resume|report] [target]"
 user-invocable: true

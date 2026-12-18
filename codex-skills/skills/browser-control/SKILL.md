@@ -1,6 +1,6 @@
 ---
 name: browser-control
-description: "Use when a task needs a live browser: navigating pages, reading DOM or page text, screenshots, form fills, console/network inspection, or web app testing. Routes browser automation through DevHome Opera Developer CDP: isolated devbrowser ports 9000/9001 by default, or the explicitly selected signed-in providerbrowser lane. Never use harness-bundled browser tooling (browser/chrome plugins, browser-harness, playwright) - it is disabled on purpose."
+description: "Use when inspecting or operating live pages through DevHome Opera CDP. Start isolated. Do not use for running a repository test suite."
 ---
 
 # Browser Control - DevHome CDP Routing
@@ -18,6 +18,11 @@ by hand.
 
 **Allowed:** the CDP endpoints below, driven by chrome-devtools-mcp or direct
 CDP calls (helper script included).
+
+Running a repository's own Playwright suite belongs to `$qa`. Use its
+configured runner and isolated test profile only when project and machine
+rules allow it. A test runner never authorizes attaching to a personal
+profile or bypassing the CDP rules for interactive inspection.
 
 ## Endpoints
 

@@ -1,21 +1,19 @@
 ---
 name: skill-authoring
-description: "Use when adding a new SKILL.md, changing skill frontmatter or descriptions, tuning when a skill gets selected, splitting long instructions into references, or preparing Codex/Claude skill packages. Creates or revises Agent Skills with concise discovery metadata, progressive disclosure, and portable support files. Do not use for plugins, hooks, MCP servers, or product code that a skill merely mentions."
+description: "Use when revising or creating SKILL.md, tuning selection or packaging skills for Codex and Claude. Do not use for plugin or product implementation."
 ---
 
 # Skill Authoring
 
-Use this skill to create or maintain Agent Skills that load reliably and stay
-portable across Codex and Claude.
+## Locate the source
 
-## Scope
-
-- Use for `SKILL.md` creation, review, and refactoring.
-- Use for package manifest updates when a skill should ship.
-- Use for discovery-trigger tuning when a skill is not invoked or triggers too
-  broadly.
-- Do not use for product plugins, MCP servers, or runtime code unless the
-  skill instructions need supporting files for them.
+Check the package manifest and generator before editing an exported copy.
+In Ai-Skills, edit `skills-src/<skill>/SKILL.src.md` for entries listed in
+`skills-src/manifest.json` under `generated_skills`. In that
+checkout only, run `Build-ProviderSkillPackages.ps1` from the repository's
+`scripts` directory and repeat with `-Check`. Review both generated packages.
+Edit provider-owned skills in their package.
+Leave installed copies and installation policy unchanged unless requested.
 
 ## Current Format Baseline
 
@@ -35,14 +33,9 @@ portable across Codex and Claude.
 
 ## Workflow
 
-1. Decide whether a new skill is warranted:
-   - repeated workflow, checklist, or project convention
-   - long prompt that should be reusable
-   - specialized procedure that benefits from on-demand loading
-2. Pick one narrow name:
-   - kebab-case
-   - action or domain oriented
-   - stable across providers when the behavior is portable
+1. Find the existing owner. Revise its instructions or remove obsolete rules
+   before proposing another skill. Keep user-specific phrasing in test cases.
+2. Keep an established name stable. For new work use a narrow kebab-case name.
 3. Write frontmatter:
    - `name` exactly matches the folder name
    - `description` says what the skill does and when to use it
@@ -86,7 +79,7 @@ portable across Codex and Claude.
   know its command name. Loading instructions does not grant extra authority.
 - When a skill has subcommands, state how an ordinary request maps to them.
   A request to do work must map to the command that does the work, never to
-  a passive default such as `status`.
+  an inspection-only default such as a saved snapshot.
 - Keep ordinary development skills available for automatic selection. For
   Claude, omit `disable-model-invocation: true`; for Codex, do not set
   `policy.allow_implicit_invocation: false` in `agents/openai.yaml`.
@@ -104,9 +97,11 @@ portable across Codex and Claude.
   that should select another skill or none. Observe the selected skill and
   resulting actions in a fresh session; keyword fixtures alone do not test
   agent routing. Include explicit invocation as a compatibility check.
-- Record provider, prompt, source revision, selection, observed result, and
-  validation. Keep fixture scores separate from actual runs. Compare quality
-  and effort on the same tasks before claiming an improvement.
+- Record provider, revision and prompt. Check selection, observed actions,
+  answer correctness and effort separately. Reject a description of a check
+  when the task asks for its result. For read-only cases inspect attempted
+  writes as well as final file hashes. Keep mock scores separate from live
+  results and compare the same tasks before claiming an improvement.
 
 ## Portability Rules
 

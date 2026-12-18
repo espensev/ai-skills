@@ -1,6 +1,6 @@
 ---
 name: repo-conventions
-description: "Follow the target repository's established conventions before applying fallback guidance for API design, backend or frontend structure, Playwright E2E tests, current research, or a bounded local work cycle. Use when implementing or reviewing one of those areas; do not use when a more specific installed skill owns the task."
+description: "Use when applying local conventions to a bounded change, API, backend, UI, E2E test or research task. Do not use when a specialist skill covers the request."
 ---
 
 # Repository Conventions
@@ -24,45 +24,6 @@ fallback, not authority to overwrite an established design.
 
 If repository guidance conflicts, call out the conflict and prefer the most
 local current authority. Do not quietly invent a third convention.
-
-## Capability Map
-
-This table makes the consolidation auditable. Each former section has one
-destination in this skill.
-
-| Former skill / section | Destination here |
-|---|---|
-| `api-design` / Start Here | Repository-First Workflow |
-| `api-design` / Core Rules | API Contracts / Core rules |
-| `api-design` / Resource Design | API Contracts / Resources and queries |
-| `api-design` / Response Design | API Contracts / Responses and errors |
-| `api-design` / Versioning | API Contracts / Compatibility and security |
-| `api-design` / Security and Reliability | API Contracts / Compatibility and security |
-| `api-design` / Deliverable | Output Contract |
-| `backend-patterns` / Workflow | Backend Structure / Workflow |
-| `backend-patterns` / Design Rules | Backend Structure / Design rules |
-| `backend-patterns` / Review Checklist | Backend Structure / Review checks |
-| `backend-patterns` / Deliverable | Output Contract |
-| `frontend-patterns` / Workflow | Frontend Structure / Workflow |
-| `frontend-patterns` / Design Rules | Frontend Structure / Design rules |
-| `frontend-patterns` / Performance Rules | Frontend Structure / Performance |
-| `frontend-patterns` / Accessibility Rules | Frontend Structure / Accessibility |
-| `frontend-patterns` / Deliverable | Output Contract |
-| `e2e-testing` / Dependencies | Browser E2E / Tooling |
-| `e2e-testing` / Workflow | Browser E2E / Workflow |
-| `e2e-testing` / Anti-Flake Rules | Browser E2E / Stability rules |
-| `e2e-testing` / Review Checklist | Browser E2E / Review checks |
-| `e2e-testing` / Deliverable | Output Contract |
-| `deep-research` / Scope | Current Research / Scope and routing |
-| `deep-research` / Dependencies | Current Research / Sources and tools |
-| `deep-research` / Workflow | Current Research / Workflow |
-| `deep-research` / Research Rules | Current Research / Evidence rules |
-| `deep-research` / Deliverable | Output Contract |
-| `loop` / Workflow | Bounded Local Cycle / Workflow |
-| `loop` / When To Stay Local | Bounded Local Cycle / Stay local when |
-| `loop` / When To Pull In Other Skills | Bounded Local Cycle / Route out when |
-| `loop` / Execution Rules | Bounded Local Cycle / Rules |
-| `loop` / Output Contract | Output Contract |
 
 ## API Contracts
 
@@ -166,8 +127,9 @@ destination in this skill.
 
 - Use the target repo's Playwright runner, config, fixtures, app start command,
   auth helpers, and seeded data.
-- Use browser tooling for interactive diagnosis when available; retain CLI
-  traces, screenshots, and configured video as the portable fallback.
+- Respect local browser restrictions. Use `qa` for the project test run and
+  `browser-control` for interactive inspection on DevHome. Keep CLI traces,
+  screenshots and configured video when useful for diagnosis.
 
 ### Workflow
 

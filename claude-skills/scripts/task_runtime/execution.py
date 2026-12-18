@@ -177,6 +177,8 @@ def sync_state(
         parsed_specs[letter] = parsed
         referenced_ids.update(parsed.get("deps", []))
 
+    # Losing a spec must not release an outstanding worker or its dependencies.
+    referenced_ids.update(tid for tid, task in state["tasks"].items() if task.get("status") == "running")
     preserved_history: set[str] = set()
     pending_history = [task_id for task_id in sorted(referenced_ids) if task_id not in discovered_ids and task_id in state["tasks"]]
     while pending_history:
@@ -540,6 +542,9 @@ def cmd_run(
         if task["status"] == "running":
             skipped.append({"id": agent_id, "reason": "already_running", "detail": f"Agent {agent_id.upper()} already running"})
             continue
+        if task["status"] == "failed":
+            skipped.append({"id": agent_id, "reason": "failed", "detail": f"Reset Agent {agent_id.upper()} before retrying"})
+            continue
         if task["status"] == "blocked":
             done_ids = {task_id for task_id, item in state["tasks"].items() if item["status"] == "done"}
             pending = [dep for dep in task.get("deps", []) if dep not in done_ids]
@@ -597,6 +602,7 @@ def cmd_run(
                 "spec_file": task["spec_file"],
                 "model": resolve_model_for_task(task, cfg),
                 "isolation": "worktree",
+                "attach_before_dispatch": True,
                 "background": True,
                 "prompt": build_agent_prompt_fn(task, spec_text),
             }
@@ -701,6 +707,7 @@ def cmd_reset(
     if ensure_task_fields_fn:
         ensure_task_fields_fn(task)
     task["status"] = "pending"
+    task["launch"] = {}
     task["started_at"] = ""
     task["completed_at"] = ""
     task["summary"] = ""

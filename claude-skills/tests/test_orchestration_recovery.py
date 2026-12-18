@@ -45,8 +45,7 @@ class TestIsStaleRunningTask(unittest.TestCase):
         self.assertTrue(_is_stale_running_task(started, now, max_hours=2))
 
 
-class TestRecoverRuntimeOrphanCleanup(unittest.TestCase):
-    """Only registered linked worktrees can be reported as unclaimed."""
+class TestRecoverRuntime(unittest.TestCase):
 
     def _make_kwargs(self, state):
         return {
@@ -96,47 +95,17 @@ class TestRecoverRuntimeOrphanCleanup(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-
-class TestRecoverRuntimeStaleRecovery(unittest.TestCase):
-    """Stale running tasks should be recovered."""
-
-    def test_stale_task_is_recovered(self):
-        state = {
-            "tasks": {
-                "a": {
-                    "id": "a",
-                    "name": "alpha",
-                    "status": "running",
-                    "started_at": "2026-01-01T00:00:00Z",
-                    "launch": {},
-                    "agent_result": {},
-                    "merge": {},
-                },
-            },
-        }
-        result = recover_runtime(
-            prune_orphans=False,
-            load_state_fn=lambda: state,
-            save_state_fn=lambda s: None,
-            now_iso_fn=lambda: "2026-01-01T04:00:00Z",
-            ensure_task_runtime_fields_fn=lambda t: (
-                t.setdefault("launch", {}),
-                t.setdefault("agent_result", {}),
-                t.setdefault("merge", {}),
-                False,
-            )[-1],
-            empty_agent_result_fn=dict,
-            empty_launch_record_fn=dict,
-            empty_merge_record_fn=dict,
-            recompute_ready_fn=lambda s: None,
-            sync_execution_manifest_after_recover_fn=lambda s, r: None,
-            resolve_recorded_path_fn=lambda p: Path(p),
-            display_runtime_path_fn=lambda p: str(p),
-            match_worktree_record_fn=lambda *a: None,
-            git_worktree_inventory_fn=lambda: {"available": False, "worktrees": []},
-            safe_resolve_fn=lambda p: Path(p),
-        )
-        self.assertTrue(len(result["recovered"]) >= 1)
+    def test_missing_and_stale_worktrees_retain_their_reservations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for path, reason in [(directory, "stale_running_task"), (str(Path(directory) / "gone"), "missing_worktree_path")]:
+                with self.subTest(reason=reason):
+                    launch = {"worktree_path": path, "branch": "agent-a"}
+                    task = {"id": "a", "status": "running", "started_at": "2026-01-01T00:00:00Z", "launch": launch}
+                    result = recover_runtime(**self._make_kwargs({"tasks": {"a": task}}))
+                    self.assertEqual(result["recovered"], [])
+                    self.assertEqual(result["unresolved"], [{"id": "a", **launch, "reason": reason}])
+                    self.assertEqual(task["status"], "running")
+                    self.assertEqual(task["launch"], launch)
 
 
 if __name__ == "__main__":

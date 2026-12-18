@@ -26,23 +26,39 @@ def cmd_attach(
     if not task:
         raise error_type(f"Agent {agent_id.upper()} not found.")
 
+    if task.get("status") != "running":
+        raise error_type(f"Agent {agent_id.upper()} has no running reservation. Reserve it with run first.")
     ensure_task_runtime_fields_fn(task)
     resolved = resolve_recorded_path_fn(args.worktree_path)
-    task["launch"]["worktree_path"] = display_runtime_path_fn(resolved)
-    task["launch"]["branch"] = str(getattr(args, "branch", "") or "")
-    task["launch"]["recorded_at"] = now_iso_fn()
-    # Result reports and branch-based recovery can change the ordinary launch
-    # fields. Only attach can grant cleanup for this path and branch.
+    branch = str(getattr(args, "branch", "") or "")
+    for other in state["tasks"].values():
+        if other.get("status") != "running":
+            continue
+        launch = other.get("launch", {})
+        path = launch.get("worktree_path")
+        same_path = bool(path) and resolve_recorded_path_fn(path) == resolved
+        same_branch = bool(branch) and branch == launch.get("branch")
+        if other is task:
+            if path and (not same_path or branch != launch.get("branch")):
+                raise error_type("Reconcile the current attachment before assigning another worktree.")
+        elif same_path or same_branch:
+            raise error_type(f"Worktree or branch already reserved by Agent {other['id'].upper()}.")
     launch = task["launch"]
-    launch.pop("cleanup_attachment", None)
     inventory = git_worktree_inventory_fn()
-    if inventory.get("available") and launch["branch"]:
-        for entry in inventory["worktrees"][1:]:
-            if Path(entry["path"]) == resolved and entry.get("branch") == launch["branch"]:
-                identity = worktree_identity(resolved)
-                if identity:
-                    launch["cleanup_attachment"] = {"path": str(resolved), "branch": launch["branch"], "identity": identity}
-                break
+    if inventory.get("available"):
+        entry = next((item for item in inventory["worktrees"][1:] if Path(item["path"]) == resolved), None)
+        if not branch or not entry or "locked" in entry or "prunable" in entry or entry.get("branch") != branch:
+            raise error_type("Attach requires an unlocked, registered linked worktree and its matching named branch.")
+        identity = worktree_identity(resolved)
+        attachment = {"path": str(resolved), "branch": branch, "identity": identity}
+        if not identity or launch.get("cleanup_attachment", attachment) != attachment:
+            raise error_type("Cannot confirm the original linked checkout. Reconcile the reservation before dispatch.")
+        launch["cleanup_attachment"] = attachment
+    elif launch.get("cleanup_attachment") or inventory.get("nested") or not resolved.is_dir():
+        raise error_type("Cannot confirm the reserved lane. Check the Git worktree inventory before dispatch.")
+    launch["worktree_path"] = display_runtime_path_fn(resolved)
+    launch["branch"] = branch
+    launch["recorded_at"] = now_iso_fn()
 
     save_state_fn(state)
     payload = {
@@ -67,6 +83,7 @@ def cmd_result(
     normalize_string_list_fn: Callable[[object], list[str]],
     recompute_ready_fn: Callable[[dict], None],
     load_json_payload_fn: Callable[[Any], dict],
+    resolve_recorded_path_fn: Callable[[str], Path] = Path,
     now_iso_fn: Callable[[], str],
     emit_json_fn: Callable[[dict], None],
     error_type: type[Exception] = RuntimeError,
@@ -91,8 +108,16 @@ def cmd_result(
     files_modified = [item.replace("\\", "/") for item in normalize_string_list_fn(payload.get("files_modified", []))]
     issues = normalize_string_list_fn(payload.get("issues", []))
     summary = str(payload.get("summary", "") or "")
-    worktree_path = str(payload.get("worktree_path", "") or task["launch"].get("worktree_path", "") or "")
-    branch = str(payload.get("branch", "") or task["launch"].get("branch", "") or "")
+    launch = task["launch"]
+    worktree_path = str(payload.get("worktree_path") or "")
+    branch = str(payload.get("branch") or "")
+    if launch.get("worktree_path"):
+        if worktree_path and resolve_recorded_path_fn(worktree_path) != resolve_recorded_path_fn(launch["worktree_path"]):
+            raise error_type("Result worktree does not match the attached lane.")
+        if branch and branch != launch.get("branch"):
+            raise error_type("Result branch does not match the attached lane.")
+        worktree_path = launch["worktree_path"]
+        branch = launch.get("branch", "")
 
     task["agent_result"] = empty_agent_result_fn()
     task["agent_result"].update(
@@ -110,13 +135,6 @@ def cmd_result(
             "reported_at": now,
         }
     )
-    if worktree_path:
-        task["launch"]["worktree_path"] = worktree_path
-    if branch:
-        task["launch"]["branch"] = branch
-    if not task["launch"].get("recorded_at"):
-        task["launch"]["recorded_at"] = now
-
     task["completed_at"] = now
     task["merge"] = empty_merge_record_fn()
     if status == "done":

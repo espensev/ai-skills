@@ -1,6 +1,6 @@
 ---
 name: manager
-description: "Use when the user explicitly wants a multi-agent campaign planned, executed or managed: parallel worktrees, agent launches, dependency-aware progress, merges, verification, or campaign status. Do not use for bounded codebase research or one tight local change."
+description: "Use when the user explicitly wants a multi-agent campaign planned, executed or managed: parallel worktrees, agent launches, dependency-aware progress, merges, verification, or campaign status. Use audit-gated-subagents for remediation requiring review or approval before dispatch. Do not use for bounded codebase research or one tight local change."
 ---
 
 # Manager — Multi-Agent Orchestrator
@@ -8,7 +8,9 @@ description: "Use when the user explicitly wants a multi-agent campaign planned,
 Use the Python task manager to track campaign state and Codex subagents to
 run the assigned work in separate Git worktrees.
 
-**All commands run to completion autonomously — no user input is required after launch.**
+**Explicit review and approval gates take precedence.** For gated remediation
+use `audit-gated-subagents`. Launch zero agents before the requested review
+and any required approval. Keep the plan in draft until the gate clears.
 
 Use `plan` to design a campaign and prepare its specs for review. Use `go`
 to plan, launch, merge and verify the campaign. Both follow the installed
@@ -76,14 +78,16 @@ maps to `review`. Never answer a work request with `status` alone.
 
 ## Command: `go` — Full Autonomous Pipeline
 
-This is the highest-autonomy command. It runs the entire lifecycle without user input:
+Use `go` only when execution is authorized. It auto-approves the plan.
+If the user reserves review or approval, route remediation to
+`audit-gated-subagents` and stop before `plan approve`, `go`, `run` or dispatch.
 
 1. **Analyze** the codebase
 2. **Design** agent breakdown
 3. **Register** agents in the plan
 4. **Auto-approve and execute** the plan
 5. **Fill in all spec files** with complete instructions
-6. **Launch** group 0 agents immediately
+6. **Reserve** group 0 agents and attach each lane before dispatch
 7. **Auto-advance** through subsequent groups as agents complete
 8. **Merge** all agent worktrees into main
 9. **Verify** builds, tests, and readiness
@@ -98,7 +102,7 @@ Each phase follows its command section below; phase-level mechanics live in
 
 ### Non-Interactive Rules
 
-When running `go`, treat the user's invocation as full authorization:
+Within the authorized scope of `go`, follow these rules.
 
 - Do not ask for approval, confirmation, or "should I continue?"
 - Do not stop after planning unless there is a real blocker.
@@ -161,15 +165,12 @@ agents from starting work with broken or incomplete instructions.
 
 ### Loop
 
-Get launch specs from the backend (`go <plan-id> --json`), launch every agent
-in the current group together in parallel isolated worktrees with the JSON
-prompt and the requested model tier, record each result with `attach` and
-`result`, then re-check `go <plan-id> --json` and auto-launch newly ready
-agents. Continue until no agents remain in `ready` or `running`, then report
-the final summary with completed, failed, and blocked agents. Failed agents
-never halt the run; failed agents that block downstream work are listed as
-blocked. The full launch loop, model-tier mapping, and failure-handling rules
-are in [references/run-and-merge.md](references/run-and-merge.md).
+Use `go <plan-id> --json` to reserve work. For each new `launch.agents`
+offer, create or verify its isolated worktree and record `attach` before
+dispatch. Launch independent tasks in parallel within available slots.
+Record each `result` and poll `go` again. Reconcile unresolved reservations
+before any retry. Report completed, failed and blocked agents. See the full
+launch loop, model-tier mapping and failure-handling rules in [references/run-and-merge.md](references/run-and-merge.md).
 
 ---
 
@@ -180,14 +181,13 @@ Prefer backend `go` to drive merge automatically once no ready or running tasks
 remain. Use standalone `merge` only when you need to inspect or re-run merge
 state directly.
 
-Inventory worktrees, triage every reported file as no-op / clean / conflict,
-apply clean changes, resolve conflicts (integration agents win over the agents
-they reconcile; test agents win test files; same-group conflicts merge
-manually keeping both contributions; never silently drop changes), then verify
-with the project's configured test command. Deliver before cleanup per your
-provider's delivery contract — validated work is committed and normally pushed
-without a second gate — and preserve every unmerged branch. Full steps,
-conflict-resolution rules, and observation promotion are in
+Preflight every reported source and destination as one batch. Stop on
+overlapping claims, local changes to a target or a failed backup. Reconcile
+conflicts explicitly and preserve unrelated staged and unstaged work. Verify
+the merged changes with the configured test command and follow the provider's
+delivery contract. Report unknown lanes. Allow cleanup only for uniquely
+attached, clean, unlocked worktrees whose tips are already merged into HEAD.
+See the full merge, delivery and cleanup steps in
 [references/run-and-merge.md](references/run-and-merge.md).
 
 ---

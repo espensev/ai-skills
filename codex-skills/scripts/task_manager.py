@@ -32,7 +32,7 @@ Usage:
     python scripts/task_manager.py run <agents|ready|all>     # Mark running + emit launch specs
     python scripts/task_manager.py attach <agent> ...         # Record worktree metadata for a running task
     python scripts/task_manager.py result <agent> ...         # Record structured agent output
-    python scripts/task_manager.py recover [--json]           # Reset stale running tasks + report orphan worktrees
+    python scripts/task_manager.py recover [--json]           # Reconcile running reservations + report orphan worktrees
     python scripts/task_manager.py merge [agents] [--json]    # Merge completed worktree files into root
     python scripts/task_manager.py verify [plan-id] [--profile default|fast|full] [--json]  # Run post-merge verification
     python scripts/task_manager.py go [plan-id] [--json] [--poll SECONDS]  # Resume lifecycle: plan-go + launch/merge/verify
@@ -100,6 +100,7 @@ from task_runtime import (
     save_state as _runtime_save_state,
     write_state_file as _runtime_write_state_file,
 )
+from task_runtime.state import state_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -2468,6 +2469,7 @@ def cmd_result(args):
         normalize_string_list_fn=_normalize_string_list,
         recompute_ready_fn=_recompute_ready,
         load_json_payload_fn=_load_json_payload,
+        resolve_recorded_path_fn=_resolve_recorded_path,
         now_iso_fn=_now_iso,
         emit_json_fn=_emit_json,
         error_type=TaskManagerError,
@@ -2564,6 +2566,13 @@ def cmd_verify(args):
 
 
 def _go_runtime(args) -> dict:
+    # Lock a single scheduling step. Other processes can attach and report
+    # results between --poll iterations.
+    with state_lock(STATE_FILE):
+        return _go_step(args)
+
+
+def _go_step(args) -> dict:
     return _runtime_orchestration.go_runtime(
         args,
         resolve_plan_summary_for_runtime_fn=_resolve_plan_summary_for_runtime,
@@ -2631,7 +2640,7 @@ def main():
     p = sub.add_parser("ready", help="List agents ready to launch")
     p.add_argument("--json", action="store_true")
 
-    p = sub.add_parser("run", help="Mark running + emit launch specs (JSON)")
+    p = sub.add_parser("run", help="Reserve agents and emit specs (JSON). Attach each lane before dispatch")
     p.add_argument("agents", help="Comma-separated letters, 'ready', or 'all'")
     p.add_argument("--json", action="store_true", help="Retained for compatibility; run already emits JSON")
 
@@ -2648,7 +2657,7 @@ def main():
     p.add_argument("--payload-file", default="")
     p.add_argument("--json", action="store_true")
 
-    p = sub.add_parser("recover", help="Reset stale running tasks and report orphan worktrees")
+    p = sub.add_parser("recover", help="Reconcile running reservations and report orphan worktrees")
     p.add_argument("--prune-orphans", action="store_true", help="Compatibility option. Unclaimed worktrees are reported and retained.")
     p.add_argument("--json", action="store_true")
 
@@ -2669,7 +2678,7 @@ def main():
     p.add_argument("--documentation-update", action="append", default=[])
     p.add_argument("--json", action="store_true")
     p.add_argument("--poll", type=int, default=0, metavar="SECONDS",
-                   help="Poll interval in seconds; repeat until terminal state")
+                   help="Poll until new offers, unresolved reservations, or a terminal state")
 
     p = sub.add_parser("complete", help="Mark agent as done")
     p.add_argument("agent")
@@ -2818,8 +2827,13 @@ def main():
     fn = dispatch.get(args.command)
     if fn:
         try:
-            fn(args)
-        except TaskManagerError as exc:
+            if args.command in {"go", "init", "analyze"}:
+                fn(args)
+            else:
+                # Even status and ready sync specs and can write task state.
+                with state_lock(STATE_FILE):
+                    fn(args)
+        except TaskRuntimeError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             sys.exit(1)
         except Exception as exc:

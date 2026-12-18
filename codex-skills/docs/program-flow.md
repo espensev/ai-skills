@@ -165,7 +165,7 @@ preflight → finalize → approve → execute
 - `pending` → `ready`: all deps are `done` (via `recompute_ready`)
 - `pending` → `blocked`: some deps not `done`
 - `blocked` → `ready`: all deps become `done`
-- `ready` → `running`: `cmd_run` launches agent
+- `ready` → `running`: `cmd_run` reserves the agent before dispatch
 - `running` → `done`: `cmd_result` or `cmd_complete`
 - `running` → `failed`: `cmd_result` or `cmd_fail`
 - any → `pending`: `cmd_reset`
@@ -179,7 +179,7 @@ preflight → finalize → approve → execute
 2. Scan agents/ for agent-{letter}-{name}.md files
 3. Parse each spec: extract deps, scope, files, complexity
 4. Detect duplicates (error), stale tasks (remove), new specs (add)
-5. Preserve historical tasks referenced by active dependencies
+5. Keep running reservations and their dependency history even if a spec disappears
 6. Parse live-tracker.md for external status updates
 7. assign_groups() — dependency depth → parallel group number
 8. recompute_ready() — pending/blocked → ready when deps done
@@ -197,7 +197,7 @@ preflight → finalize → approve → execute
    - "all" → ready + pending
    - "a,b,c" → explicit list
 3. For each target:
-   - Skip if done/running/blocked (report in "skipped")
+   - Skip if done/running/blocked/failed (report in "skipped")
    - Validate spec file exists and parses
    - Set status = "running", started_at = now
 4. Save state
@@ -208,14 +208,18 @@ preflight → finalize → approve → execute
        "id": "a",
        "model": "standard",        ← from complexity → model mapping
        "isolation": "worktree",
+       "attach_before_dispatch": true,
        "background": true,
        "prompt": "..."           ← built by build_agent_prompt()
      }]
    }
 ```
 
-The launch JSON is consumed by the Codex CLI to spawn agents in
-isolated git worktrees.
+Each offer is a persisted `running` reservation. Create or verify its unique
+worktree, then run `python scripts/task_manager.py attach <agent> --worktree-path <path> --branch <branch> --json`.
+Confirm the recorded path and branch before sending the prompt to a worker.
+If attachment fails, hold that reservation. Record completion with `result`.
+Only dispatch new offers from `launch.agents` in `go` or `agents` in `run`.
 
 ### Agent Prompt Construction
 
@@ -290,29 +294,21 @@ high = "max"
 **Command:** `python scripts/task_manager.py merge [agents] [--json]`
 
 ```
-1. Load state + git worktree inventory
-2. Filter to done tasks with recorded worktree paths
-3. Sort by group (lower group merges first) then by letter
-4. For each task:
-   a. Match recorded worktree path to live inventory
-   b. For each file in agent_result.files_modified:
-      - Check ownership conflicts (lower-group agent owns file)
-      - Verify file exists in worktree
-      - Copy file from worktree → main tree
-   c. Record merge status: merged | conflict | noop
-5. Update execution_manifest.merge
-6. Save state
+1. Select completed results that still need merging. Skip Git and backup for an empty selection.
+2. Order tasks by group and letter. In Git, require a unique original attachment matching the registered lane, branch and result.
+   Validate every source and destination before copying.
+3. Stop the batch if agents claim overlapping paths, even across dependency groups.
+4. Check Git targets for staged, unstaged, untracked, ignored or hidden changes.
+5. Back up existing targets before applying any files. Stop on backup failure.
+6. Record merged, conflict or noop, update execution_manifest.merge and save state.
 ```
 
+The runtime leaves the index and unrelated files untouched. It never stashes.
+Resolve overlaps explicitly before retrying. On a copy error the runtime tries
+to restore the original files and reports any failures. Outside Git, keep the
+originals in the reported `backup_directory` until verification is complete.
+
 Automatic cleanup requires an explicit `attach` to a registered linked checkout and its named branch. Merge retains the checkout if another task claims it, if it is locked, if it contains tracked, untracked or ignored changes, or if its commits have not reached the receiving HEAD. Older records and detached checkouts remain available for manual review. Inspect `cleanup` in the JSON result for the reason.
-
-**File ownership rule:** When two agents modify the same file, the agent in the
-higher dependency group supersedes the earlier one (its work is assumed to build
-on the dependency chain). If two agents in the same or lower group claim the
-file, it is flagged as a conflict requiring manual resolution.
-
-Before merging, the runtime creates a `git stash push` backup when git
-worktrees are available, or falls back to `.bak` file copies.
 
 ---
 
@@ -321,7 +317,7 @@ worktrees are available, or falls back to `.bak` file copies.
 **Command:** `python scripts/task_manager.py verify [plan-id] [--profile default|fast|full] [--json]`
 
 ```
-1. Recover stale running tasks
+1. Reconcile running reservations with recorded results and worktrees
 2. Resolve the active plan and gather owned files from the plan/task state
 3. Load configured commands from [commands]:
    - compile: e.g. "python -m py_compile {files}" → `{files}` expands to plan-owned files
@@ -345,8 +341,10 @@ worktrees are available, or falls back to `.bak` file copies.
 
 **Command:** `python scripts/task_manager.py go [plan-id] [--json] [--poll SECONDS]`
 
-Use one-shot `--json` for machine-readable output. Use `--poll` for human
-progress monitoring until the lifecycle reaches a terminal state.
+Use one-shot `--json` for machine-readable output. `--poll` waits between
+checks and returns on a new offer, unresolved reservation or terminal state.
+Each step locks the state during updates. Retry lock contention after the
+other command finishes. The OS releases the lock when the process exits.
 
 Auto-advances through the lifecycle based on current state:
 
@@ -354,7 +352,7 @@ Auto-advances through the lifecycle based on current state:
 1. Resolve plan (latest or specified)
 2. If plan is draft/approved:
    → finalize + approve + execute
-3. Recover stale running tasks
+3. Reconcile running reservations with recorded results and worktrees
 4. If tasks are ready:
    → run ready
    → return status="awaiting_results"
@@ -363,7 +361,7 @@ Auto-advances through the lifecycle based on current state:
 6. If tasks are blocked/failed:
    → return status="blocked"
 7. If all tasks done:
-   → merge
+   → merge (stop on merge_conflicts before verification)
    → verify
    → return status="verified" or "verification_failed"
 ```
@@ -428,10 +426,14 @@ to quantify savings from complexity-based model selection.
 **Command:** `python scripts/task_manager.py recover [--json]`
 
 ```
-1. Find tasks stuck in "running" with no live worktree
-2. Reset stale tasks to pending
-3. Report unclaimed Git-registered linked worktrees
+1. Apply recorded terminal results and reconcile known lanes.
+2. Keep missing or stale reservations running and list them in unresolved.
+3. Report unclaimed Git-registered linked worktrees.
 ```
+
+After a restart, check worker status and lane ownership. Attach a confirmed
+worker's lane or record its result. Reset only after confirming the worker
+never started or has stopped and the lane's changes are accounted for.
 
 The legacy `--prune-orphans` option also reports and retains unclaimed checkouts. Recovery reads the repository's Git registrations and leaves neighboring directories alone.
 
@@ -439,7 +441,7 @@ The legacy `--prune-orphans` option also reports and retains unclaimed checkouts
 
 **Command:** `python scripts/task_manager.py reset <agent>`
 
-Resets a task to `pending`, clears all result/merge data. `recompute_ready`
+Resets a task to `pending`, clears its attachment, result and merge data. `recompute_ready`
 then determines if it should immediately become `ready`.
 
 ---

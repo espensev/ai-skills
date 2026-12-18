@@ -23,7 +23,7 @@ for a second confirmation.**
 
 | Command | Usage | Purpose |
 |---------|-------|---------|
-| `commit` | `{{cmd}}land` or `{{cmd}}land commit` | Stage + commit all current changes as one commit |
+| `commit` | `{{cmd}}land` or `{{cmd}}land commit` | Commit validated task changes as one commit |
 | `split` | `{{cmd}}land split` | Group changes by concern and create multiple commits |
 | `preview` | `{{cmd}}land preview` | Dry-run: show what would be committed without doing it |
 | `push` | `{{cmd}}land push` | Push current branch to remote without a second prompt |
@@ -60,7 +60,7 @@ file groups from the directory structure.
 
 ## Command: `commit` — Single Commit
 
-Stage all changes and create one well-structured commit.
+Commit only approved paths and hunks. Preserve all unrelated work in place.
 
 ### Steps:
 
@@ -90,17 +90,21 @@ Stage all changes and create one well-structured commit.
 
    **Warning files** from `[ship].warn` in project.toml.
 
-3. **Stage files** by category. Use explicit file paths, not `git add -A`:
+3. **Check ownership before staging.** Compare `git diff --cached` and
+   `git diff` separately, including any pre-staged work. Inspect untracked files.
+   Exclude unrelated paths. For mixed ownership within a file, stop on that
+   path and report the overlap. A path commit takes the entire working file,
+   including unstaged edits. Never stash, reset or unstage someone else's work.
+
+   For new approved files only, run `git --literal-pathspecs add -N -- <paths>`.
+   Record the starting HEAD and save the following patch outside the checkout.
+   Check every path and hunk against the validated changes before continuing.
+
    ```bash
-   git add <file1> <file2> ...
-   ```
-   For large sets, batch by directory:
-   ```bash
-   git add agents/*.md
-   git add tests/test_*.py
+   git --literal-pathspecs diff --binary HEAD -- <approved-paths>
    ```
 
-4. **Draft the commit message.** Analyze the staged changes to determine:
+4. **Draft the commit message.** Analyze the approved patch to determine:
    - **Type**: What kind of change (feature, refactor, fix, test, docs, chore)
    - **Scope**: Which area of the codebase
    - **Summary**: One-line description (under 72 chars)
@@ -114,23 +118,22 @@ Stage all changes and create one well-structured commit.
    - Another detail
    ```
 
-5. **Create the commit** using a HEREDOC for the message:
-   ```bash
-   git commit -m "$(cat <<'EOF'
-   Summary line here
+5. **Commit only these literal paths.** Recheck HEAD and the patch immediately
+   before committing. Stop on drift. Leave unrelated staged entries in the index.
 
-   - Detail 1
-   - Detail 2
-   EOF
-   )"
+   ```bash
+   git --literal-pathspecs commit --only -m "<message>" -- <approved-paths>
    ```
 
-6. **Verify:**
+6. **Verify the actual commit.** Confirm the parent matches the starting HEAD.
+   Compare the entire committed diff with the saved patch, including paths,
+   modes and hunks. Confirm unrelated index and working changes are intact.
+   On any mismatch stop before pushing, preserve the state and report the drift.
+
    ```bash
-   git log --oneline -1
+   git diff --binary HEAD^ HEAD
    git status --short
    ```
-   Report the commit hash and any remaining unstaged files.
 
 ---
 
@@ -159,10 +162,9 @@ Group changes into logical commits, one per concern area.
    has the most impact. Prefer smaller, focused commits over large mixed ones.
 
 3. **For each group** (in dependency order — infra first, state last):
-   a. Stage only that group's files
+   a. Apply the ownership checks in `commit` to this group
    b. Draft a commit message specific to that group
-   c. Create the commit
-   d. Verify it succeeded
+   c. Commit and verify as in `commit` steps 5–6 before the next group
 
 4. **Report** the full list of commits created:
    ```bash
@@ -279,16 +281,15 @@ Read from `[ship].warn` in project.toml. These files will be staged but flagged
 for the user to review (state files, tracker files, etc.).
 
 ### Everything else:
-Source files, configs, docs, tests — stage and commit normally.
+Apply the same ownership checks to source, configs, docs and tests.
 
 ---
 
 ## Conventions
 
 - Follow the project's existing commit message style (check `git log`)
-- Use HEREDOC for commit messages to preserve formatting
 - Never skip git hooks (`--no-verify`)
 - Never amend commits without explicit request
 - Only include a co-author line if the project or user explicitly requires one
-- Prefer specific `git add <file>` over `git add -A`
+- Use literal paths only. Never pass directory globs or commit the entire index.
 - Read the conventions file (`[project].conventions` in project.toml) for project style

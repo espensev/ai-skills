@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, cast
@@ -10,6 +12,28 @@ from typing import Any, cast
 
 class TaskRuntimeError(RuntimeError):
     """Raised when runtime paths or persisted state are invalid."""
+
+
+@contextmanager
+def state_lock(state_file: Path):
+    """Serialize read-modify-write commands across processes, including after a crash."""
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    # Keep the same inode across atomic state replacements. Closing the file
+    # releases the OS lock, so a crashed controller cannot strand the lock.
+    with state_file.with_name(state_file.name + ".lock").open("a+b") as handle:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise TaskRuntimeError(f"Cannot lock {state_file}. Retry after the other task command finishes. {exc}") from exc
+        yield
 
 
 def empty_execution_manifest() -> dict:

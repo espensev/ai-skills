@@ -552,7 +552,7 @@ class PlanLifecycleEnforcementTests(unittest.TestCase):
 
         run_git.assert_not_called()
         self.assertIn("backup_method", payload)
-        self.assertEqual(payload["backup_method"], "file_copy")
+        self.assertEqual(payload["backup_method"], "none")
 
 
 if __name__ == "__main__":

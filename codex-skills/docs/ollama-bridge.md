@@ -23,15 +23,13 @@ Default mode is `tasks`, which means:
 Optional `campaign` mode is the original end-to-end lifecycle:
 
 1. It calls `python scripts/task_manager.py go --json`.
-2. When the backend returns launch payloads, it creates worktrees under
-   `.worktrees/`.
+2. For each reservation it prepares a worktree and records `attach` before dispatch.
 3. It sends each agent prompt plus the current owned-file contents to the local
    Ollama server.
 4. It expects Ollama to return an `<agent_result>` JSON block and a `<patch>`
    block.
 5. It applies the patch with `git apply`, runs the spec's `## Verification`
-   commands, and records the result back through:
-   `attach` and `result`.
+   commands, and records completion with `result`.
 6. It loops until the backend reaches `verified`,
    `verification_failed`, or `merge_conflicts`.
 

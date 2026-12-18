@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -20,14 +21,25 @@ def runtime(tmp_path, request):
     fixture = tempfile.TemporaryDirectory(dir=tmp_path)
     request.addfinalizer(fixture.cleanup)
     root = Path(fixture.name)
-    repo = root / "repo"
+    repo = root / ("cleanup-" + root.name)
     repo.mkdir()
-    shelf = root / "shelf"
-    shelf.mkdir()
+    machine_root = os.environ.get("MACHINE_CODE_ROOT")
+    shelf = Path(machine_root) / "DevHome" / "worktrees" / repo.name if machine_root else root / "shelf"
+    shelf.mkdir(parents=True)
 
     def git(*args, cwd=repo):
         return subprocess.run(["git", *map(str, args)], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
+    def retire_fixture_lanes():
+        # Only this fresh fixture project contains intentionally dirty or
+        # locked checkouts. Remove each through its private Git repository.
+        for name in ("a", "attached", "foreign", "old"):
+            lane = shelf / name
+            if lane.exists() and lane.resolve().parent == shelf.resolve():
+                git("worktree", "remove", "--force", "--force", "--", lane)
+        shelf.rmdir()
+
+    request.addfinalizer(retire_fixture_lanes)
     git("init", "-b", "main")
     git("config", "user.name", "Cleanup Test")
     git("config", "user.email", "test@example.org")
@@ -82,10 +94,20 @@ def test_finished_task_cleanup(runtime, scenario):
             assert git("check-ignore", filename, cwd=lane) == filename
     elif scenario == "locked":
         git("worktree", "lock", lane)
+        with pytest.raises(task_manager.TaskManagerError, match="unlocked"):
+            command(task_manager.cmd_attach, agent="a", worktree_path=str(lane), branch="agent-a")
     elif scenario == "foreign":
         foreign = shelf / "foreign"
         git("worktree", "add", "-b", "other", foreign)
-        payload.update(worktree_path=str(foreign), branch="other")
+        for mismatch in ({"worktree_path": str(foreign)}, {"branch": "other"}):
+            with pytest.raises(task_manager.TaskManagerError, match="does not match the attached lane"):
+                command(task_manager.cmd_result, agent="a", payload_json=json.dumps({**payload, **mismatch}))
+            assert task["status"] == "running"
+            assert Path(task["launch"]["worktree_path"]) == lane
+            assert task["launch"]["branch"] == "agent-a"
+        assert foreign.is_dir()
+        assert git("branch", "--list", "other")
+        return
     elif scenario == "reused-path":
         # Keep the old checkout allocated while putting a fresh one at its old path.
         git("worktree", "move", lane, shelf / "old")
@@ -97,6 +119,11 @@ def test_finished_task_cleanup(runtime, scenario):
         state["tasks"]["b"] = {"id": "b", "status": "running", "launch": {"worktree_path": str(lane), "branch": "agent-a"}}
     elif scenario == "detached":
         git("switch", "--detach", cwd=lane)
+    if scenario in {"reused-path", "reused-branch", "detached"}:
+        report = command(task_manager.cmd_recover, prune_orphans=False)
+        assert report["unresolved"][0]["reason"] == "worktree_mismatch"
+        assert task["status"] == "running"
+        assert task["launch"]["branch"] == "agent-a"
     command(task_manager.cmd_result, agent="a", payload_json=json.dumps(payload))
     report = command(task_manager.cmd_merge, agents="a")["cleanup"][0]
     removable = scenario == "clean"
@@ -104,12 +131,9 @@ def test_finished_task_cleanup(runtime, scenario):
     assert report["branch_removed"] is removable
     assert lane.exists() is not removable
     assert bool(git("branch", "--list", "agent-a")) is not removable
-    if scenario == "foreign":
-        assert foreign.is_dir()
-        assert git("branch", "--list", "other")
 
 
-def test_recovery_only_reports_unowned_registered_lanes(runtime):
+def test_recovery_only_reports_unowned_registered_lanes(runtime, request):
     repo, shelf, git, state, command = runtime
     owned = shelf / "attached"
     foreign = shelf / "foreign"
@@ -117,9 +141,16 @@ def test_recovery_only_reports_unowned_registered_lanes(runtime):
     git("worktree", "add", "-b", "attached", owned)
     git("worktree", "add", "-b", "foreign", foreign)
     unrelated.mkdir()
+    request.addfinalizer(unrelated.rmdir)
+    request.addfinalizer((unrelated / "important").unlink)
     (foreign / "tracked").write_text("foreign change")
     (unrelated / "important").write_text("preserve")
     command(task_manager.cmd_attach, agent="a", worktree_path=str(owned), branch="attached")
+    state["tasks"]["b"] = {"id": "b", "status": "running"}
+    with pytest.raises(task_manager.TaskManagerError, match="already reserved"):
+        command(task_manager.cmd_attach, agent="b", worktree_path=str(owned), branch="attached")
+    with pytest.raises(task_manager.TaskManagerError, match="matching named branch"):
+        command(task_manager.cmd_attach, agent="b", worktree_path=str(foreign), branch="wrong")
     report = command(task_manager.cmd_recover, prune_orphans=True)
     assert (foreign / "tracked").read_text() == "foreign change"
     assert (unrelated / "important").read_text() == "preserve"

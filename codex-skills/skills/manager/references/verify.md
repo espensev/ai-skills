@@ -60,8 +60,8 @@ python scripts/task_manager.py sync
 ```
 
 Then check for:
-- Tasks stuck in `running` state (no active worktree) — reset to `ready` or `done`
-- Orphan worktrees (exist on disk but not in task state) — remove
+- Reconcile running tasks with their workers and reservations before any reset or retry. A missing path alone does not prove a worker stopped.
+- Report and retain unknown or unregistered worktrees. Leave cleanup to the runtime, which requires a unique task attachment to the original clean, unlocked checkout and a branch tip already merged into the receiving HEAD. Never force removal or branch deletion.
 - Draft plans that were never executed — report for cleanup consideration
 
 ### Phase 6: Readiness report

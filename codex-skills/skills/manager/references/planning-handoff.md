@@ -58,6 +58,6 @@ section instead of implementing it.
 3. Run `python scripts/task_manager.py plan create "<description>" --json`. Use the returned plan ID and planning context for subsequent commands.
 4. Register each agent with `python scripts/task_manager.py plan-add-agent <plan-id> <letter> <name> --scope "..." --files "..." --complexity medium`. Add `--deps "..."` for dependencies. Assign exclusive file ownership per group.
 5. Run `python scripts/task_manager.py plan finalize <plan-id> --goal "..." --exit-criterion "..." --verification-step "..." --documentation-update "..."`. Repeat flags for additional criteria, checks or documentation updates.
-6. Run `python scripts/task_manager.py plan approve <plan-id>`, then `python scripts/task_manager.py plan execute <plan-id>`. These commands register runtime tasks and generate specs. Fill all spec TODOs before launch.
+6. If review or approval is pending, return the draft here and leave all launches on hold. Otherwise run `python scripts/task_manager.py plan approve <plan-id>`, then `python scripts/task_manager.py plan execute <plan-id>`. These commands register runtime tasks and generate specs. Fill all spec TODOs before launch.
 7. Keep the JSON plan under the configured plans directory authoritative and write the derived `docs/campaign-{plan-id}-{slug}.md`. For phased refactors, include R1–R3 from the contract.
 8. Report `status` and `graph`. Return the prepared plan for a plan-only request. Under `go`, continue with the launch instructions from `go <plan-id> --json`.

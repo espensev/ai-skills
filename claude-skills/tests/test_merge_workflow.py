@@ -184,9 +184,9 @@ class TestMergeNoopCases(unittest.TestCase):
 
 
 class TestMergeOwnership(unittest.TestCase):
-    """File ownership: later groups supersede earlier groups on same file."""
+    """File ownership: any overlapping claims require reconciliation."""
 
-    def test_later_group_supersedes(self):
+    def test_later_group_requires_reconciliation(self):
         tmp = Path(tempfile.mkdtemp())
         try:
             wt_a = _make_worktree(tmp, "wt-a", {"shared.py": "from agent a"})
@@ -207,12 +207,9 @@ class TestMergeOwnership(unittest.TestCase):
             )
             result = merge_runtime(None, plan_id="plan-001", **kwargs)
 
-            # Agent b (group 2) should win
-            self.assertEqual((dest / "shared.py").read_text(), "from agent b")
-            # Both should be in merged (a first, then b supersedes)
-            merged_ids = [m["id"] for m in result["merged"]]
-            self.assertIn("a", merged_ids)
-            self.assertIn("b", merged_ids)
+            self.assertEqual(result["status"], "conflicts")
+            self.assertFalse((dest / "shared.py").exists())
+            self.assertFalse(result["merged"])
         finally:
             shutil.rmtree(tmp)
 
@@ -453,9 +450,9 @@ class TestMergeManifest(unittest.TestCase):
 
 
 class TestMergeBackupMethod(unittest.TestCase):
-    """Backup method selection: git_stash when available, file_copy otherwise."""
+    """An empty batch never needs backup."""
 
-    def test_git_stash_when_git_available(self):
+    def test_skip_backup_when_git_available(self):
         tmp = Path(tempfile.mkdtemp())
         try:
             state = _stub_state({})
@@ -466,11 +463,11 @@ class TestMergeBackupMethod(unittest.TestCase):
             )
             result = merge_runtime(None, plan_id=None, **kwargs)
 
-            self.assertEqual(result["backup_method"], "git_stash")
+            self.assertEqual(result["backup_method"], "none")
         finally:
             shutil.rmtree(tmp)
 
-    def test_file_copy_when_git_unavailable(self):
+    def test_skip_backup_when_git_unavailable(self):
         tmp = Path(tempfile.mkdtemp())
         try:
             state = _stub_state({})
@@ -480,7 +477,7 @@ class TestMergeBackupMethod(unittest.TestCase):
             )
             result = merge_runtime(None, plan_id=None, **kwargs)
 
-            self.assertEqual(result["backup_method"], "file_copy")
+            self.assertEqual(result["backup_method"], "none")
         finally:
             shutil.rmtree(tmp)
 

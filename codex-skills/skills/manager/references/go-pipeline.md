@@ -1,14 +1,15 @@
 # `go` — Full Autonomous Pipeline
 
-This is the highest-autonomy command. It runs the entire lifecycle without user
-input:
+An explicit review or approval gate overrides `go`. Route gated remediation
+to `audit-gated-subagents` and launch zero agents before the requested review
+and any required approval. For an authorized autonomous campaign, proceed in order.
 
 1. **Analyze** the codebase (`analyze`)
 2. **Design** agent breakdown
 3. **Register** agents in the plan (`plan`)
 4. **Auto-approve and execute** the plan
 5. **Fill in all spec files** with complete instructions
-6. **Launch** group 0 agents immediately (`run`)
+6. **Reserve** group 0 agents (`run`) and `attach` each lane before dispatch
 7. **Auto-advance** through subsequent groups as agents complete
 8. **Merge** all agent worktrees into main (`merge`)
 9. **Verify** builds, tests, and readiness (`verify`)
@@ -31,11 +32,7 @@ Internally this prefers the backend lifecycle: `plan` → backend `go`.
 
 ## Non-interactive emphasis
 
-During `go`, treat the user's invocation as full authorization: no approval
-requests, no stopping after planning unless a real blocker exists, no TODOs
-left in specs or plans, and no hand-mutation of runtime state when a
-task-manager command exists. A failed agent is marked failed and the pipeline
-continues; the final summary lists completed, failed, and blocked agents, and
-reports any post-merge verification blocker instead of silently retrying broad
-workflows. If required tooling or repository state is missing, report the
-exact blocker including the command or file that prevented completion.
+Within the authorized scope, continue unless blocked. Complete specs before
+launch and use task-manager commands to update runtime state. Mark failures
+and continue with independent work. Report completed, failed and blocked
+agents. For a blocker, identify the command or file that prevented progress.

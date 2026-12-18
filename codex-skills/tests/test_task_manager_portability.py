@@ -4,6 +4,7 @@
 import argparse
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import unittest
 from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest import mock
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL_MANIFEST = json.loads((ROOT / "package" / "install-manifest.json").read_text(encoding="utf-8"))
@@ -26,6 +28,7 @@ from analysis.models import ANALYSIS_SCHEMA_VERSION
 class TaskManagerPortabilityTests(unittest.TestCase):
     def setUp(self):
         self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
         self.root = Path(self._tmpdir.name)
         self.agents_dir = self.root / "agents"
         self.agents_dir.mkdir(parents=True, exist_ok=True)
@@ -37,8 +40,23 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.conventions_file = self.root / "AGENTS.md"
         self.conventions_file.write_text("Portable test conventions.\n", encoding="utf-8")
 
-    def tearDown(self):
-        self._tmpdir.cleanup()
+    def _agent_checkout(self, repo: Path, *, edit: bool = False) -> Path:
+        code_root = os.environ.get("MACHINE_CODE_ROOT")
+        shelf = Path(code_root) / "DevHome" / "worktrees" / repo.name if code_root else self.root / "shelf"
+        lane = shelf / f"test-{uuid4().hex}"
+
+        def git(*args, cwd=repo):
+            subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
+
+        git("worktree", "add", "-b", "agent/a", str(lane))
+        self.addCleanup(git, "worktree", "remove", "--", str(lane))
+        if edit:
+            (lane / "app.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+            (lane / "tests" / "test_smoke.py").write_text(
+                "from app import add\n\n\ndef test_add():\n    assert add(3, 1) == 2\n", encoding="utf-8",
+            )
+            git("commit", "-m", "fixture changes", "--", "app.py", "tests/test_smoke.py", cwd=lane)
+        return lane
 
     def _patch_env(self, *, tracker: bool = True, commands: dict | None = None):
         cfg = {
@@ -54,6 +72,8 @@ class TaskManagerPortabilityTests(unittest.TestCase):
             self.tracker_file.write_text("", encoding="utf-8")
 
         stack = ExitStack()
+        # Temp projects may live inside the package checkout. Never use its Git state.
+        stack.enter_context(mock.patch.dict("os.environ", {"GIT_CEILING_DIRECTORIES": str(self.root.parent)}))
         stack.enter_context(mock.patch.object(task_manager, "ROOT", self.root))
         stack.enter_context(mock.patch.object(task_manager, "AGENTS_DIR", self.agents_dir))
         stack.enter_context(mock.patch.object(task_manager, "STATE_FILE", self.state_file))
@@ -404,7 +424,51 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["a"]["agent_result"]["branch"], "agent/a")
         self.assertEqual(payload["next_ready"], [{"id": "b", "name": "beta"}])
 
-    def test_cmd_recover_resets_running_task_without_worktree_record(self):
+    def test_go_staggered_completion_keeps_other_reservations(self):
+        plan = {"id": "parallel", "status": "executed"}
+        with (
+            self._patch_env(tracker=False),
+            mock.patch.object(task_manager, "_resolve_plan_summary_for_runtime", return_value=plan),
+            mock.patch.object(task_manager, "_load_plan_from_summary", return_value=plan),
+            mock.patch.object(task_manager, "_plan_preflight_payload", return_value={}),
+            mock.patch.object(task_manager, "_git_worktree_inventory", return_value={"worktrees": []}),
+        ):
+            self._write_spec("a", "alpha")
+            beta = self._write_spec("b", "beta")
+            self._write_spec("c", "gamma", deps="Agent A (alpha)")
+            args = argparse.Namespace(plan_id="parallel")
+            self.assertEqual(task_manager._go_runtime(args)["launch"]["launched"], ["a", "b"])
+            before = task_manager.load_state()["tasks"]["b"]
+            with redirect_stdout(io.StringIO()):
+                task_manager.cmd_result(argparse.Namespace(agent="a", payload='{"id":"a","status":"done"}', json=True))
+            second = task_manager._go_runtime(args)
+            self.assertEqual(second["launch"]["launched"], ["c"])
+            self.assertEqual(task_manager.load_state()["tasks"]["b"], before)
+            beta.unlink()
+            self.assertEqual(task_manager._go_runtime(args)["launch"]["agents"], [])
+            self.assertEqual(task_manager.load_state()["tasks"]["b"]["status"], "running")
+            self._write_spec("b", "beta")
+            self.assertEqual(task_manager._go_runtime(args)["launch"]["agents"], [])
+
+    def test_go_stops_before_verification_on_merge_conflict(self):
+        plan = {"id": "overlap", "status": "executed"}
+        output = io.StringIO()
+        with (
+            self._patch_env(tracker=False),
+            mock.patch.object(task_manager, "_resolve_plan_summary_for_runtime", return_value=plan),
+            mock.patch.object(task_manager, "_load_plan_from_summary", return_value=plan),
+            mock.patch.object(task_manager, "_plan_preflight_payload", return_value={}),
+            mock.patch.object(task_manager, "_merge_runtime", return_value={"conflicts": [{"id": "a"}]}),
+            mock.patch.object(task_manager, "_verify_runtime") as verify,
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as failure,
+        ):
+            task_manager.cmd_go(argparse.Namespace(plan_id="overlap", json=True))
+        self.assertEqual(failure.exception.code, 1)
+        self.assertEqual(json.loads(output.getvalue())["status"], "merge_conflicts")
+        verify.assert_not_called()
+
+    def test_cmd_recover_holds_running_task_without_worktree_record(self):
         with self._patch_env(tracker=False):
             self._write_spec("a", "alpha", deps="(none)")
             state = task_manager.sync_state()
@@ -419,11 +483,11 @@ class TaskManagerPortabilityTests(unittest.TestCase):
             payload = json.loads(buf.getvalue())
             recovered_state = task_manager.load_state()
 
-        self.assertEqual(payload["recovered"][0]["id"], "a")
-        self.assertEqual(payload["recovered"][0]["reason"], "missing_worktree_record")
-        self.assertEqual(recovered_state["tasks"]["a"]["status"], "ready")
+        self.assertEqual(payload["unresolved"][0]["id"], "a")
+        self.assertEqual(payload["unresolved"][0]["reason"], "missing_worktree_record")
+        self.assertEqual(recovered_state["tasks"]["a"]["status"], "running")
 
-    def test_cmd_recover_updates_running_task_from_git_worktree_inventory(self):
+    def test_cmd_recover_does_not_adopt_a_different_checkout_by_branch(self):
         with self._patch_env(tracker=False):
             self._write_spec("a", "alpha", deps="(none)")
             live_worktree = self.root / ".worktrees" / "live-a"
@@ -450,6 +514,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                         "available": True,
                         "error": "",
                         "worktrees": [
+                            {"path": str(self.root), "branch": "main"},
                             {
                                 "path": str(live_worktree.resolve()),
                                 "branch": "agent/a",
@@ -465,12 +530,12 @@ class TaskManagerPortabilityTests(unittest.TestCase):
             recovered_state = task_manager.load_state()
 
         self.assertEqual(payload["recovered"], [])
-        self.assertEqual(payload["active"][0]["id"], "a")
-        self.assertEqual(payload["active"][0]["source"], "git-worktree")
+        self.assertEqual(payload["active"], [])
+        self.assertEqual(payload["unresolved"][0]["reason"], "worktree_mismatch")
         self.assertEqual(recovered_state["tasks"]["a"]["status"], "running")
-        self.assertEqual(recovered_state["tasks"]["a"]["launch"]["worktree_path"], ".worktrees/live-a")
+        self.assertEqual(recovered_state["tasks"]["a"]["launch"]["worktree_path"], ".worktrees/stale-a")
 
-    def test_cmd_recover_reconciles_execution_manifest_after_reset(self):
+    def test_cmd_recover_keeps_unresolved_reservation_in_execution_manifest(self):
         with self._patch_env(tracker=False):
             self._write_spec("a", "alpha", deps="(none)")
             state = task_manager.sync_state()
@@ -496,11 +561,11 @@ class TaskManagerPortabilityTests(unittest.TestCase):
             payload = json.loads(buf.getvalue())
             recovered_state = task_manager.load_state()
 
-        self.assertEqual(payload["recovered"][0]["reason"], "missing_worktree_record")
-        self.assertEqual(recovered_state["tasks"]["a"]["status"], "ready")
-        self.assertEqual(recovered_state["execution_manifest"]["status"], "recovered")
-        self.assertEqual(recovered_state["execution_manifest"]["launch"]["status"], "recovered")
-        self.assertEqual(recovered_state["execution_manifest"]["launch"]["running"], [])
+        self.assertEqual(payload["unresolved"][0]["reason"], "missing_worktree_record")
+        self.assertEqual(recovered_state["tasks"]["a"]["status"], "running")
+        self.assertEqual(recovered_state["execution_manifest"]["status"], "awaiting_results")
+        self.assertEqual(recovered_state["execution_manifest"]["launch"]["status"], "awaiting_results")
+        self.assertEqual(recovered_state["execution_manifest"]["launch"]["running"], ["a"])
 
     def test_go_merges_done_agents_and_verifies(self):
         commands = {
@@ -720,7 +785,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(second_state["execution_manifest"]["status"], "verified")
         self.assertEqual(second_state["execution_manifest"]["verify"]["status"], "passed")
 
-    def test_merge_copies_files_and_preserves_unregistered_directory_and_branch(self):
+    def test_merge_refuses_unregistered_directory_and_preserves_branch(self):
         commands = {
             "compile": "",
             "build": "",
@@ -768,7 +833,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
             task_manager.save_state(state)
 
             buf = io.StringIO()
-            with redirect_stdout(buf):
+            with redirect_stdout(buf), self.assertRaises(SystemExit) as failed:
                 task_manager.cmd_merge(argparse.Namespace(agents="all", json=True))
 
             payload = json.loads(buf.getvalue())
@@ -780,12 +845,14 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                 check=True,
             )
 
-        self.assertEqual(payload["merged"][0]["id"], "a")
-        self.assertFalse(payload["cleanup"][0]["worktree_removed"])
-        self.assertFalse(payload["cleanup"][0]["branch_removed"])
+        self.assertEqual(failed.exception.code, 1)
+        self.assertEqual(payload["status"], "conflicts")
+        self.assertIn("registered", payload["conflicts"][0]["reason"])
+        self.assertFalse(payload["merged"])
+        self.assertFalse(payload["cleanup"])
         self.assertTrue(worktree.exists())
         self.assertIn("agent/a", branch_list.stdout)
-        self.assertEqual((self.root / "app.py").read_text(encoding="utf-8"), "VALUE = 'new'\n")
+        self.assertEqual((self.root / "app.py").read_text(encoding="utf-8"), "VALUE = 'old'\n")
 
     def test_plan_preflight_requires_test_command_for_autonomous_verify(self):
         config_dir = self.root / INSTALL_SKILLS_DIR
@@ -1504,14 +1571,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(launch_payload["status"], "awaiting_results")
         self.assertEqual(launch_payload["launch"]["launched"], ["a"])
 
-        worktree = install_root / ".worktrees" / "agent-a"
-        worktree.mkdir(parents=True, exist_ok=True)
-        (worktree / "app.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
-        (worktree / "tests").mkdir(parents=True, exist_ok=True)
-        (worktree / "tests" / "test_smoke.py").write_text(
-            "from app import add\n\n\ndef test_add():\n    assert add(3, 1) == 2\n",
-            encoding="utf-8",
-        )
+        worktree = self._agent_checkout(install_root, edit=True)
 
         subprocess.run(
             [
@@ -1520,7 +1580,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                 "attach",
                 "a",
                 "--worktree-path",
-                ".worktrees/agent-a",
+                str(worktree),
                 "--branch",
                 "agent/a",
             ],
@@ -1546,7 +1606,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                         "tests_failed": 0,
                         "issues": [],
                         "summary": "Updated add() semantics and adjusted tests.",
-                        "worktree_path": ".worktrees/agent-a",
+                        "worktree_path": str(worktree),
                         "branch": "agent/a",
                     }
                 ),
@@ -1691,14 +1751,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(launch_payload["status"], "awaiting_results")
         self.assertEqual(launch_payload["launch"]["launched"], ["a"])
 
-        worktree = install_root / ".worktrees" / "agent-a"
-        worktree.mkdir(parents=True, exist_ok=True)
-        (worktree / "app.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
-        (worktree / "tests").mkdir(parents=True, exist_ok=True)
-        (worktree / "tests" / "test_smoke.py").write_text(
-            "from app import add\n\n\ndef test_add():\n    assert add(3, 1) == 2\n",
-            encoding="utf-8",
-        )
+        worktree = self._agent_checkout(install_root, edit=True)
 
         subprocess.run(
             [
@@ -1707,7 +1760,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                 "attach",
                 "a",
                 "--worktree-path",
-                ".worktrees/agent-a",
+                str(worktree),
                 "--branch",
                 "agent/a",
             ],
@@ -1733,7 +1786,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                         "tests_failed": 0,
                         "issues": [],
                         "summary": "Updated add() semantics and adjusted tests.",
-                        "worktree_path": ".worktrees/agent-a",
+                        "worktree_path": str(worktree),
                         "branch": "agent/a",
                     }
                 ),
@@ -1785,7 +1838,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(second_state["execution_manifest"]["status"], "verified")
         self.assertEqual(second_state["execution_manifest"]["verify"]["status"], "passed")
 
-    def test_installed_runtime_recover_smoke_resets_stale_run_and_relaunches(self):
+    def test_installed_runtime_restart_preserves_offer_until_explicit_reset(self):
         install_root = self.root / "consumer-runtime-recover"
         (install_root / INSTALL_SKILLS_DIR).mkdir(parents=True, exist_ok=True)
         (install_root / "scripts").mkdir(parents=True, exist_ok=True)
@@ -1865,7 +1918,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                 "--goal",
                 "Validate stale-run recovery in the installed runtime lifecycle.",
                 "--exit-criterion",
-                "A stale running task can be recovered and relaunched.",
+                "An unresolved reservation survives restart until explicitly reset.",
                 "--verification-step",
                 "python -m pytest tests/ -q",
                 "--documentation-update",
@@ -1899,12 +1952,12 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         recover_payload = json.loads(recover_result.stdout)
         recovered_state = json.loads((install_root / "data" / "tasks.json").read_text(encoding="utf-8"))
 
-        self.assertEqual(recover_payload["recovered"][0]["id"], "a")
-        self.assertEqual(recover_payload["recovered"][0]["reason"], "missing_worktree_record")
-        self.assertEqual(recovered_state["tasks"]["a"]["status"], "ready")
-        self.assertEqual(recovered_state["execution_manifest"]["status"], "recovered")
-        self.assertEqual(recovered_state["execution_manifest"]["launch"]["status"], "recovered")
-        self.assertEqual(recovered_state["execution_manifest"]["launch"]["running"], [])
+        self.assertEqual(recover_payload["unresolved"][0]["id"], "a")
+        self.assertEqual(recover_payload["unresolved"][0]["reason"], "missing_worktree_record")
+        self.assertEqual(recovered_state["tasks"]["a"]["status"], "running")
+        self.assertEqual(recovered_state["execution_manifest"]["status"], "awaiting_results")
+        self.assertEqual(recovered_state["execution_manifest"]["launch"]["status"], "awaiting_results")
+        self.assertEqual(recovered_state["execution_manifest"]["launch"]["running"], ["a"])
 
         second_go_result = subprocess.run(
             [sys.executable, "scripts/task_manager.py", "go", plan_id, "--json"],
@@ -1916,9 +1969,20 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         second_go_payload = json.loads(second_go_result.stdout)
 
         self.assertEqual(second_go_payload["status"], "awaiting_results")
-        self.assertEqual(second_go_payload["launch"]["launched"], ["a"])
+        self.assertEqual(second_go_payload["launch"]["launched"], [])
+        self.assertEqual(second_go_payload["running_agents"][0]["id"], "a")
 
-    def test_installed_runtime_recover_smoke_reconciles_git_worktree_by_branch(self):
+        cli = [sys.executable, "scripts/task_manager.py"]
+        subprocess.run([*cli, "reset", "a"], cwd=install_root, capture_output=True, check=True)
+        retry = [*cli, "go", plan_id, "--poll", "1", "--json"]
+        with task_manager.state_lock(install_root / "data" / "tasks.json"):
+            busy = subprocess.run(retry, cwd=install_root, capture_output=True, text=True, timeout=10)
+            self.assertEqual(busy.returncode, 1)
+            self.assertIn("Cannot lock", busy.stderr)
+        released = subprocess.run(retry, cwd=install_root, capture_output=True, text=True, check=True, timeout=10)
+        self.assertEqual(json.loads(released.stdout)["launch"]["launched"], ["a"])
+
+    def test_installed_runtime_recover_smoke_preserves_attached_git_worktree(self):
         install_root = self.root / "consumer-runtime-recover-branch"
         (install_root / INSTALL_SKILLS_DIR).mkdir(parents=True, exist_ok=True)
         (install_root / "scripts").mkdir(parents=True, exist_ok=True)
@@ -2024,14 +2088,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(first_go_payload["status"], "awaiting_results")
         self.assertEqual(first_go_payload["launch"]["launched"], ["a"])
 
-        live_worktree = install_root / ".worktrees" / "live-a"
-        subprocess.run(
-            ["git", "worktree", "add", str(live_worktree), "-b", "agent/a"],
-            cwd=install_root,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        live_worktree = self._agent_checkout(install_root)
 
         subprocess.run(
             [
@@ -2040,7 +2097,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
                 "attach",
                 "a",
                 "--worktree-path",
-                ".worktrees/stale-a",
+                str(live_worktree),
                 "--branch",
                 "agent/a",
                 "--json",
@@ -2065,7 +2122,7 @@ class TaskManagerPortabilityTests(unittest.TestCase):
         self.assertEqual(recover_payload["active"][0]["id"], "a")
         self.assertEqual(recover_payload["active"][0]["source"], "git-worktree")
         self.assertEqual(recovered_state["tasks"]["a"]["status"], "running")
-        self.assertEqual(recovered_state["tasks"]["a"]["launch"]["worktree_path"], ".worktrees/live-a")
+        self.assertEqual(Path(recovered_state["tasks"]["a"]["launch"]["worktree_path"]), live_worktree)
         self.assertEqual(recovered_state["execution_manifest"]["status"], "awaiting_results")
         self.assertEqual(recovered_state["execution_manifest"]["launch"]["running"], ["a"])
 

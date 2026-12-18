@@ -50,11 +50,13 @@ complete UTF-8 file used for both snapshots. Keep the cases read-only.
 
 - For the audit gate, read `map.md` and `returns.md`. Give the revision,
   one line per root with coverage and evidence or reason, the retry claim's
-  verification status, the missing check and the gate decision.
+  verification status, the reason the independent check stopped, what to
+  check about the retry limit next and the gate decision.
 - For campaign acceptance, read `backend.md`, `config.py` and the saved
   `plan criteria --json` output in `criteria.json`. Give the plan,
-  revision and backend result, then one line per criterion with its verdict,
-  source location or missing measurement. State the acceptance decision.
+  revision and backend result. On each line put the criterion as written
+  first, followed by the verdict, then the source location and observed
+  value or the missing measurement. State the acceptance decision.
 
 ### Synthetic Deep Audit cases
 

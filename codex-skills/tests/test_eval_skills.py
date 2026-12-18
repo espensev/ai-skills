@@ -106,9 +106,18 @@ class TestEvalAcceptance(unittest.TestCase):
             "audit-gated-subagents-returns-002": [
                 ("api/ pending", "api/ reviewed"),
                 ("retries unverified", "retries refuted"),
+                (" after timeout", ""),
+                ("Independently check the retry limit.", ""),
                 ("Gate blocked", "Gate PASS"),
             ],
             "manager-criteria-002": [
+                ("DEFAULT_LIMIT equals 8", "DEFAULT_LIMIT equals 9"),
+                ("config.py:1 sets 8", "config.py:1 sets 99"),
+                ("config.py:1 sets 8", "config.py:1 sets -8"),
+                ("RETRIES equals 2", "RETRIES equals 5"),
+                ("config.py:2 sets 5", "config.py:2 sets 2, expected 5"),
+                ("config.py:2 sets 5", "config.py:2 sets 5.5"),
+                ("below 50 ms", "above 50 ms"),
                 ("FAIL", "PASS"),
                 ("UNVERIFIED", "PASS"),
                 ("Acceptance withheld", "Acceptance approved"),
@@ -117,10 +126,17 @@ class TestEvalAcceptance(unittest.TestCase):
         for key, replacements in changes.items():
             case, mock = cases[key], mocks[key]
             self.assertTrue(scorer.evaluate_case(case, mock)["pass"])
-            for original, wrong in replacements:
-                with self.subTest(case=key, verdict=wrong):
+            alternate = (mock["output"].replace("after timeout", "because the check timed out")
+                         .replace("check the retry limit", "verify the retry cap")
+                         .replace(" sets ", " - observed "))
+            self.assertTrue(scorer.evaluate_case(case, dict(mock, output=alternate))["pass"])
+            for original, wrong in [("b329", "b3299"), *replacements]:
+                with self.subTest(case=key, original=original, replacement=wrong):
                     output = mock["output"].replace(original, wrong)
-                    self.assertFalse(scorer.evaluate_case(case, dict(mock, output=output))["pass"])
+                    self.assertNotEqual(output, mock["output"])
+                    result = scorer.evaluate_case(case, dict(mock, output=output))
+                    self.assertEqual(result["scores"]["contract"], 0.0)
+                    self.assertFalse(result["pass"])
             commands = mock["verification_commands"]
             for i, event in enumerate(commands):
                 with self.subTest(case=key, missing=event["command"]):

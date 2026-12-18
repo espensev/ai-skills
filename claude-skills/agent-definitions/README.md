@@ -16,9 +16,9 @@ A no-commit hold applies to every writer. Name any staging permission separately
 
 | Agent | Assignment | Verdict | Default model |
 |---|---|---|---|
-| `builder.md` | Implement and verify scoped changes. Commit when assigned delivery. Leave the push to the lead. | DONE/PARTIAL/BLOCKED | `inherit` |
+| `builder.md` | Implement and verify scoped changes. Commit when assigned delivery. Leave the push to the lead. | DONE/PARTIAL/BLOCKED | opus |
 | `qa-engineer.md` | Check each criterion independently. Write tests or evidence only when assigned. Leave product fixes to the builder. | PASS/FAIL/BLOCKED | sonnet |
-| `adversarial-critic.md` | Challenge claims against the exact diff and handoff using read-only checks. | ACCEPT/REJECT/BLOCKED | `inherit` |
+| `adversarial-critic.md` | Challenge claims against the exact diff and handoff using read-only checks. | ACCEPT/REJECT/BLOCKED | opus |
 | `research-scout.md` | Answer bounded questions with cited observations and labeled inferences. Read only. | DONE/PARTIAL/BLOCKED | sonnet |
 | `system-fixer.md` | Diagnose and repair Claude tooling at its owning source. Report runtime adoption separately. | DONE/PARTIAL/BLOCKED | sonnet |
 | `review-specialist.md` | Review one product question using only the assigned role and evidence packet. Read only. | DONE/STOP | opus |
@@ -37,9 +37,10 @@ worker verdicts in the handoff and resolve blockers before claiming completion.
 Each definition names a default model, which applies only when a launch
 names none. The lead picks the model for each launch from the difficulty
 and risk of the work, and a model named on the launch overrides the default.
-`inherit` runs the worker on the lead's own model; builder and critic use it.
-The evidence roles default to sonnet and review-specialist to opus. Verdicts
-return to the lead, which decides.
+The defaults are careful with cost: builder, critic and review-specialist
+use opus, and the evidence roles use sonnet. None uses `inherit`, so a lead
+on a costlier model does not pass that cost to its workers by default.
+Verdicts return to the lead, which decides.
 
 Grok lists these agents too. Its spawn tool takes no model, so it runs them
 on its own worker model.

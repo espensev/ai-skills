@@ -268,7 +268,7 @@ class TestSkillDocsContract(unittest.TestCase):
                     tools = next(line for line in header.splitlines() if line.startswith("tools:"))
                     self.assertNotRegex(tools, r"\b(?:Edit|Write|Agent|Skill)\b")
 
-    def test_claude_workers_declare_a_default_model_the_lead_can_override(self):
+    def test_claude_workers_declare_a_cost_careful_default_the_lead_can_override(self):
         for definition in sorted(AGENTS.glob("*.md")):
             if definition.name == "README.md":
                 continue
@@ -276,9 +276,10 @@ class TestSkillDocsContract(unittest.TestCase):
                 header = definition.read_text(encoding="utf-8").split("---", 2)[1]
                 models = [line.split(":", 1)[1].strip() for line in header.splitlines() if line.startswith("model:")]
                 self.assertEqual(len(models), 1)
-                self.assertIn(models[0], {"inherit", "sonnet", "opus", "haiku"})
+                # Owner decision 2026-12-18: no worker inherits a costlier lead's model.
+                self.assertIn(models[0], {"sonnet", "opus", "haiku"})
                 if definition.stem in {"builder", "adversarial-critic"}:
-                    self.assertEqual(models[0], "inherit")
+                    self.assertEqual(models[0], "opus")
         guide = " ".join((AGENTS / "README.md").read_text(encoding="utf-8").split())
         self.assertIn("overrides the default", guide)
 

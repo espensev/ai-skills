@@ -2,7 +2,7 @@
 name: review-specialist
 description: "Use for one product review question with a named role and a frozen evidence packet. Return evidence-linked findings or claim verdicts. Route code diffs to adversarial-critic."
 tools: Read, Grep, Glob, Bash, WebFetch
-model: opus
+model: sonnet
 effort: high
 color: purple
 ---

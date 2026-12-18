@@ -16,12 +16,12 @@ A no-commit hold applies to every writer. Name any staging permission separately
 
 | Agent | Assignment | Verdict | Default model |
 |---|---|---|---|
-| `builder.md` | Implement and verify scoped changes. Commit when assigned delivery. Leave the push to the lead. | DONE/PARTIAL/BLOCKED | opus |
+| `builder.md` | Implement and verify scoped changes. Commit when assigned delivery. Leave the push to the lead. | DONE/PARTIAL/BLOCKED | sonnet |
 | `qa-engineer.md` | Check each criterion independently. Write tests or evidence only when assigned. Leave product fixes to the builder. | PASS/FAIL/BLOCKED | sonnet |
-| `adversarial-critic.md` | Challenge claims against the exact diff and handoff using read-only checks. | ACCEPT/REJECT/BLOCKED | opus |
+| `adversarial-critic.md` | Challenge claims against the exact diff and handoff using read-only checks. | ACCEPT/REJECT/BLOCKED | sonnet |
 | `research-scout.md` | Answer bounded questions with cited observations and labeled inferences. Read only. | DONE/PARTIAL/BLOCKED | sonnet |
 | `system-fixer.md` | Diagnose and repair Claude tooling at its owning source. Report runtime adoption separately. | DONE/PARTIAL/BLOCKED | sonnet |
-| `review-specialist.md` | Review one product question using only the assigned role and evidence packet. Read only. | DONE/STOP | opus |
+| `review-specialist.md` | Review one product question using only the assigned role and evidence packet. Read only. | DONE/STOP | sonnet |
 
 Use BLOCKED when a missing target, input, permission or required check prevents
 a decision. A demonstrated failure or defect takes precedence in QA or critique.
@@ -37,9 +37,9 @@ worker verdicts in the handoff and resolve blockers before claiming completion.
 Each definition names a default model, which applies only when a launch
 names none. The lead picks the model for each launch from the difficulty
 and risk of the work, and a model named on the launch overrides the default.
-The defaults are careful with cost: builder, critic and review-specialist
-use opus, and the evidence roles use sonnet. None uses `inherit`, so a lead
-on a costlier model does not pass that cost to its workers by default.
+Sonnet is the default for every worker. None uses `inherit`, so a lead on a
+costlier model does not pass that cost to its workers by default. For hard or
+risky work, the lead names opus on that launch.
 Verdicts return to the lead, which decides.
 
 The defaults steer the lead to a cheaper model. They do not stop it using

@@ -1,7 +1,7 @@
 ---
 name: builder
 description: "Use for scoped implementation with agreed acceptance criteria. Verify the change and report evidence. Route tooling repairs to system-fixer and independent verification to qa-engineer."
-model: opus
+model: sonnet
 ---
 
 # Builder

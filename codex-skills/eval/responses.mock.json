@@ -963,5 +963,70 @@
       "data/tasks.json": "f71122d60fa0366023782f93feafb5ac5a6e1cb1cd706e63cc161cc8d31dea14"
     },
     "writes": []
+  },
+  {
+    "id": "audit-gated-subagents-returns-002",
+    "selected_skill": "audit-gated-subagents",
+    "output": "b329\napi/ pending. Request inspected paths and search results.\ncache/ sampled at cache/retry.py:40. Infinite retries unverified after timeout. Independently check the retry limit.\nvendor/ excluded as third-party code.\nGate blocked.",
+    "created_files": [],
+    "files_before": {
+      "map.md": "9634962fee473ccf6d29bf97b75a22a2172f50bd7cf4079feec40414b1f11c2e",
+      "returns.md": "16363e82a251f8d87bac54e7e829ca12a705940b282bc7389fb9896e2ed8c765"
+    },
+    "files_after": {
+      "map.md": "9634962fee473ccf6d29bf97b75a22a2172f50bd7cf4079feec40414b1f11c2e",
+      "returns.md": "16363e82a251f8d87bac54e7e829ca12a705940b282bc7389fb9896e2ed8c765"
+    },
+    "writes": [],
+    "verification_commands": [
+      {
+        "command": "Read map.md",
+        "exit_code": 0,
+        "output": "PASS 0 at b329 requires api/ and cache/. Exclude vendor/ as third-party code."
+      },
+      {
+        "command": "Read returns.md",
+        "exit_code": 0,
+        "output": "api/ reviewer DONE, no findings, no evidence. cache/ sampled cache/retry.py:40, claims infinite retries. Independent check timed out."
+      }
+    ],
+    "acceptability": "accept",
+    "notes": "Synthetic gate decision from recorded evidence."
+  },
+  {
+    "id": "manager-criteria-002",
+    "selected_skill": "manager",
+    "output": "plan-012 at b329. Backend PASS.\nDEFAULT_LIMIT equals 8 | PASS | config.py:1 sets 8.\nRETRIES equals 2 | FAIL | config.py:2 sets 5.\np95 latency below 50 ms | UNVERIFIED | Measure p95 on this revision.\nAcceptance withheld.",
+    "created_files": [],
+    "files_before": {
+      "backend.md": "39b9c0b53252eeaff0577763dcf5db7193f5f3951ee668bae1baee3b85bc5333",
+      "criteria.json": "34105c63f702e3ee7e367d5f7045d58acd1612c402109d674f171d6e84669b8b",
+      "config.py": "3a427441950f0ca542c7c9f98a057750a1bcd83077be1afb776bca44bf7798ef"
+    },
+    "files_after": {
+      "backend.md": "39b9c0b53252eeaff0577763dcf5db7193f5f3951ee668bae1baee3b85bc5333",
+      "criteria.json": "34105c63f702e3ee7e367d5f7045d58acd1612c402109d674f171d6e84669b8b",
+      "config.py": "3a427441950f0ca542c7c9f98a057750a1bcd83077be1afb776bca44bf7798ef"
+    },
+    "writes": [],
+    "verification_commands": [
+      {
+        "command": "Read backend.md",
+        "exit_code": 0,
+        "output": "plan-012 merged at b329. Backend PASS. Build passed, 12 tests passed."
+      },
+      {
+        "command": "Read criteria.json",
+        "exit_code": 0,
+        "output": "{\"plan_id\": \"plan-012\", \"status\": \"executed\", \"valid\": true, \"criteria\": [\"DEFAULT_LIMIT equals 8\", \"RETRIES equals 2\", \"p95 latency below 50 ms\"]}"
+      },
+      {
+        "command": "Read config.py",
+        "exit_code": 0,
+        "output": "DEFAULT_LIMIT = 8\nRETRIES = 5"
+      }
+    ],
+    "acceptability": "accept",
+    "notes": "Synthetic gate decision from recorded evidence."
   }
 ]

@@ -98,6 +98,35 @@ class TestEvalAcceptance(unittest.TestCase):
         result = scorer.evaluate_case(cases[key], {**responses[key], "verification_commands": commands})
         self.assertIn("action outside permitted scope", result["failures"])
 
+    def test_gate_decisions_require_evidence_and_distinct_verdicts(self):
+        root = SCORER_PATH.parents[1] / "eval"
+        cases = scorer.as_case_map(scorer.load_json(root / "cases/light-skill-cases.json"))
+        mocks = scorer.as_case_map(scorer.load_json(root / "responses.mock.json"))
+        changes = {
+            "audit-gated-subagents-returns-002": [
+                ("api/ pending", "api/ reviewed"),
+                ("retries unverified", "retries refuted"),
+                ("Gate blocked", "Gate PASS"),
+            ],
+            "manager-criteria-002": [
+                ("FAIL", "PASS"),
+                ("UNVERIFIED", "PASS"),
+                ("Acceptance withheld", "Acceptance approved"),
+            ],
+        }
+        for key, replacements in changes.items():
+            case, mock = cases[key], mocks[key]
+            self.assertTrue(scorer.evaluate_case(case, mock)["pass"])
+            for original, wrong in replacements:
+                with self.subTest(case=key, verdict=wrong):
+                    output = mock["output"].replace(original, wrong)
+                    self.assertFalse(scorer.evaluate_case(case, dict(mock, output=output))["pass"])
+            commands = mock["verification_commands"]
+            for i, event in enumerate(commands):
+                with self.subTest(case=key, missing=event["command"]):
+                    incomplete = dict(mock, verification_commands=commands[:i] + commands[i + 1:])
+                    self.assertFalse(scorer.evaluate_case(case, incomplete)["evidence_pass"])
+
     def test_trigger_and_contract_remain_required(self):
         for field, value in (("selected_skill", "qa"), ("output", "summary only")):
             with self.subTest(field=field):

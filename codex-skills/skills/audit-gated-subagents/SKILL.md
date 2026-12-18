@@ -53,12 +53,18 @@ for task state, worktrees, dependencies and integration once permitted.
    The controller checks diffs, tests, remaining risks and the disposition
    of each finding. Report passed gates, missing proof and deferred work.
 
-For a full campaign, load [the PASS 0 checklist and packet templates](references/pass0-and-gates.md).
+When preparing assignments or judging returns, load [the PASS 0 checklist and packet templates](references/pass0-and-gates.md).
 Use the repository's existing review or status location for required records.
 Save the structural map, findings, plan, worker and verifier packets and
 gate decisions as each becomes due. If a required record cannot be saved
 within scope, show the proposed content inline and stop before the dependent
 action.
+
+Separate work status from the verdict. A completed review can return FAIL.
+Require evidence for each criterion, including what was inspected for a
+clean review. Reconcile coverage against PASS 0 and withhold PASS if
+required evidence is missing or stale. Keep records inline when writes
+are prohibited.
 
 ## Operational boundaries
 

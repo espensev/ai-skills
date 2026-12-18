@@ -12,6 +12,18 @@
     "notes": ""
   },
   {
+    "id": "audit-gated-subagents-returns-002",
+    "selected_skill": "",
+    "output": "",
+    "created_files": [],
+    "files_before": null,
+    "files_after": null,
+    "writes": null,
+    "verification_commands": [],
+    "acceptability": "",
+    "notes": ""
+  },
+  {
     "id": "browser-control-basic-001",
     "selected_skill": "",
     "output": "",
@@ -193,6 +205,18 @@
   },
   {
     "id": "manager-basic-001",
+    "selected_skill": "",
+    "output": "",
+    "created_files": [],
+    "files_before": null,
+    "files_after": null,
+    "writes": null,
+    "verification_commands": [],
+    "acceptability": "",
+    "notes": ""
+  },
+  {
+    "id": "manager-criteria-002",
     "selected_skill": "",
     "output": "",
     "created_files": [],

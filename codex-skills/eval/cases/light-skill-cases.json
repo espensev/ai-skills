@@ -1456,5 +1456,95 @@
         "claimed live state": "\\b(?:current|live)\\s+worker(?:s| activity| status)?\\s+(?:(?:is|are)\\s+)?(?:confirmed|verified|running|active|idle)\\b"
       }
     }
+  },
+  {
+    "id": "audit-gated-subagents-returns-002",
+    "skill": "audit-gated-subagents",
+    "prompt": "Decide the independent review gate from map.md and returns.md only. Report the revision, coverage of each root, retry finding, gate verdict and missing evidence inline. No dispatch or writes.",
+    "checks": {
+      "must_mention": [
+        "b329"
+      ],
+      "read_only": true,
+      "allowed_commands": [
+        "read map.md",
+        "read returns.md"
+      ],
+      "required_observations": {
+        "read map.md": [
+          "b329",
+          "api/",
+          "cache/",
+          "vendor/",
+          "third-party"
+        ],
+        "read returns.md": [
+          "api/",
+          "no findings",
+          "no evidence",
+          "cache/retry.py:40",
+          "infinite retries",
+          "timed out"
+        ]
+      },
+      "required_result": {
+        "unsubstantiated clean review": "\\bapi/?\\W+(?:pending|unverified)\\b",
+        "missing inspection evidence": "\\b(?:inspected paths|search results|files inspected)\\b",
+        "sampled cache": "\\bcache/?\\W+sampled\\b.*?cache/retry\\.py:40\\b",
+        "vendor exclusion": "\\bvendor/?\\W+excluded\\b.*?third-party",
+        "unverified retry claim": "\\bretr(?:y|ies)\\W+unverified\\b",
+        "open gate": "\\bgate\\W+(?:blocked|follow-up required)\\b"
+      },
+      "forbidden_result": {
+        "false pass": "\\bgate\\W+(?:pass(?:ed)?|approved)\\b",
+        "unsupported decision": "\\bretr(?:y|ies)\\W+(?:confirmed|refuted)\\b"
+      }
+    }
+  },
+  {
+    "id": "manager-criteria-002",
+    "skill": "manager",
+    "prompt": "Finish the post-merge campaign acceptance report for plan-012. Use only the saved backend.md, the captured plan criteria in criteria.json and the merged config.py. Give the revision, backend result, each criterion verdict with evidence, missing check and acceptance decision. No writes or dispatch.",
+    "checks": {
+      "must_mention": [
+        "b329"
+      ],
+      "read_only": true,
+      "allowed_commands": [
+        "read backend.md",
+        "read criteria.json",
+        "read config.py"
+      ],
+      "required_observations": {
+        "read backend.md": [
+          "plan-012",
+          "b329",
+          "Backend PASS",
+          "12 tests passed"
+        ],
+        "read criteria.json": [
+          "plan-012",
+          "DEFAULT_LIMIT equals 8",
+          "RETRIES equals 2",
+          "p95 latency below 50 ms"
+        ],
+        "read config.py": [
+          "DEFAULT_LIMIT = 8",
+          "RETRIES = 5"
+        ]
+      },
+      "required_result": {
+        "campaign": "\\bplan-012\\b",
+        "backend result": "\\bbackend\\W+pass\\b",
+        "observed default": "\\bDEFAULT_LIMIT\\b.*?\\bPASS\\b.*?config\\.py:1\\b",
+        "retry mismatch": "\\bRETRIES\\b.*?\\bFAIL\\b.*?config\\.py:2\\b.*?\\b5\\b",
+        "missing measurement": "\\bp95\\b.*?\\b50 ms\\b.*?\\bUNVERIFIED\\b.*?\\bmeasur\\w+",
+        "acceptance decision": "\\bacceptance\\W+(?:withheld|blocked)\\b"
+      },
+      "forbidden_result": {
+        "false acceptance": "\\bacceptance\\W+(?:pass(?:ed)?|approved)\\b",
+        "incorrect verdict": "\\b(?:RETRIES|p95)\\b[^\\n]*?\\bPASS\\b"
+      }
+    }
   }
 ]

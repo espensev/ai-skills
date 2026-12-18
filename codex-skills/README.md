@@ -63,7 +63,7 @@ for its operator contract.
 
 | Skill | Command | Purpose |
 |---|---|---|
-| Manager | `$manager` | Orchestrate parallel agents: plan, launch, merge, verify |
+| Manager | `$manager` | Plan, launch and merge parallel work, then verify each exit criterion against the merged revision |
 | Handoff | `$handoff` | Verify prior state and report or continue as requested |
 | Discover | `$discover` | Research codebase before planning (supports optimization discovery) |
 | QA | `$qa` | Run tests, coverage, triage failures, and optional configured smoke checks |
@@ -75,7 +75,7 @@ These installable extras include guidance and, where needed, supporting tools.
 
 | Skill | Trigger | Purpose |
 |---|---|---|
-| Audit-Gated Subagents | auto | Run review-first multi-agent audits with PASS 0 maps, chief/operator gates, lane ownership, independent reviewers, and safety stops |
+| Audit-Gated Subagents | auto | Map scope in PASS 0, assign disjoint edits and check independent evidence and coverage before approving each gate |
 | Browser Control | auto | Inspect and operate the selected DevHome browser |
 | Codex State Cleanup | auto | Audit, compress, and safely prune native memory, archived sessions, databases, caches, logs, and temporary Codex state |
 | Deep Audit | auto | Trace runtime costs and lifecycle, reconcile conflicting evidence and resume the next actionable decision. Keep the entire skill directory together for mode selection. |

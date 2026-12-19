@@ -1,5 +1,8 @@
 # AI Skills Repository Rules
 
+Follow [Adding documentation](AGENTS.md#adding-documentation) before adding
+a tracked documentation file.
+
 ## Deep Audit Routing
 
 - Use `/deep-audit discover <scope>` for a new evidence-backed, multi-pass

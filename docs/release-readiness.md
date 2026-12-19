@@ -14,6 +14,7 @@ the same way, so release readiness is tracked explicitly.
 
 | Package | Status | Notes |
 |---|---|---|
+| [`project-workers`](../claude-skills/skills/project-workers/README.md) | Source-only Claude skill | Select explicitly for one project. Agent registration stays separate. |
 | `telemetry-live-ops` | Source-only machine-local skill | Kept under provider skill trees for this workstation's live `ollama-telemetry` deployment; intentionally excluded from install manifests and ready exports. |
 | `devhome-lifecycle` | Source-only local Codex plugin | Offered through the `ai-skills` repository marketplace; excluded from portable manifests and verified with source/runtime plus source/cache contracts. |
 

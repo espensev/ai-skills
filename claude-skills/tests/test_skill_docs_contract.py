@@ -219,7 +219,7 @@ class TestSkillDocsContract(unittest.TestCase):
         for skill_md in sorted(SKILLS.glob("*/SKILL.md")):
             skill = skill_md.parent.name
             frontmatter = skill_md.read_text(encoding="utf-8").split("---", 2)[1]
-            line = next(l for l in frontmatter.splitlines() if l.startswith("description:"))
+            line = next(field for field in frontmatter.splitlines() if field.startswith("description:"))
             value = line.removeprefix("description:").strip()
             if value.startswith('"'):
                 self.assertTrue(value.endswith('"'), skill)
@@ -278,6 +278,44 @@ class TestSkillDocsContract(unittest.TestCase):
                 self.assertEqual(models, ["sonnet"])
         guide = " ".join((AGENTS / "README.md").read_text(encoding="utf-8").split())
         self.assertIn("overrides the default", guide)
+
+    def test_project_workers_are_explicit_and_keep_role_specific_tools(self):
+        skill = SKILLS / "project-workers"
+        manifest = json.loads(INSTALL_MANIFEST.read_text(encoding="utf-8"))
+        self.assertIn(skill.name, manifest["source_only_skills"])
+        _, header, guide = (skill / "SKILL.md").read_text(encoding="utf-8").split("---", 2)
+        self.assertIn(f"name: {skill.name}", header.splitlines())
+        self.assertIn("disable-model-invocation: true", header.splitlines())
+        self.assertIn("user-invocable: true", header.splitlines())
+        self.assertNotIn("allowed-tools:", header)
+        self.assertTrue((skill / "references/pilot.md").is_file())
+
+        read = {"Read", "Glob", "Grep"}
+        docs = read | {"Edit", "Write"}
+        code = docs | {"Bash", "PowerShell"}
+        expected = {
+            "implementer": ("sonnet", code),
+            "researcher": ("sonnet", docs),
+            "inventory": ("haiku", read),
+            "release-engineer": ("opus", code),
+            "independent-reviewer": ("opus", read),
+        }
+        templates = {p.stem: p for p in (skill / "workers").glob("*.md")}
+        self.assertEqual(set(templates), set(expected))
+        for role, (model, tools) in expected.items():
+            with self.subTest(role=role):
+                self.assertFalse((AGENTS / f"{role}.md").exists())
+                self.assertIn(f"[{role}](workers/{role}.md) | {model} |", guide)
+                _, front, body = templates[role].read_text(encoding="utf-8").split("---", 2)
+                lines = front.strip().splitlines()
+                fields = dict(line.split(": ", 1) for line in lines)
+                self.assertEqual(len(lines), len(fields), "duplicate agent metadata")
+                self.assertEqual(set(fields), {"name", "description", "model", "tools"})
+                self.assertEqual(fields["name"], role)
+                self.assertTrue(fields["description"].strip())
+                self.assertEqual(fields["model"], model)
+                self.assertCountEqual([t.strip() for t in fields["tools"].split(",")], tools)
+                self.assertIn("four lines", body)
 
     def test_claude_workers_respect_scope_and_missing_evidence(self):
         def instructions(role):

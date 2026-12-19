@@ -60,6 +60,23 @@ Describe "selective skill installation" -Tag 'SelectiveSkills' {
         Test-Path -LiteralPath $target | Should -BeFalse
     }
 
+    It "copies project worker templates only on request and never activates them" {
+        $project = Join-Path $TestDrive 'project/.claude'
+        $target = Join-Path $project 'skills'
+        $selection = @{ Provider = 'Claude'; ClaudeTargets = $target; SkillNames = 'project-workers' }
+        { & $script:Installer @selection } | Should -Throw '*Invalid selected skill*'
+        & $script:Installer @selection -AllowSourceOnly -DryRun | Out-Null
+        Test-Path -LiteralPath $project | Should -BeFalse
+        & $script:Installer -Provider Claude -ClaudeTargets $target | Out-Null
+        Test-Path -LiteralPath (Join-Path $target 'project-workers') | Should -BeFalse
+        & $script:Installer @selection -AllowSourceOnly | Out-Null
+        $check = & $script:Installer @selection -AllowSourceOnly -Check
+        $check | Should -Contain 'PASS - installed entries match source'
+        @(Get-ChildItem -LiteralPath (Join-Path $target 'project-workers/workers') -Filter '*.md') | Should -HaveCount 5
+        Test-Path -LiteralPath (Join-Path $project 'agents') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $project 'CLAUDE.md') | Should -BeFalse
+    }
+
     It "installs and checks only explicitly selected source-only skills for <Provider>" -ForEach @(
         @{ Provider = 'Codex'; Package = 'codex-skills'; TargetParameter = 'CodexTargets' }
         @{ Provider = 'Claude'; Package = 'claude-skills'; TargetParameter = 'ClaudeTargets' }
@@ -73,8 +90,8 @@ Describe "selective skill installation" -Tag 'SelectiveSkills' {
         @(Get-ChildItem -LiteralPath $target) | Should -HaveCount 1
         (Get-FileHash -LiteralPath (Join-Path $target 'devhome-shell-verify/SKILL.md')).Hash |
             Should -BeExactly (Get-FileHash -LiteralPath (Join-Path $script:RepoRoot "$Package/skills/devhome-shell-verify/SKILL.md")).Hash
-        & $script:Installer @selection -Check | Out-Null
-        $LASTEXITCODE | Should -Be 0
+        $check = & $script:Installer @selection -Check
+        $check | Should -Contain 'PASS - installed entries match source'
         Add-Content -LiteralPath (Join-Path $target 'devhome-shell-verify/SKILL.md') -Value 'local drift'
         { & $script:Installer @selection -Check | Out-Null } | Should -Throw '*1 drifted*'
         & $script:Installer @selection -Force | Out-Null

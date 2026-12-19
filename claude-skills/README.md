@@ -50,6 +50,7 @@ vendor into their own `.claude/skills` runtime tree.
 | Memory Management | `/memory-management` | Govern auto-memory: typed write schema, locality routing, index budget, and audits |
 | Deep Audit | `/deep-audit` | Trace runtime costs and lifecycle, reconcile conflicting evidence and resume the next actionable decision. Keep the entire skill directory together for mode selection. |
 | Skill Authoring | `/skill-authoring` | Create and revise Agent Skills with focused discovery metadata, progressive disclosure, and package wiring |
+| [Project Workers](skills/project-workers/README.md) (source only) | `/project-workers` | Coordinate named project agents and verify their results. Requires explicit project setup. |
 
 `devhome-shell-verify` is a source-only DevHome shell recipe, generated from the same
 source as the Codex version. It separates source tests from installed console

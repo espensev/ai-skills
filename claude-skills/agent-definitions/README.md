@@ -8,6 +8,9 @@ for generated campaign task specifications.
 The Codex workers in `codex-skills/agent-definitions/` are generated from
 these files. After editing one, run `python -B scripts/build_codex_agents.py`.
 
+For project-specific role and tool limits, see [Project Workers](../skills/project-workers/README.md).
+Its optional templates live separately from these standing definitions.
+
 ## Assign work
 
 Give each worker its target, acceptance criteria or question, allowed writes,

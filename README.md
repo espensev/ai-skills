@@ -17,6 +17,13 @@ delivery and measured usage reporting. Each package's
 > Explicit `source_only_skills` entries and unmanifested imported material stay as
 > reference surfaces and do not ship in ready-package exports.
 
+### Project workers for Claude Code
+
+The opt-in [`/project-workers` skill](claude-skills/skills/project-workers/README.md)
+includes five project agent templates, assignment briefs and a two-session scorecard.
+Use it to split a change, recount inventories and review the final revision independently.
+It leaves the standing agents and their model defaults unchanged.
+
 ## Grok skills
 
 Twelve [Grok skills](grok-skills/skills/) are generated from the shared

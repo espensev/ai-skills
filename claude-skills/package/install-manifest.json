@@ -16,6 +16,7 @@
   ],
   "source_only_skills": [
     "devhome-shell-verify",
+    "project-workers",
     "telemetry-live-ops"
   ],
   "contract_files": [

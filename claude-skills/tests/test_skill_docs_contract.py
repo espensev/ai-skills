@@ -268,19 +268,14 @@ class TestSkillDocsContract(unittest.TestCase):
                     tools = next(line for line in header.splitlines() if line.startswith("tools:"))
                     self.assertNotRegex(tools, r"\b(?:Edit|Write|Agent|Skill)\b")
 
-    def test_claude_workers_declare_a_cost_careful_default_the_lead_can_override(self):
+    def test_standing_workers_default_to_sonnet_unless_the_lead_overrides(self):
         for definition in sorted(AGENTS.glob("*.md")):
             if definition.name == "README.md":
                 continue
             with self.subTest(role=definition.stem):
                 header = definition.read_text(encoding="utf-8").split("---", 2)[1]
                 models = [line.split(":", 1)[1].strip() for line in header.splitlines() if line.startswith("model:")]
-                self.assertEqual(len(models), 1)
-                # 2026-12-18: the owner asked for cost-careful Claude defaults.
-                # Keeping every worker off `inherit` is how that was applied.
-                self.assertIn(models[0], {"sonnet", "opus", "haiku"})
-                if definition.stem in {"builder", "adversarial-critic"}:
-                    self.assertEqual(models[0], "opus")
+                self.assertEqual(models, ["sonnet"])
         guide = " ".join((AGENTS / "README.md").read_text(encoding="utf-8").split())
         self.assertIn("overrides the default", guide)
 

@@ -17,12 +17,13 @@ delivery and measured usage reporting. Each package's
 > Explicit `source_only_skills` entries and unmanifested imported material stay as
 > reference surfaces and do not ship in ready-package exports.
 
-### Project workers for Claude Code
+### Project workers for Codex and Claude Code
 
-The opt-in [`/project-workers` skill](claude-skills/skills/project-workers/README.md)
-includes five project agent templates, assignment briefs and a two-session scorecard.
-Use it to split a change, recount inventories and review the final revision independently.
-It leaves the standing agents and their model defaults unchanged.
+Choose [`$project-workers` for Codex](codex-skills/skills/project-workers/README.md)
+or [`/project-workers` for Claude Code](claude-skills/skills/project-workers/README.md).
+Both source-only skills include five role templates, assignment briefs and a two-session scorecard.
+Use them to split a change, recount inventories and review the final revision independently.
+Installing the skill leaves standing agents and model defaults unchanged.
 
 ## Grok skills
 
@@ -298,8 +299,9 @@ and provider-specific files in `skills-src/<skill>/files-<provider>/`.
 `Build-ProviderSkillPackages.ps1 -Check` verifies all three outputs byte for
 byte. The provider-owned shared skills are listed in
 `provider_owned_shared_skills` and each has a reason in
-`declared_provider_forks`: `telemetry-live-ops` is a machine-local
-whole-document fork. Every shared pair that is neither
+`declared_provider_forks`. The two `project-workers` skills use different agent
+formats and permission rules. Each provider also maintains its own machine-local
+`telemetry-live-ops` guide. Every shared pair that is neither
 generated nor declared fails the release gate:
 `scripts/Compare-ProviderSkillParity.ps1 -FailOnUndeclaredFork` exits non-zero
 on an undeclared fork, and on a generated pair whose `description:` diverges

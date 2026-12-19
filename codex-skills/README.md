@@ -89,6 +89,10 @@ These installable extras include guidance and, where needed, supporting tools.
 | Skill Authoring | auto | Create and revise Agent Skills with focused discovery metadata, progressive disclosure, and package wiring |
 | Usage Stats | auto | Analyze tokens, costs, budgets, forecasts, session/tool activity, and agent performance, preferring measured telemetry API data when available |
 
+The source-only `$project-workers` skill coordinates a shared change using five project role templates.
+See `codex-skills/skills/project-workers/README.md` in the Ai-Skills source checkout.
+Select it explicitly for one project. Agent registration stays separate.
+
 `telemetry-live-ops` remains an explicit source-only skill; it depends on
 machine-local telemetry deployment details and is not copied by the provider
 package installer.

@@ -265,6 +265,22 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertIn("scripts/analysis", manifest["runtime_directories"])
         self.assertIn("scripts/task_runtime", manifest["runtime_directories"])
 
+    def test_project_workers_require_explicit_selection_and_invocation(self):
+        skill = SKILLS / "project-workers"
+        manifest = json.loads(INSTALL_MANIFEST.read_text(encoding="utf-8"))
+        self.assertIn(skill.name, manifest["source_only_skills"])
+        self.assertNotIn(skill.name, manifest["default_skills"] + manifest["optional_skills"])
+        _, header, guide = (skill / "SKILL.md").read_text(encoding="utf-8").split("---", 2)
+        self.assertIn(f"name: {skill.name}", header.splitlines())
+        self.assertNotIn("disable-model-invocation", header)
+        policy = (skill / "agents/openai.yaml").read_text(encoding="utf-8")
+        self.assertRegex(policy, r"(?m)^policy:\n +allow_implicit_invocation: false$")
+        self.assertTrue((skill / "references/pilot.md").is_file())
+        self.assertIn("references/pilot.md", guide)
+        self.assertIn("one writer per path", guide)
+        self.assertIn("Recount", guide)
+        self.assertIn("final head", guide)
+
     def test_repo_conventions_preserves_collapsed_playbooks(self):
         text = REPO_CONVENTIONS_SKILL.read_text(encoding="utf-8")
         self.assertIn("name: repo-conventions", text)

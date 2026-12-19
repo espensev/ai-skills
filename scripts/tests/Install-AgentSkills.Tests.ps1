@@ -60,21 +60,27 @@ Describe "selective skill installation" -Tag 'SelectiveSkills' {
         Test-Path -LiteralPath $target | Should -BeFalse
     }
 
-    It "copies project worker templates only on request and never activates them" {
-        $project = Join-Path $TestDrive 'project/.claude'
-        $target = Join-Path $project 'skills'
-        $selection = @{ Provider = 'Claude'; ClaudeTargets = $target; SkillNames = 'project-workers' }
-        { & $script:Installer @selection } | Should -Throw '*Invalid selected skill*'
-        & $script:Installer @selection -AllowSourceOnly -DryRun | Out-Null
+    It "copies <Provider> project worker templates only on request and never activates them" -ForEach @(
+        @{ Provider = 'Claude'; Root = '.claude'; Config = '.claude'; Extension = 'md'; Instructions = 'CLAUDE.md' }
+        @{ Provider = 'Codex'; Root = '.agents'; Config = '.codex'; Extension = 'toml'; Instructions = 'AGENTS.md' }
+    ) {
+        $project = Join-Path $TestDrive "project-$Provider"
+        $target = Join-Path $project "$Root/skills"
+        $selection = @{ Provider = $Provider }
+        $selection["${Provider}Targets"] = $target
+        { & $script:Installer @selection -SkillNames project-workers } | Should -Throw '*Invalid selected skill*'
+        & $script:Installer @selection -DryRun -SkillNames project-workers -AllowSourceOnly | Out-Null
         Test-Path -LiteralPath $project | Should -BeFalse
-        & $script:Installer -Provider Claude -ClaudeTargets $target | Out-Null
+        & $script:Installer @selection | Out-Null
         Test-Path -LiteralPath (Join-Path $target 'project-workers') | Should -BeFalse
+        $selection.SkillNames = 'project-workers'
         & $script:Installer @selection -AllowSourceOnly | Out-Null
         $check = & $script:Installer @selection -AllowSourceOnly -Check
         $check | Should -Contain 'PASS - installed entries match source'
-        @(Get-ChildItem -LiteralPath (Join-Path $target 'project-workers/workers') -Filter '*.md') | Should -HaveCount 5
-        Test-Path -LiteralPath (Join-Path $project 'agents') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $project 'CLAUDE.md') | Should -BeFalse
+        @(Get-ChildItem -LiteralPath (Join-Path $target 'project-workers/workers') -Filter "*.$Extension") | Should -HaveCount 5
+        Test-Path -LiteralPath (Join-Path $project "$Config/agents") | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $project "$Config/$Instructions") | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $project $Instructions) | Should -BeFalse
     }
 
     It "installs and checks only explicitly selected source-only skills for <Provider>" -ForEach @(

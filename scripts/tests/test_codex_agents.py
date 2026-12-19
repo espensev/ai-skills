@@ -48,6 +48,33 @@ class CodexAgents(unittest.TestCase):
                 )
                 self.assertIn(f"role: {name}\n", body)
 
+    @unittest.skipUnless(tomllib, "tomllib needs Python 3.11")
+    def test_project_worker_templates_are_portable_and_separate_from_standing_agents(self):
+        skill = ROOT / "codex-skills/skills/project-workers"
+        guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+        boundaries = {
+            "implementer": ("owned paths", "Never weaken", "focused checks"),
+            "independent-reviewer": ("read-only", "authored", "intervening changes", "ACCEPT", "REJECT", "BLOCKED"),
+            "inventory": ("read-only", "aliases", "truncated", "PARTIAL"),
+            "release-engineer": ("explicit authorization", "target identity", "rollback", "refusal"),
+            "researcher": ("read-only", "assigned documentation", "inference"),
+        }
+        files = {p.stem: p for p in (skill / "workers").glob("*.toml")}
+        self.assertEqual(set(files), set(boundaries))
+        self.assertTrue(files.keys().isdisjoint(PLAN["agents"]))
+        for role, path in files.items():
+            with self.subTest(role=role):
+                self.assertIn(f"[{role}](workers/{path.name})", guide)
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"Mythos|DevHomeAgent|CLAUDE\.md|\$ARGUMENTS|\\r")
+                template = tomllib.loads(text)
+                self.assertEqual(set(template), {"name", "description", "developer_instructions"})
+                self.assertEqual(template["name"], role)
+                self.assertTrue(template["description"].strip())
+                body = " ".join(template["developer_instructions"].split())
+                for term in (*boundaries[role], "four lines"):
+                    self.assertIn(term, body)
+
     def test_codex_text_has_no_claude_only_or_retired_wording(self):
         for name in PLAN["agents"]:
             with self.subTest(name=name):

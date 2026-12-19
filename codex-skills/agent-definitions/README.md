@@ -6,6 +6,9 @@ which also describes each worker's assignment and verdict. `source.json` lists
 the workers Codex gets and the exact text that differs for Codex.
 `review-specialist` is not generated: no Codex workflow dispatches it.
 
+The [project worker templates](../skills/project-workers/README.md) belong to a separate,
+opt-in skill. Keep them out of this directory and the standing agent list.
+
 Each file carries `name`, `description` and `developer_instructions`. The
 Claude `tools` and `model` fields are not carried over. A worker inherits the
 parent's model, reasoning effort and sandbox unless the spawn names a `model`

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Project Workers"
+  short_description: "Assign scoped work and verify independent reviews"
+  default_prompt: "Use $project-workers to split this change into scoped assignments and verify the final result."
+policy:
+  allow_implicit_invocation: false

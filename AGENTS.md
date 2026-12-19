@@ -1,5 +1,38 @@
 # AI Skills Repository Rules
 
+## Adding documentation
+
+Update existing documentation by default. Add a file when a future reader has
+a lasting need that existing material cannot meet. Prefer a test, schema, or
+command help when it answers the question. Keep one-off plans, progress,
+investigations, and handoffs in the issue, PR, or work tracker. Move
+lasting decisions and procedures to their existing home. Link to the
+authoritative source for details that change.
+
+Record these answers for each new tracked document in the PR. For direct
+pushes, use the commit message or a linked work item.
+
+1. **Need.** Who needs it, when, and what mistake or delay would it prevent?
+2. **Placement.** What did you search? Why would updating or linking from the
+   closest existing section fall short?
+3. **Accuracy.** What code, test, decision, or observed result supports it?
+   For procedures, state the expected result and what you verified. Flag
+   untested steps.
+4. **Discovery.** Where will readers find it while doing the task? Add the
+   link in the same change.
+5. **Maintenance.** Who owns it? What change would trigger an update or removal?
+
+Cite any file requirement in place of the answers it settles. For automatic
+discovery, name the tool in place of a link. Review required generated copies
+with their source. Name the source and regeneration command, and run the
+relevant generation check.
+
+Reviewers follow the entry point, check for overlap, and verify the key claim
+or procedure. Resolve missing or weak answers before merging or pushing directly.
+Check local links, assets, and path case with the repository's available checks.
+Fix incoming links and remove superseded guidance when moving or replacing
+documents.
+
 ## Deep Audit Routing
 
 - Use `deep-audit` for evidence-backed, multi-pass runtime efficiency or

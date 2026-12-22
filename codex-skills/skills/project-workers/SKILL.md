@@ -42,7 +42,7 @@ Outcome   One result and the checks that establish it
 Target    Source checkout, revision or exact patch, inputs and relevant callers
 Limits    Owned paths or no writes, exclusions, holds and delivery owner
 Stop      Conflicts, missing proof, refusal and any permitted read-only correction
-Return    Four lines with verdict, gaps, evidence and next decision
+Return    Verdict and revision, gaps, evidence and next decision
 ```
 
 Pass the source checkout separately from any installed target.
@@ -56,16 +56,19 @@ A refused write needs fresh authorization. Never change workers to bypass a refu
 
 ## Accept the result
 
-Have each worker refresh the evidence and return four lines.
+Ask for a concise report with the verdict and revision or exact patch, gaps, evidence and next decision.
+Include skipped checks, where to find the results, what they show and who owns any pending decision.
+Use DONE, PARTIAL or BLOCKED for tasks and ACCEPT, REJECT or BLOCKED for reviews.
 
-```text
-Verdict   DONE, PARTIAL or BLOCKED and revision or patch. Review uses ACCEPT, REJECT or BLOCKED.
-Gaps      Skips, conflicts, missing evidence or none
-Evidence  Paths, observed results and a reproducible check
-Next      Decision or action, owner or none
-```
+- Reviewers report every blocker inline with its path:line, trigger and impact.
+- Inventory returns the requested list inline with the count, filters and recount method.
+  Withhold the total for incomplete lists. Use PARTIAL for verified subsets and BLOCKED if nothing is verifiable.
+- Researchers give the cited answer inline.
+- Implementers name changed paths and check results. Release engineers separate previews from live outcomes.
 
-1. Reopen cited results. Check the actual outcome, including refusals after exit zero.
+1. Match the report to the assignment and revision. If inputs change or new evidence
+   contradicts a claim, recheck that claim. Correct stale records within write scope.
+   Check the actual outcome, including refusals after exit zero.
    Recount inventories independently from the same inputs. Resolve differences before using totals.
 2. For live routing or recovery changes, require independent review before integration.
    Give a non-author the base and head IDs, complete diff, matching snapshot and results.

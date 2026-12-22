@@ -24,12 +24,13 @@ entries, filter out false or irrelevant info". Run as
   drive letter (`find D: ...`) errors to stderr and reads exactly like "no
   matches"; `grep` BRE with escaped backslashes silently misses path literals
   that `grep -F` finds.
-- **Two action tiers.** Once the backup exists, safe classes apply without
-  re-asking: filler and narration cuts, duplicates of always-loaded context,
-  tombstones verified gone live, false-claim rewrites backed by evidence
-  captured this run, and the index rebuild. Confirm first: deleting a file
-  whose subject cannot be verified live, anything with machine scope
-  `remote` or `unknown`, and whole-store restructures.
+- **Confirm first** for any change with machine scope `remote` or `unknown`,
+  deletion of an entry whose subject you cannot verify live, or restructuring
+  the whole store. These exceptions take precedence over the actions below.
+  Report pending corrections inline.
+- **After backup**, the remaining safe changes need no further confirmation.
+  Cut filler, remove duplicates of always-loaded context and verified obsolete
+  retirement notes, correct false claims verified this run and rebuild the index.
 
 ## 1. Inventory
 
@@ -45,9 +46,9 @@ duplicates, whether its subject still exists.
 | Class | Test | Action |
 |---|---|---|
 | **Duplicate of always-loaded context** | The rule already appears verbatim in `CLAUDE.md` / AGENTS.md | Delete the rule text; keep only what the summary drops (verbatim quotes, worked examples, the Why). Merge all such files into one. |
-| **False or drifted claim** | The memory asserts current state that live verification contradicts | Rewrite to the verified truth, citing the check, or supersede. A procedure that would cause harm if followed is priority zero — fix it before anything else. |
+| **False or drifted claim** | The memory asserts current state that live verification contradicts | Flag unsafe guidance immediately. Cite the check and correct or supersede the entry when authorized. |
 | **Irrelevant** | No imaginable future question from this project reaches it: one-off trivia, another project's fact, transient state long past | Delete, or move it to the store it belongs to. |
-| **Tombstone** | Subject is finished, merged, deleted, or superseded, with no resurrection risk | Delete. Verify live first (`gh pr view`, path exists, etc.). |
+| **Retirement note (tombstone)** | Check the current subject, its replacement and remaining references. | Keep a useful redirect or warning. Delete only after verifying the subject is retired and the note no longer prevents a mistake. |
 | **Same trap, split across files** | Two files a future question would want together (both about one tool's state, both about one sync service) | Merge into one file named for the *scenario*, not the incident. |
 | **Answered action item** | "Check whether X needs fixing" and X is already fixed | Compress to a one-line confirmation with the verify date. |
 | **Stale pointer** | Names a path/doc that no longer exists | Repoint to the surviving surface, or if none survives, say so explicitly so nobody hunts. |

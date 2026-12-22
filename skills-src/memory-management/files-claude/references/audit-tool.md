@@ -59,8 +59,8 @@ reports 0 files at 100% compliance.
 ## FAQ
 
 - **A file untouched for 30+ days shows in the report — delete it?** No. It
-  is a signal, not a violation. Delete only when the topic is gone or
-  superseded.
+  only signals age. Keep useful redirects and warnings. Apply the backup,
+  verification and confirmation rules in [compress.md](compress.md) before deletion.
 - **How do I fix an over-budget index?** In order: migrate file-local
-  entries to code comments/rules, delete true tombstones, move crown entries
+  entries to code comments/rules, remove verified obsolete notes, move crown entries
   to the top, tier the budgets, and only then compress descriptions.

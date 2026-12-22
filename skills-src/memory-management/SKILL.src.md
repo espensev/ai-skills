@@ -31,7 +31,7 @@ observations. Verify a reusable lesson before proposing it for memory.
 | `route` | `{{cmd}}memory-management route <fact>` | Decide placement: comment, rules, memory, or always-loaded |
 | `audit` | `{{cmd}}memory-management audit` | Run the schema/budget audit and report compliance |
 {{#claude}}
-| `compress` | `{{cmd}}memory-management compress` | Clean the store: dedupe against always-loaded context, delete tombstones, merge same-scenario files, cut filler, and fix or drop false and irrelevant entries — `references/compress.md` |
+| `compress` | `{{cmd}}memory-management compress` | Back up the store, merge duplicates, fix stale claims and remove verified obsolete entries under `references/compress.md` |
 {{/claude}}
 
 {{#claude}}
@@ -78,7 +78,7 @@ storage and permission rules before acting on any recommendation.
 | Reusable baseline numbers (benchmarks, limits, comparisons) | Yes |
 | One-off bug, fixed, no reusable lesson | No — the commit message is enough |
 | Transient state that will change soon | Only if it keeps mattering across sessions |
-| Low-frequency but critical (untouched for months, still the only truth) | Keep — 30 days untouched does not mean stale; delete only when the topic is gone or superseded |
+| Low-frequency but critical (untouched for months, still the only truth) | Keep while useful, regardless of age |
 
 ### 2. Typed schema — four types
 
@@ -111,7 +111,9 @@ Anti-over-migration guardrails (prefer memory when unsure):
 
 - If removing the specific file still leaves a general lesson, it stays in memory.
 - Platform/SDK behavior that reproduces across files stays in memory.
-- Tombstones ("X retired — see Y"), investigation SOPs, and business/economics reasoning stay in memory.
+- Keep a retirement note ("X retired — see Y") while it directs readers to a
+  replacement or prevents reuse of X.
+- Keep investigation procedures and the reasoning behind business decisions.
 
 {{#codex}}
 ### Correct a stale claim
@@ -137,11 +139,10 @@ Superseded protocol: when a conclusion is overturned, the old file gets
 `⚠️ Superseded by [[new-slug]]` at the top and the new file states what it
 replaces.
 
-False-claim protocol: when live verification contradicts a memory's claim
-about current state, fix it in the same session — rewrite the claim to the
-verified truth (cite the check) or supersede the file. A memory that would
-mislead or cause harm if followed outranks every other hygiene task; a false
-memory is worse than no memory.
+Flag a false claim as soon as you verify it. Cite the check and stop relying
+on the claim. During a read-only audit or while confirmation is pending,
+report the correction inline without editing. When authorized, correct or
+supersede the entry under the selected operation's rules.
 
 ### 5. Index budget — a cache, not a log
 
@@ -157,7 +158,7 @@ Slimming priority when over budget (compressing descriptions FIRST is the
 worst move — it self-harms recall):
 
 1. Migrate file-local entries out (to code comments / rules) — the index shrinks AND hit rate rises.
-2. Delete true tombstones (topic gone or replaced, no resurrection risk).
+2. During `compress`, remove retirement notes only after verifying that nobody still needs the redirect or warning.
 3. Move crown entries to the top.
 4. Tier the budgets (crown / normal / aggregate).
 5. Compress individual descriptions — last resort.
@@ -381,16 +382,16 @@ backfill.
    corrections and any unavailable evidence inline. Stop before writing.
 {{/codex}}
 {{#claude}}
-4. For `audit`, run the audit tool and report the findings. For cleanup or
-   a bare invocation, continue to compression as described above.
+4. For `audit`, run the audit tool and report the findings. Stop there for a
+   standalone audit. For cleanup or a bare invocation, continue to compression.
 5. For `compress`: follow `references/compress.md` end to end — back up,
    verify claims against live state, classify (always-loaded duplicates
-   first, false or drifted claims, tombstones, irrelevant entries,
+   first, false or drifted claims, obsolete retirement notes, irrelevant entries,
    same-scenario merges), rewrite survivors, rebuild the index, then run
-   both `scripts/verify_memory.py` and the audit tool. Compress is the one
-   command that deletes; it is gated on the backup existing. Safe-fix
-   classes apply without another confirmation; only deletions of content
-   that cannot be verified live still confirm first.
+   both `scripts/verify_memory.py` and the audit tool. Only `compress` can
+   delete entries, and it requires a backup. Confirm before deleting anything
+   you cannot verify live, changing entries with remote or unknown machine
+   scope, or restructuring the whole store.
 {{/claude}}
 
 ---
@@ -419,9 +420,8 @@ backfill.
 {{#claude}}
 - Update before create; no new index groups once grouping is frozen.
 - Descriptions carry scenario keywords + conclusion, ≤ 160 chars.
-- `audit` alone is read-only; `compress` acts — with the backup in place it
-  deletes, merges, and rewrites without re-asking, confirming only
-  deletions it cannot verify live.
+- `audit` alone is read-only. For `compress`, apply the backup and confirmation
+  rules in `references/compress.md` before making changes.
 {{/claude}}
 {{#codex}}
 - Audits are read-only on generated surfaces; corrections travel as notes

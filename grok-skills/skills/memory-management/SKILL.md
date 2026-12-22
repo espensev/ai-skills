@@ -33,7 +33,7 @@ storage and permission rules before acting on any recommendation.
 | Reusable baseline numbers (benchmarks, limits, comparisons) | Yes |
 | One-off bug, fixed, no reusable lesson | No — the commit message is enough |
 | Transient state that will change soon | Only if it keeps mattering across sessions |
-| Low-frequency but critical (untouched for months, still the only truth) | Keep — 30 days untouched does not mean stale; delete only when the topic is gone or superseded |
+| Low-frequency but critical (untouched for months, still the only truth) | Keep while useful, regardless of age |
 
 ### 2. Typed schema — four types
 
@@ -66,7 +66,9 @@ Anti-over-migration guardrails (prefer memory when unsure):
 
 - If removing the specific file still leaves a general lesson, it stays in memory.
 - Platform/SDK behavior that reproduces across files stays in memory.
-- Tombstones ("X retired — see Y"), investigation SOPs, and business/economics reasoning stay in memory.
+- Keep a retirement note ("X retired — see Y") while it directs readers to a
+  replacement or prevents reuse of X.
+- Keep investigation procedures and the reasoning behind business decisions.
 
 
 ---

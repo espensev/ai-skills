@@ -289,6 +289,15 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertIn("user-invocable: true", header.splitlines())
         self.assertNotIn("allowed-tools:", header)
         self.assertTrue((skill / "references/pilot.md").is_file())
+        guide = " ".join(guide.split())
+        for term in (
+            "verdict and revision", "gaps", "evidence", "next decision", "every blocker inline",
+            "requested list inline", "cited answer inline", "inputs change", "contradicts a claim",
+        ):
+            self.assertIn(term, guide)
+        for text in (guide, (skill / "README.md").read_text(encoding="utf-8")):
+            self.assertNotRegex(text, r"(?i)\b(?:four|4)[\s-]+(?:short[\s-]+)?lines?\b")
+            self.assertNotRegex(text, r"(?i)\b(?:refresh|reopen) (?:the |cited )?(?:results|evidence)\b")
 
         read = {"Read", "Glob", "Grep"}
         docs = read | {"Edit", "Write"}
@@ -299,6 +308,13 @@ class TestSkillDocsContract(unittest.TestCase):
             "inventory": ("haiku", read),
             "release-engineer": ("opus", code),
             "independent-reviewer": ("opus", read),
+        }
+        reports = {
+            "implementer": ("changed paths", "check that exercises", "skipped checks"),
+            "independent-reviewer": ("reviewed head", "every blocker inline", "path:line", "trigger and impact"),
+            "inventory": ("requested list inline", "count", "filters", "recount method", "Withhold the total"),
+            "release-engineer": ("previews", "completed operations", "exit zero"),
+            "researcher": ("answer inline", "cite paths and lines", "edited paths"),
         }
         templates = {p.stem: p for p in (skill / "workers").glob("*.md")}
         self.assertEqual(set(templates), set(expected))
@@ -315,7 +331,12 @@ class TestSkillDocsContract(unittest.TestCase):
                 self.assertTrue(fields["description"].strip())
                 self.assertEqual(fields["model"], model)
                 self.assertCountEqual([t.strip() for t in fields["tools"].split(",")], tools)
-                self.assertIn("four lines", body)
+                body = " ".join(body.split())
+                self.assertNotRegex(body, r"(?i)\b(?:four|4)[\s-]+(?:short[\s-]+)?lines?\b")
+                self.assertNotRegex(body, r"(?i)\b(?:refresh|reread|recheck) (?:the )?(?:results|evidence|inputs)\b")
+                verdicts = ("ACCEPT", "REJECT") if role == "independent-reviewer" else ("DONE", "PARTIAL")
+                for term in (*reports[role], *verdicts, "BLOCKED", "revision", "gaps", "evidence", "next decision"):
+                    self.assertIn(term, body)
 
     def test_claude_workers_respect_scope_and_missing_evidence(self):
         def instructions(role):

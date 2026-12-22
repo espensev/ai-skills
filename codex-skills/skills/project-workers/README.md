@@ -53,6 +53,8 @@ Keep repository commands, release limits and identity checks in the project's in
 
 | Input | Expected result |
 |---|---|
+| A reviewer finds five blockers but describes only one. | Require all five in the reply, each with its path:line, trigger and impact. |
+| A worker reports only a count for a requested list. | Ask for the items, filters and recount method in the reply. |
 | Inventory lists `csv`, `tsv` and `tab` as an alias for `tsv`. | Confirm two distinct formats. Withhold totals if the list was truncated. |
 | Only the patch author can review. | Report independent review blocked. Continue unrelated work. |
 | A reviewer accepted A. A fix and another commit produced C. | Supply matching evidence and recheck both changes through C. |

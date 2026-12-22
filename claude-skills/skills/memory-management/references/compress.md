@@ -78,13 +78,20 @@ Per file, one pass:
 
 ## 5. Verify — all of these, every time
 
+For a global install, set `memory_dir` to the memory folder being checked.
+For other layouts, see the audit tool section in `SKILL.md`.
+
 ```bash
-python scripts/verify_memory.py <memory-dir>   # control bytes, wikilinks, index coverage, budget
-python scripts/memory_audit.py --dir <memory-dir>   # schema / compliance audit
+skills_root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+audit="$skills_root/scripts/memory_audit.py"
+verify="$skills_root/memory-management/scripts/verify_memory.py"
+[ -f "$audit" ] || audit="$HOME/.claude/skills/scripts/memory_audit.py"
+[ -f "$verify" ] || verify="$HOME/.claude/skills/memory-management/scripts/verify_memory.py"
+python "$verify" "${memory_dir:?Set memory_dir first}"
+python "$audit" --dir "$memory_dir"
 ```
 
-`verify_memory.py` ships in this skill's `scripts/`; `memory_audit.py` ships
-with the package runtime (see SKILL.md → Audit tool). Pass criteria: zero
+Read the compliance report even when the audit exits successfully. Require zero
 control bytes below 0x20 (tab/CR/LF excepted), zero dangling `[[wikilinks]]`,
 every topic file indexed, every index link resolves, `feedback` has a Why,
 index under budget, audit exit 0. Compare any soft stale-path flag **count**

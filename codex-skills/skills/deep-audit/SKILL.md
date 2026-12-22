@@ -82,17 +82,15 @@ mechanism but not that the threshold is crossed. Keep the activation and impact
 as `HYPOTHESIS` or `MEASUREMENT REQUIRED` until evidence establishes the runtime
 condition.
 
-For one start every interval `I` with fixed finite run duration `D`, steady-state
-active runs are bounded by `ceil(D / I)`. Absence of an in-flight guard proves
-possible overlap, not time-growing concurrency. Call growth unbounded only when
-evidence establishes non-completion, an accumulating queue, or feedback or
-slowdown that makes duration or arrival pressure grow with overlap.
+A missing in-flight guard allows overlap. With a start every `I` and fixed
+duration `D`, at most `ceil(D / I)` runs are active. Claim unbounded growth
+only with evidence of non-completion, accumulating work, or feedback that
+increases duration or arrival pressure as overlap grows.
 
 Treat bounds and eviction as counter-evidence before calling them waste or
 retention problems. A capacity mismatch, cache eviction, or bounded collection
 is not a finding without a proven consumer, required lifetime or hit behavior,
-and operational impact. Reject or defer a plausible decoy rather than inventing
-benefit for data whose use is not established.
+and operational impact.
 
 ## Authority and Safety Gate
 

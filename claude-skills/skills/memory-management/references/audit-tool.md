@@ -41,9 +41,15 @@ reports 0 files at 100% compliance.
 | Memory files missing from the MEMORY.md index (exact match) | soft |
 | Oversize file: > 100 lines or ≥ 5 H2 sections | soft |
 | Index group with ≥ 15 entries | soft |
-| Index budget: warn > 23,000 chars or > 190 lines (native cap: 25,000 chars / 200 lines, character-counted) | soft |
+| Local index warnings above 190 lines, 23,000 decoded characters or 23,000 UTF-8 bytes | soft |
 | Entry line > 160 chars — lines with ≥ 2 markdown links are aggregate lines and exempt; the 110-char normal budget is advisory, unenforced | soft |
 | Untouched > 30 days (filesystem mtime, best-effort — unreliable under file-sync tools) | info |
+
+[Claude Code](https://code.claude.com/docs/en/memory#how-it-works) documents
+a startup limit of 200 lines or 25KB, whichever comes first. The local
+character count normalizes line endings. The byte count includes on-disk
+line endings and catches multibyte text early. These warnings estimate risk
+without assuming Claude Code's exact counting method.
 
 ## Compliance
 
@@ -59,8 +65,8 @@ reports 0 files at 100% compliance.
 ## FAQ
 
 - **A file untouched for 30+ days shows in the report — delete it?** No. It
-  is a signal, not a violation. Delete only when the topic is gone or
-  superseded.
+  only signals age. Keep useful redirects and warnings. Apply the backup,
+  verification and confirmation rules in [compress.md](compress.md) before deletion.
 - **How do I fix an over-budget index?** In order: migrate file-local
-  entries to code comments/rules, delete true tombstones, move crown entries
+  entries to code comments/rules, remove verified obsolete notes, move crown entries
   to the top, tier the budgets, and only then compress descriptions.

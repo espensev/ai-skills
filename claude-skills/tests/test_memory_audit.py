@@ -240,6 +240,19 @@ def test_index_budget_boundaries(tmp_path: Path) -> None:
     assert report.over_budget is True
 
 
+def test_multibyte_index_warns_even_below_character_threshold(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    index = tmp_path / "MEMORY.md"
+    index.write_bytes(("界" * 8_000 + "\r\n").encode("utf-8"))
+    report = memory_audit.audit_index(index, set())
+    assert report.chars == 8_001
+    assert report.utf8_bytes == 24_002
+    assert report.over_budget
+    assert memory_audit.main(["--dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "24002 UTF-8 bytes" in out
+    assert "OVER BUDGET" in out
+
+
 def test_index_line_budget_boundary(tmp_path: Path) -> None:
     exact = write_index(tmp_path, "\n".join("line" for _ in range(190)))
     assert memory_audit.audit_index(exact, set()).over_budget is False

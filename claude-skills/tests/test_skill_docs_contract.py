@@ -240,9 +240,23 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertNotIn("This is the ONE command that requires user confirmation", land)
         self.assertIn("create a focused commit", builder)
         self.assertIn("the orchestrator owns the reviewed normal push", builder)
+        self.assertIn("End-to-end delivery includes delegated work", builder)
+        self.assertIn("Do not push from the worker lane", builder)
+        self.assertIn("The lead reviews the patch", builder)
+        self.assertIn("required merge", builder)
+        self.assertIn("explicit holds", builder)
         self.assertIn("no-commit hold", builder)
         self.assertIn("lead-owned integration", builder)
         self.assertIn("shell/powershell", builder)
+
+    def test_review_specialist_lists_required_inputs_before_dispatch(self):
+        header = (AGENTS / "review-specialist.md").read_text(encoding="utf-8").split("---", 2)[1]
+        description = next(line for line in header.splitlines() if line.startswith("description:"))
+        for term in (
+            "supported role", "objective", "evidence IDs", "locations",
+            "Verification", "Adversarial", "named claims", "adversarial-critic",
+        ):
+            self.assertIn(term, description)
 
     def test_claude_worker_verdicts_match_assignment_guide(self):
         guide = (AGENTS / "README.md").read_text(encoding="utf-8")
@@ -289,6 +303,15 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertIn("user-invocable: true", header.splitlines())
         self.assertNotIn("allowed-tools:", header)
         self.assertTrue((skill / "references/pilot.md").is_file())
+        guide = " ".join(guide.split())
+        for term in (
+            "verdict and revision", "gaps", "evidence", "next decision", "every blocker inline",
+            "requested list inline", "cited answer inline", "inputs change", "contradicts a claim",
+        ):
+            self.assertIn(term, guide)
+        for text in (guide, (skill / "README.md").read_text(encoding="utf-8")):
+            self.assertNotRegex(text, r"(?i)\b(?:four|4)[\s-]+(?:short[\s-]+)?lines?\b")
+            self.assertNotRegex(text, r"(?i)\b(?:refresh|reopen) (?:the |cited )?(?:results|evidence)\b")
 
         read = {"Read", "Glob", "Grep"}
         docs = read | {"Edit", "Write"}
@@ -299,6 +322,13 @@ class TestSkillDocsContract(unittest.TestCase):
             "inventory": ("haiku", read),
             "release-engineer": ("opus", code),
             "independent-reviewer": ("opus", read),
+        }
+        reports = {
+            "implementer": ("changed paths", "check that exercises", "skipped checks"),
+            "independent-reviewer": ("reviewed head", "every blocker inline", "path:line", "trigger and impact"),
+            "inventory": ("requested list inline", "count", "filters", "recount method", "Withhold the total"),
+            "release-engineer": ("previews", "completed operations", "exit zero"),
+            "researcher": ("answer inline", "cite paths and lines", "edited paths"),
         }
         templates = {p.stem: p for p in (skill / "workers").glob("*.md")}
         self.assertEqual(set(templates), set(expected))
@@ -315,7 +345,12 @@ class TestSkillDocsContract(unittest.TestCase):
                 self.assertTrue(fields["description"].strip())
                 self.assertEqual(fields["model"], model)
                 self.assertCountEqual([t.strip() for t in fields["tools"].split(",")], tools)
-                self.assertIn("four lines", body)
+                body = " ".join(body.split())
+                self.assertNotRegex(body, r"(?i)\b(?:four|4)[\s-]+(?:short[\s-]+)?lines?\b")
+                self.assertNotRegex(body, r"(?i)\b(?:refresh|reread|recheck) (?:the )?(?:results|evidence|inputs)\b")
+                verdicts = ("ACCEPT", "REJECT") if role == "independent-reviewer" else ("DONE", "PARTIAL")
+                for term in (*reports[role], *verdicts, "BLOCKED", "revision", "gaps", "evidence", "next decision"):
+                    self.assertIn(term, body)
 
     def test_claude_workers_respect_scope_and_missing_evidence(self):
         def instructions(role):
@@ -355,6 +390,21 @@ class TestSkillDocsContract(unittest.TestCase):
             description = description.removeprefix("description:").strip().strip('"')
             self.assertTrue(description.startswith("Use "), skill)
             self.assertIn("Do not use", description, skill)
+
+    def test_deep_audit_routes_single_regressions_without_a_required_dependency(self):
+        routing = DEEP_AUDIT_SKILL.read_text(encoding="utf-8").split("## Modes", 1)[0]
+        policy = " ".join(routing.split())
+        self.assertIn("`diagnosing-bugs` if available", policy)
+        self.assertIn("Otherwise, reproduce the symptom directly", policy)
+
+    def test_diagnosing_bugs_preserves_reproduction_evidence(self):
+        policy = " ".join(DIAGNOSING_BUGS_SKILL.read_text(encoding="utf-8").split())
+        for term in (
+            "exact command, inputs", "control relevant variables", "reproduction rate",
+            "observed failure matches the user's symptom", "repeated runs",
+            "measured flaky rate", "original unminimized loop", "Run the original Phase 1 loop",
+        ):
+            self.assertIn(term, policy)
 
     def test_diagnosing_bugs_attributes_hook_owner_and_exact_launcher(self):
         skill_text = DIAGNOSING_BUGS_SKILL.read_text(encoding="utf-8")

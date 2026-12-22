@@ -62,7 +62,8 @@ for f in files:
 print("  none dangling" if dang == 0 else "  %d dangling" % dang)
 
 print("\n=== index links resolve")
-idx = io.open(os.path.join(D, "MEMORY.md"), encoding="utf-8").read()
+index_path = os.path.join(D, "MEMORY.md")
+idx = io.open(index_path, encoding="utf-8").read()
 linked = re.findall(r"\]\(([^)]+\.md)\)", idx)
 for t in linked:
     if not os.path.exists(os.path.join(D, t)):
@@ -71,8 +72,8 @@ missing_from_index = [f for f in topics if f not in linked]
 print("  index entries:", len(linked), "| topic files:", len(topics))
 print("  not indexed:", missing_from_index or "none")
 
-print("\n=== index budget (hard wall: 200 lines / 25000 chars)")
-print("  lines:", len(idx.splitlines()), "| chars:", len(idx))
+print("\n=== index measurements (see memory_audit.py for local warnings)")
+print("  lines:", len(idx.splitlines()), "| chars:", len(idx), "| UTF-8 bytes:", os.path.getsize(index_path))
 
 total = sum(len(io.open(os.path.join(D, f), encoding="utf-8").read()) for f in files)
 print("\n=== store total chars:", total)

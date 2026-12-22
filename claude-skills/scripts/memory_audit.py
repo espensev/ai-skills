@@ -5,8 +5,8 @@ Ported from jau123/claude-memory-manager ``templates/audit-memory.template.sh``
 
 Report-only by design (soft-warning philosophy): the tool never edits files and
 exits 0 whenever the audit ran, regardless of violations. Exit 2 means the
-memory directory could not be resolved or read. Character counts use decoded
-``len(str)``, matching the harness's 25,000-character index load limit.
+memory directory could not be resolved or read. Local warnings measure lines,
+decoded characters and on-disk UTF-8 bytes independently.
 """
 
 from __future__ import annotations
@@ -21,9 +21,8 @@ from pathlib import Path
 
 VALID_TYPES = ("user", "feedback", "project", "reference")
 INDEX_NAME = "MEMORY.md"
-HARD_CHAR_CAP = 25_000
-HARD_LINE_CAP = 200
 WARN_CHARS = 23_000
+WARN_BYTES = 23_000
 WARN_LINES = 190
 ENTRY_LINE_LIMIT = 160
 OVERSIZE_LINES = 100
@@ -59,6 +58,7 @@ class IndexReport:
     """Audit result for the MEMORY.md index."""
 
     chars: int = 0
+    utf8_bytes: int = 0
     lines: int = 0
     broken_links: list[str] = field(default_factory=list)
     unindexed: list[str] = field(default_factory=list)
@@ -191,11 +191,14 @@ def audit_index(index_path: Path, memory_filenames: set[str]) -> IndexReport:
     if not index_path.is_file():
         report.missing = True
         return report
-    text = index_path.read_text(encoding="utf-8", errors="replace")
+    raw = index_path.read_bytes()
+    # Preserve read_text's newline normalization for the existing character heuristic.
+    text = raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     lines = text.splitlines()
     report.chars = len(text)
+    report.utf8_bytes = len(raw)
     report.lines = len(lines)
-    report.over_budget = report.chars > WARN_CHARS or report.lines > WARN_LINES
+    report.over_budget = report.chars > WARN_CHARS or report.utf8_bytes > WARN_BYTES or report.lines > WARN_LINES
 
     targets = set(_LINK_TARGET.findall(text))
     report.broken_links = sorted(t for t in targets if t != INDEX_NAME and t not in memory_filenames)
@@ -255,9 +258,11 @@ def main(argv: list[str] | None = None) -> int:
     if index_report.missing:
         print("  soft: no MEMORY.md index found")
     else:
-        cap = f"caps {HARD_CHAR_CAP} chars / {HARD_LINE_CAP} lines, warn > {WARN_CHARS} / > {WARN_LINES}"
         status = "OVER BUDGET" if index_report.over_budget else "OK"
-        print(f"  Index: {index_report.chars} chars, {index_report.lines} lines ({cap}) — {status}")
+        print(
+            f"  Index: {index_report.chars} chars, {index_report.lines} lines, {index_report.utf8_bytes} UTF-8 bytes "
+            f"(local warnings above {WARN_CHARS} chars, {WARN_LINES} lines or {WARN_BYTES} bytes) — {status}"
+        )
         _print_list("HARD broken index links", index_report.broken_links)
         _print_list("soft not indexed in MEMORY.md", index_report.unindexed)
         _print_list(f"soft groups with >= {GROUP_OVERLOAD} entries", index_report.overloaded_groups)

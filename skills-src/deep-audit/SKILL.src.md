@@ -28,8 +28,9 @@ Use this skill for repository or subsystem audits centered on:
 Route narrower requests elsewhere:
 
 - Use `review` for a branch, PR, staged, or working-tree diff review.
-- Use `diagnosing-bugs` for one reproducible failure or performance regression
-  when the goal includes a fix.
+- To fix one reproducible failure or performance regression, use
+  `diagnosing-bugs` if available. Otherwise, reproduce the symptom directly,
+  isolate the cause and verify the scoped fix with the original check.
 {{#codex}}
 - Use `discover` for bounded pre-planning research that does not require a
   runtime cost model or multi-pass audit state.

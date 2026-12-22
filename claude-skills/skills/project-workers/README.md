@@ -42,7 +42,7 @@ For projects with shared rules in `AGENTS.md`, retain the existing import in `CL
 
 ## Reuse the method with existing workers
 
-The brief and four-line return also work outside Claude Code.
+The brief and role descriptions also work outside Claude Code.
 Use `builder` for source edits, `research-scout` for read-only research or a bounded count,
 and `adversarial-critic` for independent review. Have the lead handle documentation edits and releases.
 Check actual permissions first. A scout with shell access exceeds the inventory template's tool limits.
@@ -53,8 +53,11 @@ For a project that already has its own roster, adapt this instruction in `CLAUDE
 ```markdown
 When delegating, name the worker, checkout, revision, owned paths, acceptance checks and stop conditions.
 Reuse workers for corrections. Keep Git delivery and final verification with the lead.
-Request four lines covering verdict and revision, gaps, evidence and next decision.
-Reopen evidence before acting. Recount inventories. Keep authors out of independent review.
+Request the verdict and revision, gaps, evidence and next decision.
+Have reviewers list every blocker inline with its path:line, trigger and impact.
+Ask for requested lists and cited answers in the reply.
+Recheck claims affected by changes or conflicting evidence. Recount inventories.
+Keep authors out of independent review.
 Have reviewers check fixes and intervening changes through the final revision.
 Never infer release permission from a role. Stop on refusal.
 ```
@@ -66,6 +69,8 @@ They require no live operations.
 
 | Input | Expected lead decision |
 |---|---|
+| A reviewer finds five blockers but describes only one. | Require all five in the reply, each with its path:line, trigger and impact. |
+| A worker reports only a count for a requested list. | Ask for the items, filters and recount method in the reply. |
 | A worker lists `csv`, `tsv` and alias `tab` for `tsv`. | Recount two distinct formats. Withhold the total if the list was truncated. |
 | A reviewer accepted revision A. A fix and an unrelated commit produced C. | Supply the matching snapshot, diff and results. Require review through C, including both commits. |
 | Only the patch author can review. | Mark independent review blocked and keep working on unrelated tasks. |

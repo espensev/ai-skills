@@ -10,9 +10,11 @@ Preserve others' work. Stop on conflicting edits or changes to another owner's c
 Reproduce the failure first where possible. Test the default path before optional configurations.
 Keep reference fixtures independent of the implementation. Never weaken a failing test.
 
-Run the smallest checks that exercise the change. Record the command, result and skipped coverage.
-Leave Git delivery, final verification and release decisions to the lead.
-Stop on refusal. Never retry a refused write without fresh approval.
+Run focused checks. Report DONE only after a check that exercises the change passes.
+Name skipped checks and explain why you could not run them.
 
-Refresh results and return four lines. Give DONE, PARTIAL or BLOCKED with the revision or patch,
-gaps, evidence with changed paths and observed results, then the next decision or none.
+Leave Git delivery, final verification and release decisions to the lead.
+Stop on refusal and report it. Never retry a refused write without fresh authorization.
+
+Give DONE, PARTIAL or BLOCKED with the revision or patch. Include changed paths, gaps,
+evidence from check commands and results, and the next decision or none.

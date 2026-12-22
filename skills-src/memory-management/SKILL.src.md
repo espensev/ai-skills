@@ -31,16 +31,16 @@ observations. Verify a reusable lesson before proposing it for memory.
 | `route` | `{{cmd}}memory-management route <fact>` | Decide placement: comment, rules, memory, or always-loaded |
 | `audit` | `{{cmd}}memory-management audit` | Run the schema/budget audit and report compliance |
 {{#claude}}
-| `compress` | `{{cmd}}memory-management compress` | Clean the store: dedupe against always-loaded context, delete tombstones, merge same-scenario files, cut filler, and fix or drop false and irrelevant entries — `references/compress.md` |
+| `compress` | `{{cmd}}memory-management compress` | Back up the store, merge duplicates, fix stale claims and remove verified obsolete entries under `references/compress.md` |
 {{/claude}}
 
 {{#claude}}
-Default to `route` when the request is a bare fact, `record` when it is
-explicitly a lesson to save, `compress` when the ask is "reduce / shrink /
-dedupe / clean up / remove old, wrong, or useless memories". A bare
-`{{cmd}}memory-management` with no subcommand runs the full hygiene pass:
-`audit`, then `compress` acting on what the audit found — never a
-report-only audit that changes nothing.
+Route a bare fact. When asked to save a specific lesson, verify and record
+it. For a vague request, propose what to add, update or split and wait for
+user confirmation before writing.
+An explicit `audit` is read-only. For cleanup, run `compress`. A bare
+`{{cmd}}memory-management` runs `audit`, then `compress` on its findings.
+Apply the backup and confirmation rules in `references/compress.md`.
 {{/claude}}
 {{#codex}}
 Default to `route` when the request is a bare fact, `record` when it is
@@ -78,7 +78,7 @@ storage and permission rules before acting on any recommendation.
 | Reusable baseline numbers (benchmarks, limits, comparisons) | Yes |
 | One-off bug, fixed, no reusable lesson | No — the commit message is enough |
 | Transient state that will change soon | Only if it keeps mattering across sessions |
-| Low-frequency but critical (untouched for months, still the only truth) | Keep — 30 days untouched does not mean stale; delete only when the topic is gone or superseded |
+| Low-frequency but critical (untouched for months, still the only truth) | Keep while useful, regardless of age |
 
 ### 2. Typed schema — four types
 
@@ -111,7 +111,9 @@ Anti-over-migration guardrails (prefer memory when unsure):
 
 - If removing the specific file still leaves a general lesson, it stays in memory.
 - Platform/SDK behavior that reproduces across files stays in memory.
-- Tombstones ("X retired — see Y"), investigation SOPs, and business/economics reasoning stay in memory.
+- Keep a retirement note ("X retired — see Y") while it directs readers to a
+  replacement or prevents reuse of X.
+- Keep investigation procedures and the reasoning behind business decisions.
 
 {{#codex}}
 ### Correct a stale claim
@@ -137,16 +139,14 @@ Superseded protocol: when a conclusion is overturned, the old file gets
 `⚠️ Superseded by [[new-slug]]` at the top and the new file states what it
 replaces.
 
-False-claim protocol: when live verification contradicts a memory's claim
-about current state, fix it in the same session — rewrite the claim to the
-verified truth (cite the check) or supersede the file. A memory that would
-mislead or cause harm if followed outranks every other hygiene task; a false
-memory is worse than no memory.
+Flag a false claim as soon as you verify it. Cite the check and stop relying
+on the claim. During a read-only audit or while confirmation is pending,
+report the correction inline without editing. When authorized, correct or
+supersede the entry under the selected operation's rules.
 
-### 5. Index budget — a cache, not a log
+### 5. Index budget
 
-The always-loaded index is a bounded cache (the bound is native on some
-runtimes, discipline-imposed on others — see runtime mechanics). Budget tiers:
+Use these local targets to stay within Claude Code's startup limits.
 
 - Crown entries ("read this before touching X") ≤ 160 chars, placed near the top as truncation insurance.
 - Normal entries ≤ 110 chars (advisory).
@@ -157,7 +157,7 @@ Slimming priority when over budget (compressing descriptions FIRST is the
 worst move — it self-harms recall):
 
 1. Migrate file-local entries out (to code comments / rules) — the index shrinks AND hit rate rises.
-2. Delete true tombstones (topic gone or replaced, no resurrection risk).
+2. During `compress`, remove retirement notes only after verifying that nobody still needs the redirect or warning.
 3. Move crown entries to the top.
 4. Tier the budgets (crown / normal / aggregate).
 5. Compress individual descriptions — last resort.
@@ -175,22 +175,19 @@ scenario keywords + the core conclusion:
 The test: can you imagine the future question that would match this
 description? If not, it isn't done.
 
-### 7. Write flow
+### 7. Group the index
 
-When the trigger is vague ("record what's worth keeping from this session"):
-list candidates, apply the gate in item 1, then **propose the
-add/update/split list and wait for user confirmation before writing**.
-
-Grouping evolution as the index grows: fewer than 15 entries — flat list;
-15–25 — introduce 3–5 groups; more than 25 — freeze groups (new entries join
-existing groups; cross-theme entries get an "also see" pointer).
+- Fewer than 15 entries — keep a flat list.
+- 15–25 entries — organize them into 3–5 groups.
+- More than 25 entries — freeze the groups. Add entries to existing groups
+  and cross-reference other themes as needed.
 
 ### 8. Self-check after writing
 
 - Type correct? Naming correct? Frontmatter complete?
 - feedback → Why present + reuse trigger?
 - Description passes the future-question test?
-- Indexed under an existing group (no new groups)?
+- Does the index follow the grouping rule in §7?
 - Split thresholds respected?
 - Index still under budget?
 {{/claude}}
@@ -222,11 +219,9 @@ archives. If the target or authority is unclear, offer the draft inline.
 ### Where memory lives
 {{/claude}}
 {{#claude}}
-Auto-memory is per project: `~/.claude/projects/<slug>/memory/`, where the
-slug is the absolute project path with `:`/`\`/`/` characters replaced by `-`
-(worktrees share the main repo's directory). `MEMORY.md` is the index loaded
-at session start; topic files are read on demand when an index description
-matches the task.
+Check `/memory` for the active store. By default, worktrees and subdirectories
+of a repository share one memory directory. Pass the actual directory to
+the audit tool with `--dir` if its working-directory guess differs.
 {{/claude}}
 {{#codex}}
 | Discipline concept | Codex surface |
@@ -240,7 +235,7 @@ matches the task.
 {{/codex}}
 
 {{#claude}}
-### The hard wall
+### Startup limits
 {{/claude}}
 {{#codex}}
 If active runtime instructions do not declare a memory-write surface, do not
@@ -248,12 +243,15 @@ invent `.memory/`, `docs/memory/`, or another store.
 {{/codex}}
 
 {{#claude}}
-Only the first **200 lines or 25,000 characters** of MEMORY.md load per
-session — whichever comes first. Overflow is silently dropped: your newest
-entries, usually appended at the bottom, quietly stop existing. Monitor in
-**characters** (Python `len()` on decoded text), never bytes — UTF-8
-multibyte text makes byte counts overestimate remaining headroom. Keep crown
-entries near the top as truncation insurance.
+With auto memory enabled, [Claude Code](https://code.claude.com/docs/en/memory#how-it-works)
+loads up to **200 lines or 25KB** of `MEMORY.md` at startup, whichever comes
+first. It reads topic files on demand. Near a limit, Claude Code prompts
+you to shorten the index. An over-limit write succeeds, but Claude Code
+returns an error asking for a rewrite. The next load drops the excess.
+Shorten the index and recheck it.
+
+The audit tool uses local warnings for lines, decoded characters and UTF-8
+bytes. See `references/audit-tool.md` for the thresholds.
 {{/claude}}
 {{#codex}}
 ### Write authority
@@ -293,18 +291,17 @@ entries near the top as truncation insurance.
 - `feedback` bodies carry `## Why` (or `## Root cause`, or bold-inline `**Why:**`).
 - Index lines: `- [short-label](file.md) — hook`.
 
-### Path-scoped rules caveats
+### Path-scoped rules
 
-`.claude/rules/*.md` with `paths:` frontmatter injects on **Read** of a
-matching file only — not on Write or file creation (anthropics/claude-code
-issue #23478) — and only project-level rules work; user-level `~/.claude/rules/`
-paths are ignored (#21858). Contracts that must hold at file-creation time
-stay in the always-loaded conventions file.
+[Rules with `paths` frontmatter](https://code.claude.com/docs/en/memory#path-specific-rules)
+load on a matching Read, Write, Edit or qualifying Bash read. Project patterns
+start at the directory containing `.claude/`. User patterns start at the
+session's primary working directory. Shell edits such as `sed -i` do not
+trigger them. Put instructions needed for every edit in startup rules.
 
-### Enforcement philosophy
+### Enforcement
 
-Soft warnings and after-the-fact audits only. Do not add blocking hooks:
-exit-2 PreToolUse hooks abort batch writes with no retry.
+Keep memory checks advisory. Do not add blocking hooks.
 
 ### Audit tool
 
@@ -388,16 +385,16 @@ backfill.
    corrections and any unavailable evidence inline. Stop before writing.
 {{/codex}}
 {{#claude}}
-4. For `audit`, run the audit tool and report the findings. For cleanup or
-   a bare invocation, continue to compression as described above.
+4. For `audit`, run the audit tool and report the findings. Stop there for a
+   standalone audit. For cleanup or a bare invocation, continue to compression.
 5. For `compress`: follow `references/compress.md` end to end — back up,
    verify claims against live state, classify (always-loaded duplicates
-   first, false or drifted claims, tombstones, irrelevant entries,
+   first, false or drifted claims, obsolete retirement notes, irrelevant entries,
    same-scenario merges), rewrite survivors, rebuild the index, then run
-   both `scripts/verify_memory.py` and the audit tool. Compress is the one
-   command that deletes; it is gated on the backup existing. Safe-fix
-   classes apply without another confirmation; only deletions of content
-   that cannot be verified live still confirm first.
+   both `scripts/verify_memory.py` and the audit tool. Only `compress` can
+   delete entries, and it requires a backup. Confirm before deleting anything
+   you cannot verify live, changing entries with remote or unknown machine
+   scope, or restructuring the whole store.
 {{/claude}}
 
 ---
@@ -407,7 +404,7 @@ backfill.
 | Skill | How Memory Management Helps |
 |-------|------------------------------|
 | Observation log | `data/observations.jsonl` records observations; memory-management routes durable lessons into schema-clean memory |
-| `{{cmd}}docs-sync` | Docs drift checks complement memory audits — different truth surfaces |
+| `{{cmd}}docs-sync` | Optional. Use it when available to check documentation drift. |
 | `{{cmd}}review` | Review findings worth keeping become `feedback` entries with a Why |
 | `{{cmd}}qa` | Repeated QA findings are candidates for reusable lessons |
 
@@ -426,9 +423,8 @@ backfill.
 {{#claude}}
 - Update before create; no new index groups once grouping is frozen.
 - Descriptions carry scenario keywords + conclusion, ≤ 160 chars.
-- `audit` alone is read-only; `compress` acts — with the backup in place it
-  deletes, merges, and rewrites without re-asking, confirming only
-  deletions it cannot verify live.
+- `audit` alone is read-only. For `compress`, apply the backup and confirmation
+  rules in `references/compress.md` before making changes.
 {{/claude}}
 {{#codex}}
 - Audits are read-only on generated surfaces; corrections travel as notes

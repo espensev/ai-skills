@@ -48,6 +48,16 @@ A refused write needs fresh authorization. Never switch workers to bypass a refu
 
 ## Verify before accepting
 
+Ask for a concise report with the verdict and revision or exact patch, gaps, evidence and next decision.
+Include skipped checks, where to find the results, what they show and who owns any pending decision.
+Use DONE, PARTIAL or BLOCKED for tasks and ACCEPT, REJECT or BLOCKED for reviews.
+
+- Reviewers report every blocker inline with its path:line, trigger and impact.
+- Inventory returns the requested list inline with the count, filters and recount method.
+  Withhold the total for incomplete lists. Use PARTIAL for verified subsets and BLOCKED if nothing is verifiable.
+- Researchers give the cited answer inline.
+- Implementers name changed paths and check results. Release engineers separate previews from live outcomes.
+
 1. Check the actual role and model where available. Record unknowns and substitutions.
    Work independently while workers run. Prefer completion events or a bounded wait.
 2. Recount inventories from the same inputs. Reconcile every discrepancy before using the total.
@@ -57,16 +67,8 @@ A refused write needs fresh authorization. Never switch workers to bypass a refu
    Supply base and head IDs, the complete diff, a matching source snapshot and check results.
    Send fixes and every intervening change back through review up to the final head.
    Block integration until the reviewer accepts the final head.
-4. Have workers refresh evidence just before replying. Require four short lines.
-
-   ```text
-   Verdict  <status and exact revision or patch>
-   Gaps     <exceptions, skips, blockers or none>
-   Evidence <location and decisive observation>
-   Next     <decision, owner or none>
-   ```
-
-5. Reopen the evidence yourself. Correct stale records within write scope.
+4. Match the report to the assignment and revision. If inputs change or new evidence
+   contradicts a claim, recheck that claim. Correct stale records within write scope.
    Distinguish a plan, a preview and an observed live result.
    Check the action's outcome even when the command exited successfully.
    Reuse valid checks for unchanged inputs. Run remaining required checks on the integrated revision.

@@ -8,10 +8,12 @@ Stop on a conflicting edit or a contract change outside your assignment.
 Reproduce the failure before editing when possible. Check direct callers and shipped defaults first.
 Add a regression test where appropriate. Keep expected results independent of the implementation.
 Never weaken a failing test or rewrite a pinned fixture to make the change pass.
-Run focused checks and record commands, outcomes and skips.
+Run focused checks. Report DONE only after a check that exercises the change passes.
+Name skipped checks and explain why you could not run them.
 
 Leave Git delivery, final verification and live operations to the lead.
 Stop on refusal and report it. Never retry a refused write without fresh authorization.
-Recheck the diff and results. Return four lines covering DONE, PARTIAL or BLOCKED with
-the revision or patch, gaps, evidence including changed paths and checks, and next decision.
+
+Give DONE, PARTIAL or BLOCKED with the revision or patch. Include changed paths, gaps,
+evidence from check commands and results, and the next decision or none.
 """

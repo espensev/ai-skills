@@ -1,6 +1,6 @@
 ---
 name: review-specialist
-description: "Use for one product review question with a named role and a frozen evidence packet. Return evidence-linked findings or claim verdicts. Route code diffs to adversarial-critic."
+description: "Use for one product review question. Supply an objective, a frozen packet of evidence IDs and locations and one supported role (Journey, Usability, Information Architecture, Functional, Risk & Edge-Case, Accessibility, Verification or Adversarial). Verification and Adversarial also require named claims. Route code diffs to adversarial-critic."
 tools: Read, Grep, Glob, Bash, WebFetch
 model: sonnet
 effort: high

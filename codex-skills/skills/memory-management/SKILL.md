@@ -168,7 +168,7 @@ backfill.
 | Skill | How Memory Management Helps |
 |-------|------------------------------|
 | Observation log | `data/observations.jsonl` records observations; memory-management routes durable lessons into schema-clean memory |
-| `$docs-sync` | Docs drift checks complement memory audits — different truth surfaces |
+| `$docs-sync` | Optional. Use it when available to check documentation drift. |
 | `$review` | Review findings worth keeping become `feedback` entries with a Why |
 | `$qa` | Repeated QA findings are candidates for reusable lessons |
 

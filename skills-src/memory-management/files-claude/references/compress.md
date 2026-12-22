@@ -74,7 +74,10 @@ Per file, one pass:
 ## 4. Rebuild the index
 
 - Crown entries (≤160 chars, "read before X") first, no group header.
-- Then 3–5 groups; one line per file; scenario keywords + conclusion.
+- Follow SKILL.md §7. Keep fewer than 15 entries flat, use 3–5 groups at
+  15–25 entries and freeze the groups above 25.
+- Link every file. Use scenario keywords and a conclusion for each entry.
+  For less common topics, use the aggregate lines in SKILL.md §5.
 - Short labels, never the filename twice.
 
 ## 5. Verify — all of these, every time
@@ -94,7 +97,7 @@ added a path.
 
 ## 6. Report
 
-Before/after table (files, chars, index lines/chars), the merge list, the
+Before/after table (files, chars, index lines/chars/UTF-8 bytes), the merge list, the
 deletions, every false claim fixed (with the live check that proved it), the
 irrelevant entries removed, and every drift found. Be explicit that only
 `MEMORY.md` is session-loaded, so topic-file shrink is a per-recall win, not

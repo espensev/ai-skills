@@ -82,17 +82,15 @@ Per file, one pass:
 
 ## 5. Verify — all of these, every time
 
-For a global install, set `memory_dir` to the memory folder being checked.
-For other layouts, see the audit tool section in `SKILL.md`.
+Select `audit` and `CLAUDE_MEMORY_DIR` as described in
+[Audit tool](../SKILL.md#audit-tool). The verifier ships inside the skill,
+including in a skills-only install. Set `skill_dir` to the actual
+`memory-management` folder. For a global install, use
+`skill_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/memory-management"`.
 
 ```bash
-skills_root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
-audit="$skills_root/scripts/memory_audit.py"
-verify="$skills_root/memory-management/scripts/verify_memory.py"
-[ -f "$audit" ] || audit="$HOME/.claude/skills/scripts/memory_audit.py"
-[ -f "$verify" ] || verify="$HOME/.claude/skills/memory-management/scripts/verify_memory.py"
-python "$verify" "${memory_dir:?Set memory_dir first}"
-python "$audit" --dir "$memory_dir"
+python "${skill_dir:?Select the installed skill}/scripts/verify_memory.py" "${CLAUDE_MEMORY_DIR:?Select the memory directory first}"
+python "${audit:?Select the audit tool first}" --dir "$CLAUDE_MEMORY_DIR"
 ```
 
 Read the compliance report even when the audit exits successfully. Require zero

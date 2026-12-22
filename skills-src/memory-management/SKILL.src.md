@@ -305,22 +305,28 @@ Keep memory checks advisory. Do not add blocking hooks.
 
 ### Audit tool
 
-For a global install, use the shared `scripts` directory beside the skill
-folders. When an account shares the main installation, use its tools with
-the intended account's explicit memory directory.
+Set `CLAUDE_MEMORY_DIR` to the intended project's memory directory. Select
+the audit tool for the installation you use. A full global install includes
+the runtime alongside the skill folders.
 
 ```bash
 skills_root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
-[ -f "$skills_root/scripts/memory_audit.py" ] || skills_root="$HOME/.claude/skills"
-# Choose one. Run the first from the project root for the default account.
-python "$skills_root/scripts/memory_audit.py"
-python "$skills_root/scripts/memory_audit.py" --dir "${memory_dir:?Set memory_dir first}"
+audit="$skills_root/scripts/memory_audit.py"
 ```
 
-Set `memory_dir` to the intended memory folder for the second command. The
-default lookup uses `~/.claude`, so pass `--dir` for an alternate account.
-For a project install with the runtime files, use the project's
-`scripts/memory_audit.py`. For a source checkout, see `references/audit-tool.md`.
+- For a skills-only install, the runtime is absent. From the Ai-Skills
+  checkout root, use `audit=claude-skills/scripts/memory_audit.py`.
+- For a project install with the runtime, use `audit=scripts/memory_audit.py`
+  from the project root.
+- Use another account's tools only when the installation is intentionally
+  shared. Select that tool path explicitly and keep the target memory directory.
+
+```bash
+python "${audit:?Select the audit tool first}" --dir "${CLAUDE_MEMORY_DIR:?Select the memory directory first}"
+```
+
+The default lookup without either directory override uses `~/.claude` even
+when the selected account differs. See `references/audit-tool.md` for details.
 
 Resolution precedence: `--dir` > `CLAUDE_MEMORY_DIR` env > cwd-derived
 default. Exit 0 means the audit ran. Read the report for violations and check

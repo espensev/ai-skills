@@ -305,19 +305,32 @@ Keep memory checks advisory. Do not add blocking hooks.
 
 ### Audit tool
 
+Set `CLAUDE_MEMORY_DIR` to the intended project's memory directory. Select
+the audit tool for the installation you use. A full global install includes
+the runtime alongside the skill folders.
+
 ```bash
-python scripts/memory_audit.py            # audit the cwd-derived project memory
-python scripts/memory_audit.py --dir <path-to-memory-dir>
+skills_root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+audit="$skills_root/scripts/memory_audit.py"
 ```
 
-Resolution precedence: `--dir` > `CLAUDE_MEMORY_DIR` env > cwd-derived
-default. Exit 0 = audit ran (violations are report-only); exit 2 = memory dir
-missing. Target: hard-rule compliance ≥ 95%. Full check reference:
-`references/audit-tool.md` in this skill directory.
+- For a skills-only install, the runtime is absent. From the Ai-Skills
+  checkout root, use `audit=claude-skills/scripts/memory_audit.py`.
+- For a project install with the runtime, use `audit=scripts/memory_audit.py`
+  from the project root.
+- Use another account's tools only when the installation is intentionally
+  shared. Select that tool path explicitly and keep the target memory directory.
 
-The tool installs with the package runtime files (per-project install copies
-it next to `task_manager.py`). From a skills-only global install, run it from
-the package checkout with `--dir`.
+```bash
+python "${audit:?Select the audit tool first}" --dir "${CLAUDE_MEMORY_DIR:?Select the memory directory first}"
+```
+
+The default lookup without either directory override uses `~/.claude` even
+when the selected account differs. See `references/audit-tool.md` for details.
+
+Resolution precedence: `--dir` > `CLAUDE_MEMORY_DIR` env > cwd-derived
+default. Exit 0 means the audit ran. Read the report for violations and check
+for ≥ 95% hard-rule compliance. Exit 2 means the directory is missing or unreadable.
 {{/claude}}
 {{#codex}}
 - Required native generated surfaces exist and were not hand-edited.

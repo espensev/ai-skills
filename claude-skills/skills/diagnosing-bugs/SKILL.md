@@ -112,16 +112,9 @@ it is the final verification command.
 
 ## Phase 3: Hypothesize
 
-Create 3-5 ranked, falsifiable hypotheses before changing code.
-
-Use this format:
-
-```text
-If <cause> is true, then <probe/change> should make <observable> change.
-```
-
-Surface the ranked list when useful, but do not block progress if the user is
-not present. Test the highest-value falsifiable probe first.
+Before changing code, identify the likeliest cause and what would rule it out.
+Run the probe that best distinguishes the leading explanations first.
+Describe the remaining possibilities when the user needs to choose between them.
 
 ---
 

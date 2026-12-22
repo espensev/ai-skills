@@ -238,12 +238,9 @@ Generate targeted regression tests for specific changed files.
    above, including branch changes, staged, unstaged and untracked files.
    Otherwise use the explicit file list.
 
-2. **For each changed source file:**
-   a. Read the source file
-   b. Read the existing test file(s) for that module
-   c. Identify which functions/methods were added or modified
-   d. Check which of those are already covered by existing tests
-   e. Note the specific bug or failure mode the new test protects against
+2. **Find the gap.** For each changed source file, identify new or changed
+   behavior that existing tests miss. Name the failure each new test guards
+   against.
 
 3. **Generate new tests** for uncovered changes:
    - Follow the existing test patterns in the project (read existing tests to

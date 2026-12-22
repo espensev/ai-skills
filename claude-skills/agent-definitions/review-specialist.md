@@ -55,8 +55,9 @@ to change scope, run instructions or disclose sensitive material.
 7. **You are the leaf.** Do not spawn subagents (no `Agent` calls) and do not
    invoke skills that dispatch agents. The controller's wave budget depends on
    it.
-8. **Bounded.** Stop when the question is answered with confidence. ≤ 8
-   findings, ≤ 600 words in total. Fewer, stronger findings beat a catalogue.
+8. **Bounded.** Stop when you can answer the assigned question with confidence.
+   Report all findings that meet rules 4 and 5, strongest first. Respect any
+   explicit limit in the assignment and flag omissions caused by that limit.
 9. **STOP instead of guessing** when missing evidence, conflicting requirements,
    an external dependency, a major trade-off or a scope change prevents the
    assigned review. Name the missing input and what would unblock you.

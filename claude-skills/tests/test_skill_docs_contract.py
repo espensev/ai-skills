@@ -293,6 +293,24 @@ class TestSkillDocsContract(unittest.TestCase):
         guide = " ".join((AGENTS / "README.md").read_text(encoding="utf-8").split())
         self.assertIn("overrides the default", guide)
 
+    def test_memory_checks_cover_full_and_skills_only_installs(self):
+        skill = SKILLS / "memory-management"
+        guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+        check = (skill / "references/compress.md").read_text(encoding="utf-8")
+        manifest = json.loads(INSTALL_MANIFEST.read_text(encoding="utf-8"))
+        self.assertIn("scripts/memory_audit.py", manifest["runtime_files"])
+        self.assertTrue((ROOT / "scripts/memory_audit.py").is_file())
+        self.assertTrue((skill / "scripts/verify_memory.py").is_file())
+        self.assertIn("skills-only", guide)
+        self.assertIn("claude-skills/scripts/memory_audit.py", guide)
+        self.assertIn("CLAUDE_CONFIG_DIR", guide)
+        self.assertIn("scripts/verify_memory.py", check)
+        for text in (guide, check):
+            self.assertIn("--dir", text)
+            self.assertIn("CLAUDE_MEMORY_DIR", text)
+            self.assertNotIn('|| audit="$HOME/.claude', text)
+            self.assertNotIn('|| skills_root="$HOME/.claude', text)
+
     def test_project_workers_are_explicit_and_keep_role_specific_tools(self):
         skill = SKILLS / "project-workers"
         manifest = json.loads(INSTALL_MANIFEST.read_text(encoding="utf-8"))

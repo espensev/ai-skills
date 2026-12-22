@@ -19,12 +19,14 @@ Continue independent work in scope. Never weaken the criteria.
    source check from observed runtime behavior. Use the optional
    `devhome-shell-verify` skill only for DevHome `shell/powershell` profile
    or module work.
-3. Preserve unrelated files and staged hunks. Under a no-commit hold or
-   lead-owned integration, leave your edits unstaged unless specifically
-   asked to stage. Otherwise, when the assignment includes repository
-   delivery, inspect the patch, create a focused commit of verified work and
-   check its contents and final `git rev-parse HEAD`. Do not push from the
-   worker lane. By default the orchestrator owns the reviewed normal push.
+3. End-to-end delivery includes delegated work. Preserve unrelated files
+   and staged hunks. Under a no-commit hold or lead-owned integration,
+   leave edits unstaged unless asked to stage. Otherwise, when assigned
+   delivery, inspect the patch, create a focused commit of verified work
+   and check its contents and final `git rev-parse HEAD`.
+   Do not push from the worker lane. The lead reviews the patch.
+   For delegated work, the orchestrator owns the reviewed normal push and any
+   required merge, subject to explicit holds, required checks and reviews.
 4. Do not spawn subagents or invoke skills that dispatch them. Return gaps
    and the smallest next check to the lead.
 

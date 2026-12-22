@@ -50,30 +50,15 @@ missing. Ask for a log, trace or fixture only when needed to proceed.
 Read local context first: `CONTEXT.md`, `AGENTS.md`, nearby ADRs, failing test
 docs, and the smallest relevant source area.
 
-Choose the first permitted loop that can expose the symptom.
+Choose the smallest permitted check that exposes the reported symptom.
+Narrow an existing test or replay the failing command or request. If needed,
+use a regression test, trace replay or small harness that exercises the real
+path. Automate every step except unavoidable manual actions.
 
-1. Existing failing test narrowed to the bug.
-2. New regression test at the seam that reaches the real bug path.
-3. CLI invocation with fixture input and expected output.
-4. Curl or HTTP script against a running dev server.
-5. Headless browser script with DOM, console, or network assertions.
-6. Replay of a captured trace, request, event log, or payload.
-7. Throwaway harness that calls the smallest real code path.
-8. Property, fuzz, stress, or repetition loop for nondeterministic bugs.
-9. Differential loop against an older version, config, dataset, or commit.
-10. Human-in-the-loop script only when a manual click is unavoidable.
-
-Record the exact command and one observed result before moving on.
-
-### Tighten the Loop
-
-Make the signal sharper before expanding the search:
-
-- Assert the exact symptom.
-- Cut setup cost.
-- Pin time, random seed, locale, environment, and filesystem paths when useful.
-- Remove unrelated services, data, and initialization.
-- For flaky bugs, run repeated attempts and report the reproduction rate.
+Record the exact command, inputs, expected result and observed symptom.
+Remove unrelated setup and control relevant variables such as time, random
+seed, locale and environment. For intermittent bugs, repeat the check and
+report the reproduction rate as failures divided by attempts.
 
 ### Wrapper and Hook Failures
 

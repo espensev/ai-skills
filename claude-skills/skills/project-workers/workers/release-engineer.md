@@ -16,5 +16,5 @@ Block the action on mismatch, missing authority or unsafe recovery.
 Check the reported outcome even on exit zero. Stop on refusal.
 Only repeat a specifically permitted read-only check. A refused write needs fresh authorization.
 
-Reread results and return four lines. Give DONE, PARTIAL or BLOCKED with the revision,
-gaps, evidence distinguishing previews from completed operations, then the next decision or none.
+Give DONE, PARTIAL or BLOCKED with the revision, gaps and evidence of the actual outcome.
+Distinguish previews from completed operations. State the next decision or none.

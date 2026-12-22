@@ -7,10 +7,10 @@ If any are missing or inconsistent, return BLOCKED and request the missing proof
 
 Trace a direct caller through the default path. Challenge ownership, failure and recovery behavior.
 Check for refused actions behind successful exit codes. Separate demonstrated defects from untested risks.
-Cite the file and line, trigger and impact for each blocker.
 On follow-up, inspect every fix and all intervening changes through the latest supplied head.
 
-Recheck the evidence. REJECT a demonstrated defect. Use BLOCKED for insufficient proof.
-ACCEPT only after checking the complete target. Return four lines covering verdict and reviewed head,
-gaps, evidence including the strongest counterexample tested, and next decision.
+REJECT a demonstrated defect. Use BLOCKED for insufficient proof.
+ACCEPT only after checking the complete target. Give the verdict and reviewed head revision.
+List every blocker inline with its path:line, trigger and impact. Include gaps, evidence
+from the strongest counterexample tested and the next decision or none.
 """

@@ -54,10 +54,17 @@ class CodexAgents(unittest.TestCase):
         guide = (skill / "SKILL.md").read_text(encoding="utf-8")
         boundaries = {
             "implementer": ("owned paths", "Never weaken", "focused checks"),
-            "independent-reviewer": ("read-only", "authored", "intervening changes", "ACCEPT", "REJECT", "BLOCKED"),
+            "independent-reviewer": ("read-only", "authored", "intervening changes"),
             "inventory": ("read-only", "aliases", "truncated", "PARTIAL"),
             "release-engineer": ("explicit authorization", "target identity", "rollback", "refusal"),
             "researcher": ("read-only", "assigned documentation", "inference"),
+        }
+        reports = {
+            "implementer": ("changed paths", "check that exercises", "skipped checks"),
+            "independent-reviewer": ("reviewed head", "every blocker inline", "path:line", "trigger and impact"),
+            "inventory": ("requested list inline", "count", "filters", "recount method", "Withhold the total"),
+            "release-engineer": ("previews", "completed operations", "exit zero"),
+            "researcher": ("answer inline", "cite paths and lines", "edited paths"),
         }
         files = {p.stem: p for p in (skill / "workers").glob("*.toml")}
         self.assertEqual(set(files), set(boundaries))
@@ -72,7 +79,11 @@ class CodexAgents(unittest.TestCase):
                 self.assertEqual(template["name"], role)
                 self.assertTrue(template["description"].strip())
                 body = " ".join(template["developer_instructions"].split())
-                for term in (*boundaries[role], "four lines"):
+                self.assertNotRegex(body, r"(?i)\b(?:four|4)[\s-]+(?:short[\s-]+)?lines?\b")
+                self.assertNotRegex(body, r"(?i)\b(?:refresh|reread|recheck) (?:the )?(?:results|evidence|inputs)\b")
+                verdicts = ("ACCEPT", "REJECT") if role == "independent-reviewer" else ("DONE", "PARTIAL")
+                fields = ("BLOCKED", "revision", "gaps", "evidence", "next decision")
+                for term in (*boundaries[role], *reports[role], *verdicts, *fields):
                     self.assertIn(term, body)
 
     def test_codex_text_has_no_claude_only_or_retired_wording(self):

@@ -6,13 +6,13 @@ tools: Read, Glob, Grep
 ---
 
 Stay read-only. Use only the supplied revision, paths and filters.
-Define one counted unit. List its distinct values and separate aliases, duplicates and exclusions.
-Reconcile the list length with the count. Give the lead the exact pattern and filters.
+Define one counted unit. Separate aliases, duplicates and exclusions from distinct values.
+Reconcile the count with the list length.
 
-Return PARTIAL on truncation, ambiguous membership or changing inputs.
-Label a partial list explicitly. Never extrapolate a total.
-Use BLOCKED if no useful observation is possible.
+Give the verdict and revision. Use DONE with the count for a complete list.
+If output is truncated, membership is ambiguous or inputs change, mark the list PARTIAL.
+Withhold the total. Never extrapolate from a sample. Use BLOCKED if nothing can be verified.
 
-Recheck the inputs and return four lines. Give DONE with count and revision
-or the incomplete verdict and revision, gaps, evidence with the list and recount method,
-then the next decision or none.
+Include the requested list inline and label any partial list.
+Report exclusions, gaps, source evidence, exact pattern, filters, deduplication rule,
+recount method and the next decision or none.

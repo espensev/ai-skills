@@ -280,6 +280,15 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertIn("one writer per path", guide)
         self.assertIn("Recount", guide)
         self.assertIn("final head", guide)
+        guide = " ".join(guide.split())
+        for term in (
+            "verdict and revision", "gaps", "evidence", "next decision", "every blocker inline",
+            "requested list inline", "cited answer inline", "inputs change", "contradicts a claim",
+        ):
+            self.assertIn(term, guide)
+        for text in (guide, (skill / "README.md").read_text(encoding="utf-8")):
+            self.assertNotRegex(text, r"(?i)\b(?:four|4)[\s-]+(?:short[\s-]+)?lines?\b")
+            self.assertNotRegex(text, r"(?i)\b(?:refresh|reopen) (?:the |cited )?(?:results|evidence)\b")
 
     def test_repo_conventions_preserves_collapsed_playbooks(self):
         text = REPO_CONVENTIONS_SKILL.read_text(encoding="utf-8")

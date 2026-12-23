@@ -17,6 +17,7 @@ the same way, so release readiness is tracked explicitly.
 | `project-workers` for [Codex](../codex-skills/skills/project-workers/README.md) and [Claude Code](../claude-skills/skills/project-workers/README.md) | Source-only skills | Select explicitly for one project. Agent registration stays separate. |
 | `telemetry-live-ops` | Source-only machine-local skill | Kept under provider skill trees for this workstation's live `ollama-telemetry` deployment; intentionally excluded from install manifests and ready exports. |
 | `devhome-lifecycle` | Source-only local Codex plugin | Offered through the `ai-skills` repository marketplace; excluded from portable manifests and verified with source/runtime plus source/cache contracts. |
+| [Grok skills and crew](../README.md#grok-skills) | Direct install | Review the selected skills, support files and crew separately from the two portable packages. |
 
 ## Release Checklist
 
@@ -28,8 +29,11 @@ Run the full local release gate before shipping. The repo scripts require
 .\scripts\Test-ReleaseReadiness.ps1
 ```
 
-The offline GitHub workflow `.github/workflows/ci.yml` runs that same command
-on pull requests and on `main`. It does not pass `-IncludeLiveRootCompare`.
+The workflow in `.github/workflows/ci.yml` defines the offline check for
+pull requests and `main`. Run it locally when hosted Actions are disabled.
+A local result applies to the tested revision only. The workflow omits
+`-IncludeLiveRootCompare`. [Check account coverage](local-agent-skill-access.md#check-each-account)
+separately before reporting installed state.
 The controller-only plugin-cache lane runs only when the checkout is the
 declared `-SourcePackageRoot`.
 
@@ -81,26 +85,20 @@ does not propagate child exit codes.
 
 ## Single-Source Skill Layer
 
-Skills listed in `skills-src/manifest.json` under `generated_skills` are
-authored once in `skills-src/<skill>/SKILL.src.md` and regenerated into both
-provider packages with:
+Author each `generated_skills` entry from [the manifest](../skills-src/manifest.json)
+in `skills-src/<skill>/SKILL.src.md`. Put shared files in `files/` and
+provider-specific files in `files-claude/`, `files-codex/` or `files-grok/`
+under the same skill directory. Regenerate Claude, Codex and Grok together.
 
 ```powershell
 .\scripts\Build-ProviderSkillPackages.ps1
+.\scripts\Build-ProviderSkillPackages.ps1 -Check
 ```
 
-The generated `SKILL.md` files stay committed package outputs, so installers
-and exporters are unchanged. Edit the canonical source, regenerate, and commit
-both together; never hand-edit a generated `SKILL.md`. Skills not listed in
-`generated_skills` (including `provider_owned_shared_skills`) are
-provider-owned and untouched by the generator; the check mode also fails on any
-unplanned file inside a generated skill's package directory — not just `.md`, so
-a stray `.py` or `.json` is caught too — and on CRLF-corrupted `SKILL.src.md`
-sources.
-
-Verbatim support files live under `skills-src/<skill>/files/` (copied to both
-providers) or `skills-src/<skill>/files-claude/` and
-`skills-src/<skill>/files-codex/` (copied to that provider only).
+Review and commit the sources with their generated files. The check detects
+stale outputs, unplanned files inside generated skill directories and CRLF
+in source templates. Other skills remain provider-owned. The release and
+install manifests determine what ships in the portable packages.
 
 ## Export Flow
 
@@ -147,12 +145,14 @@ The two checks report differently. The plugin check passes only with
 `Status = CURRENT` and exit code `0`; it prints `STALE` or `MISSING` and exits
 `1` without throwing. The runtime check throws on drift.
 
-Finally restart Codex, confirm `devhome-lifecycle@ai-skills` is enabled, review
-and trust the current SessionStart command in `/hooks`, and perform one attended
-new-session smoke. Source acquisition is outside all of these checks; none of
-them pulls or cleans the Ai-Skills checkout.
+Check [each account's hook registration](local-agent-skill-access.md#read-only-hook-checks).
+In a fresh session, confirm enablement, review the command in `/hooks` with
+the user and verify one invocation for each intended purpose. Keep file
+comparison, trust decisions and observed behavior separate in the report.
 
-No-AppData acceptance also requires a regression probe proving that an ambient
-AppData-like `CODEX_HOME` cannot relocate adapter mirrors, locks, checkpoints,
-logs, Remember discovery, or transcript validation. That probe is currently red
-and is tracked in the feature review above.
+Use the [runtime tests](../codex-skills/local-hooks/devhome-lifecycle/tests/DevHome-Hooks.Tests.ps1)
+and [plugin tests](../codex-skills/local-hooks/devhome-lifecycle/tests/DevHome-PluginSync.Tests.ps1)
+to check that an ambient AppData `CODEX_HOME` cannot redirect hook execution
+or plugin registration. The [lifecycle guide](../codex-skills/local-hooks/devhome-lifecycle/README.md)
+records retirement of the old Windows adapter in 0.3.1. Verify Remember
+capture separately against the upstream plugin.

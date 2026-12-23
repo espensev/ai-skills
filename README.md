@@ -68,11 +68,13 @@ Claude and Codex only.
 .\scripts\export-ready-skill-packages.ps1 -TargetDir ".\dist\ai-skills-ready-packages" -Force
 ```
 
-**Make Codex and Claude skills available locally** from this workstation's
-agent skill roots:
+[Check the installed accounts](docs/local-agent-skill-access.md#check-each-account)
+and preview the proposed changes before refreshing Codex and Claude skills.
+A full install can prune retired skills. Check the destination and preserve
+local fixes before using `-Force`.
 
 ```powershell
-.\scripts\Install-AgentSkills.ps1 -Provider Both -Force
+.\scripts\Install-AgentSkills.ps1 -Provider Both -DryRun
 ```
 
 To update selected skills in an existing provider installation:

@@ -53,13 +53,18 @@ documents.
 
 ## Package Boundary
 
-- Treat `codex-skills/` and `claude-skills/` as the provider package surfaces.
-  For entries in `skills-src/manifest.json` under `generated_skills`, author
-  `skills-src/<skill>/SKILL.src.md` and its support files, then run
-  `scripts/Build-ProviderSkillPackages.ps1`; the provider copies are committed
-  build outputs. Check them with `Build-ProviderSkillPackages.ps1 -Check`.
-  Other skills and package runtime files are authored in their provider
-  package. Do not create another full repo-local copy merely for discovery.
+- For each `generated_skills` entry in `skills-src/manifest.json`, edit
+  `skills-src/<skill>/SKILL.src.md` and its support files. Run
+  `scripts/Build-ProviderSkillPackages.ps1` for Claude, Codex and Grok, then
+  `scripts/Build-ProviderSkillPackages.ps1 -Check`. Review and commit the
+  generated outputs with their sources. Edit provider-owned files in place.
+- Only `claude-skills/` and `codex-skills/` ship as portable packages.
+  Follow the [Grok instructions](README.md#grok-skills) for direct installation.
+  Author `expert-team` and its crew under `grok-skills/`. Keep them outside
+  the generator and the portable manifests.
+- Before changing installed skills or hooks, [check each account](docs/local-agent-skill-access.md#check-each-account).
+  Resolve differences in the owning source before a refresh. Keep account
+  settings, credentials and session history separate.
 - Preserve unrelated dirty-worktree changes and keep package docs, manifests,
   eval cases, tests, and installed-root guidance aligned when changing a skill.
 - Treat `codex-skills/local-hooks/devhome-lifecycle/` as a machine-local source

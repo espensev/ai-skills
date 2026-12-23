@@ -88,6 +88,14 @@ observe-only Stop as the session closes (`reason` `shutdown` or
 `channel_closed`). The relay never prepares there; it only settles an attempt
 that is already pending.
 
+On a first Grok `end_turn` with camelCase background work, the Claude
+relay can ask the local `hooks/kill-stale-background.ps1` helper whether
+to flag duplicate or already finished work. It runs in a child process
+only for the physical Grok home beside Remember. A different `GROK_HOME`,
+missing helper, error or malformed answer leaves Stop neutral. Only a
+bounded block reason returns to Grok. Neither hook terminates tasks.
+Check for a separate native registration before enabling this path.
+
 Only interactive sessions relay. After project resolution the hook classifies
 the session and records a neutral `SKIPPED` health result with code
 `non-interactive-sdk` (Claude: `CLAUDE_CODE_ENTRYPOINT` starts with `sdk`, or
@@ -391,6 +399,25 @@ It backs up replaced files under the selected home's `hook-backups/worktree`.
 Claude settings receive both event handlers together. The installer stops for
 an existing foreign worktree handler so that two creators cannot run together.
 
+The installer and creation hook both check the installed shell release.
+Run `./hooks/Invoke-ClaudeShelfWorktree.ps1 -CheckRuntime` here to print
+the verified adapter path without creating a checkout. The hook uses
+`SevLocal/Data/DevHome/install-manifest.json` under `MACHINE_TOOLS_ROOT`.
+It checks the schema, commit directory, adapter hash and any active pointer.
+If verification fails, stop the refresh and have DevHome repair the release.
+Removal of an owned checkout works independently of release availability.
+
+Run all three account installers with the same explicit `-ClaudeHome`.
+They can replace main's inherited commands with the selected home's
+create, remove, identity and SessionStart handoff commands. Check each
+resolved path and both SessionStart matchers. Keep the Stop relay installed
+in main only. An existing alternate Stop command targeting main stays
+there. Do not add it to other accounts as part of this repair.
+Record original hashes and absent files before installing. To roll back,
+close affected sessions, check for concurrent changes, then restore each
+installer's backups in reverse order. Remove only unchanged files that the
+install added. Recheck hashes, command targets and fresh-session behavior.
+
 Creation delegates to DevHome's machine-verified adapter and records the
 session, path, original branch and starting commit in the linked checkout's
 Git administration directory. Removal checks that evidence and the full
@@ -422,7 +449,7 @@ On the enrolled controller, run `Install-DevHomeClaudeIdentityHook.ps1` from
 the canonical main checkout. It defaults to `CLAUDE_CONFIG_DIR` and accepts
 `-ClaudeHome` for main, alt, account3 and account4. Use `-Check` to detect file
 or registration drift and `-WhatIf` to preview. The installer owns one
-`SessionStart` group, recognized by the hook's file name in its command. Other
+`SessionStart` group, recognized by its launcher and target path. Other
 `SessionStart` groups, such as the handoff check, keep their place. It stops on
 a group that mixes its handler with another one. Replaced files are backed up
 under the selected home's `hook-backups/identity`. The registration has no

@@ -1,7 +1,8 @@
 # Local Agent Skill Access
 
-Use the root sync script when the curated Codex and Claude package skills should
-be available from the local agent skill roots, not just from this repo.
+Use this guide to compare installed Claude and Codex files with their sources
+and to check which account actually uses them. [Grok skills and crew](../README.md#grok-skills)
+have a separate installation procedure.
 
 ## Default Roots
 
@@ -12,15 +13,55 @@ The script targets the local roots that exist on this workstation:
 | Codex | `$env:CODEX_HOME/skills`, `$HOME/.codex/skills`, and `DevHome/state/codex/skills` below `MACHINE_CODE_ROOT` when present |
 | Claude | `$env:CLAUDE_CONFIG_DIR/skills`, legacy `$env:CLAUDE_HOME/skills`, `$HOME/.claude/skills`, and `DevHome/state/claude/skills` below `MACHINE_CODE_ROOT` when present |
 
-On enrolled `snd-desk`, the profile paths are junctions to the matching
-`DevHome/state` roots. The installer resolves those link identities and
-de-duplicates them; the table shows both discovery paths, not two physical
-copies.
+On the enrolled desk, profile paths can be junctions to the same DevHome
+roots. The comparison resolves aliases. Use explicit `-CodexTargets` and
+`-ClaudeTargets` to check homes outside the current session.
 
-The script also uses `$env:CODEX_HOME\skills` and the native Claude selector
-`$env:CLAUDE_CONFIG_DIR\skills` when set. `CLAUDE_HOME` remains an additional
-legacy compatibility root. Explicit target arguments select only the requested
-roots.
+## Check each account
+
+Start with a read-only comparison. The default roots above can omit
+alternate homes and the shared `.agents` tree. On DevHome, run the following
+from the repository root in PowerShell 7. Adjust the account list to the
+registered homes. A missing root is useful evidence.
+
+```powershell
+$state = Join-Path $env:MACHINE_CODE_ROOT 'DevHome\state'
+$accounts = 'alt', 'account3', 'account4'
+$codex = @(Join-Path $state 'codex\skills')
+$codex += Join-Path $state 'agents\skills'
+$claude = @(Join-Path $state 'claude\skills')
+foreach ($name in $accounts) {
+    $codex += Join-Path $state "codex-accounts\$name\skills"
+    $claude += Join-Path $state "claude-accounts\$name\skills"
+}
+.\scripts\Compare-AgentSkillRoots.ps1 -Provider Both -CodexTargets $codex -ClaudeTargets $claude
+```
+
+The comparison covers default and optional skills, contracts and runtime
+files. For source-only content, run `Install-AgentSkills.ps1 -Check` with
+`-AllowSourceOnly`, one provider, an explicit target and the skill name.
+See [the verification recipe](#maintain-the-local-devhome-verification-recipe).
+
+Check each finding against the intended contents of that root. A shared
+copy may supply a missing local skill, and a disabled path may hide a
+matching one. A current `SKILL.md` can still call an older helper.
+
+1. Record the account, source revision, physical root and any disabled paths.
+   Compare [Codex agents](../codex-skills/agent-definitions/README.md) and
+   [Claude agents](../claude-skills/agent-definitions/README.md) separately.
+2. Before replacing files, check who owns any differences. Preserve local
+   fixes and unrelated files. A full install can remove [retired skills](../scripts/retired-skills.json).
+   Preview the intended scope with `-DryRun` and identify the rollback copy.
+3. After an authorized change, repeat the same comparison. Verify discovery
+   in a fresh session with one request that should select the skill and one
+   nearby request that should leave it idle. Record any untested account.
+
+Keep each account's settings, history and trash separate. A junction for
+the whole skills folder shares its trash too. The installer accepts home
+aliases but refuses a refresh through a linked skills root or selected
+package entry. Check links read-only and refresh the physical projection
+directly. Pruning a retired entry can unlink that entry. See the
+[isolated account tests](../scripts/tests/ProviderSkillPilot.Tests.ps1).
 
 ## Commands
 
@@ -129,57 +170,46 @@ skills, shared runtime files, and provider enablement settings are preserved.
 
 ## Local Codex plugin choice
 
-Machine-local components remain outside those portable manifests. Register the
-repository marketplace separately when `devhome-lifecycle` should appear as an
-AI Skills plugin choice:
+The [lifecycle guide](../codex-skills/local-hooks/devhome-lifecycle/README.md)
+owns installation and recovery. Check the source, registration and dispatch
+target independently. Updating the checkout alone leaves installed copies in place.
+
+| Component | What to check |
+|---|---|
+| Codex plugin | Registration and cache belong to the selected account. The installer defaults to main. `-CodexLocalPluginAccount account3` selects an existing alternate home. `CODEX_HOME` controls ordinary skill discovery separately. |
+| Codex runtime | Main owns `hooks.json` and the two runtime scripts. Alternate registrations call those same scripts. The startup reconciler refreshes main only. After hook changes, verify main first, then each alternate registration. |
+| Claude | Check the worktree, identity and session handoff registrations against each selected physical home. The Stop relay installer targets main. Two SessionStart handlers may serve different purposes. Check for one invocation per intended purpose. |
+| Grok | Grok can import Claude settings. Verify actual behavior in Grok before claiming coverage. |
+
+### Read-only hook checks
+
+Run each applicable command separately from the canonical checkout. For
+Codex main omit `-Account` on both scripts. For an alternate, check both its
+plugin cache and its runtime registration. The plugin check reports
+`CURRENT` with exit code 0 on success. The runtime check throws on drift.
 
 ```powershell
-.\scripts\Install-AgentSkills.ps1 -Provider Codex -CodexLocalPlugin DevHomeLifecycle
+$hooks = '.\codex-skills\local-hooks\devhome-lifecycle'
+& "$hooks\Sync-DevHomeLifecyclePlugin.ps1" -Account account3 -Check
+& "$hooks\Sync-DevHomeCodexHooks.ps1" -Account account3 -Check
 ```
 
-Use `-Provider Both` instead when the Claude roots should be refreshed in the
-same invocation. Add `-DryRun` for a read-only package preview plus plugin
-convergence report; add `-Force` only for an explicit package refresh and plugin
-reinstall.
-
-The plugin contributes one operator skill and one startup reconciliation hook.
-It does not duplicate the installed DevHome behavior hooks. Re-run the command
-after updating this checkout: it hashes the closed source/cache payload and
-refreshes stale plugin material explicitly. A restart alone is not treated as a
-cache-update mechanism. The trusted cached reconciler delegates to the canonical
-Ai-Skills source, then updates the verified runtime projection if needed; until
-that SessionStart hook is trusted, automatic reconciliation is skipped.
-Unlike portable skill-copy targets, this machine-specific plugin's registration,
-cache, and three runtime files are pinned to `D:\DevHome\state\codex`;
-`CODEX_HOME` cannot redirect those surfaces into AppData. The adapter-state
-exception is called out separately below.
-
-The three lifecycle surfaces are intentionally distinct:
-
-| Surface | Location | Authority |
-|---|---|---|
-| Source | `%MACHINE_CODE_ROOT%AI4000\skills\Ai-Skills\codex-skills\local-hooks\devhome-lifecycle` | Canonical; update Git separately. |
-| Plugin cache | `D:\DevHome\state\codex\plugins\cache\ai-skills\devhome-lifecycle\` | Materialized copy refreshed by the command above. |
-| Codex runtime hooks | `D:\DevHome\state\codex\hooks.json` and two owned files under `hooks\` | Installed projection reconciled from source. |
-| Claude Handoff Relay | `D:\DevHome\state\claude\settings.json` and `hooks\Invoke-HandoffRelay.ps1` | Dedicated installer preserves unrelated settings/hooks and owns only its exact Stop command and script. |
-| Handoff Relay state | `D:\DevHome\state\remember\projects\<project>\tmp\handoff-relay\` and `D:\DevHome\state\remember\handoff-relay\latest-status.json` | Session drafts, hash/lock state, preserved failures/conflicts, and one redacted health record; canonical output remains `<project>\remember.md`. |
-
-The former `%MACHINE_CODE_ROOT%Development\AI-related\Ai-Skills` source path
-remains a compatibility junction to the same checkout. Plugin-cache and runtime
-paths remain installer-owned; the source relocation does not migrate them.
-
-Read-only checks:
+For Claude, pass the actual home to the first three checks. Check the
+main Stop relay once. A matching file alone cannot confirm where a
+registered command will run.
 
 ```powershell
-.\codex-skills\local-hooks\devhome-lifecycle\Sync-DevHomeLifecyclePlugin.ps1 -Check
-.\codex-skills\local-hooks\devhome-lifecycle\Sync-DevHomeCodexHooks.ps1 -Check
-.\codex-skills\local-hooks\devhome-lifecycle\Install-DevHomeClaudeHandoffRelay.ps1 -Check
+$hooks = '.\codex-skills\local-hooks\devhome-lifecycle'
+$claudeHome = Join-Path $env:MACHINE_CODE_ROOT 'DevHome\state\claude-accounts\alt'
+& "$hooks\Install-DevHomeClaudeWorktreeHooks.ps1" -ClaudeHome $claudeHome -Check
+& "$hooks\Install-DevHomeClaudeIdentityHook.ps1" -ClaudeHome $claudeHome -Check
+& "$hooks\Install-DevHomeClaudeSessionHandoffHook.ps1" -ClaudeHome $claudeHome -Check
+& "$hooks\Install-DevHomeClaudeHandoffRelay.ps1" -Check
 ```
 
-The plugin check passes only with `Status = CURRENT` and exit code `0`; the
-other two throw on drift.
-
-Installation does not prove activation. Plugin enablement and hook trust are
-Codex-managed user choices; after first installation or a hook command change,
-restart Codex, confirm `devhome-lifecycle@ai-skills` is enabled, and review the
-SessionStart reconciler in `/hooks`.
+If the installed worktree hook resolves a verified DevHome release while
+the source selects a checkout, pause that refresh. Reconcile the dispatch
+path in source and exercise it in an isolated fixture before installing.
+After an authorized update, verify the actual handler in a fresh session.
+Review Codex enablement and trust in `/hooks` for each account. Leave trust
+decisions to the user.

@@ -198,7 +198,7 @@ function Test-FullyQualifiedPath {
 }
 
 function Get-UniquePaths {
-    param ([string[]]$Paths)
+    param ([string[]]$Paths, [switch]$ForWrite, [object]$Selection)
 
     $Seen = @{}
     $Result = @()
@@ -221,6 +221,9 @@ function Get-UniquePaths {
                 [System.IO.Path]::AltDirectorySeparatorChar
             )) {
             throw "Refusing a filesystem root as a target: $FullPath"
+        }
+        if ($ForWrite) {
+            Assert-WritableSkillTarget -TargetRoot $FullPath -Selection $Selection
         }
         $Key = (Get-PathIdentity $FullPath).TrimEnd(
             [System.IO.Path]::DirectorySeparatorChar,
@@ -417,6 +420,40 @@ function Copy-ManifestDirectory {
     return "missing"
 }
 
+function Assert-WritableSkillTarget {
+    param ([string]$TargetRoot, [object]$Selection)
+
+    # A provider home may be an alias. Stop at the skills boundary: writing
+    # through a projected root or managed entry can change other accounts.
+    if (-not (Test-Path -LiteralPath $TargetRoot)) { return }
+    $Root = Get-Item -LiteralPath $TargetRoot -Force
+    if ($Root.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Refusing to modify linked skills root: $TargetRoot"
+    }
+    if (-not $Root.PSIsContainer) { throw "Skills root is not a directory: $TargetRoot" }
+    if (-not $Selection) { return } # Prune only. A retired link is unlinked as a leaf.
+
+    foreach ($Relative in ($Selection.Skills + $Selection.SupportDirectories + $Selection.SupportFiles)) {
+        $Path = $TargetRoot
+        foreach ($Part in ($Relative -split '[\\/]')) {
+            $Path = Join-Path $Path $Part
+            if (-not (Test-Path -LiteralPath $Path)) { break }
+            $Item = Get-Item -LiteralPath $Path -Force
+            if (($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $Item.LinkType) {
+                throw "Refusing to modify linked package entry: $Path"
+            }
+        }
+        # Force refresh also cleans generated files below managed directories.
+        if (Test-Path -LiteralPath $Path -PathType Container) {
+            # NTFS hard links share file bytes without setting ReparsePoint.
+            $Link = Get-ChildItem -LiteralPath $Path -Recurse -Force |
+                Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $_.LinkType } |
+                Select-Object -First 1
+            if ($Link) { throw "Refusing to modify linked package entry: $($Link.FullName)" }
+        }
+    }
+}
+
 function Remove-RetiredSkillDirectories {
     param (
         [string]$ProviderName,
@@ -594,21 +631,14 @@ function Test-ProviderPackage {
 function Sync-ProviderPackage {
     param (
         [string]$ProviderName,
-        [string]$PackageDirectory,
-        [string[]]$TargetRoots
+        [object]$Selection,
+        [string[]]$Targets
     )
 
-    $Selection = Get-ProviderSelection -ProviderName $ProviderName -PackageDirectory $PackageDirectory
     $PackageRoot = $Selection.PackageRoot
     $Skills = $Selection.Skills
     $SupportFiles = $Selection.SupportFiles
     $SupportDirectories = $Selection.SupportDirectories
-    $Targets = Get-UniquePaths $TargetRoots
-
-    if ($Targets.Count -eq 0) {
-        throw "$ProviderName has no target skill roots"
-    }
-
     $Rows = @()
 
     foreach ($TargetRoot in $Targets) {
@@ -709,13 +739,8 @@ $LocalPluginCheckFailed = $false
 function Prune-ProviderRetiredSkills {
     param (
         [string]$ProviderName,
-        [string[]]$TargetRoots
+        [string[]]$Targets
     )
-
-    $Targets = Get-UniquePaths $TargetRoots
-    if ($Targets.Count -eq 0) {
-        throw "$ProviderName has no target skill roots"
-    }
 
     $Rows = @()
     foreach ($TargetRoot in $Targets) {
@@ -747,16 +772,34 @@ function Prune-ProviderRetiredSkills {
     return @($Rows)
 }
 
+# Validate all requested targets before the first copy, prune or plugin sync.
+# Dry runs follow the same preflight. Read-only checks may inspect linked entries.
+$Plans = @{}
+if (-not $Check) {
+    foreach ($Name in 'Codex', 'Claude') {
+        if ($Provider -notin 'Both', $Name) { continue }
+        $Roots = if ($Name -eq 'Codex') { $CodexTargets } else { $ClaudeTargets }
+        $Plan = @{ ProviderName = $Name }
+        if (-not $PruneRetiredOnly) {
+            $Plan.Selection = Get-ProviderSelection -ProviderName $Name -PackageDirectory "$($Name.ToLowerInvariant())-skills"
+        }
+        $Plan.Targets = @(Get-UniquePaths -Paths $Roots -ForWrite -Selection $Plan['Selection'])
+        if ($Plan.Targets.Count -eq 0) { throw "$Name has no target skill roots" }
+        $Plans[$Name] = $Plan
+    }
+}
+
 if ($Provider -eq "Both" -or $Provider -eq "Codex") {
+    $Plan = $Plans['Codex']
     if ($PruneRetiredOnly) {
-        foreach ($Row in Prune-ProviderRetiredSkills -ProviderName "Codex" -TargetRoots $CodexTargets) {
+        foreach ($Row in Prune-ProviderRetiredSkills @Plan) {
             $AllRows += $Row
         }
     }
     elseif ($Check) {
         $CheckRows += @(Test-ProviderPackage -ProviderName "Codex" -PackageDirectory "codex-skills" -TargetRoots $CodexTargets)
     } else {
-        foreach ($Row in Sync-ProviderPackage -ProviderName "Codex" -PackageDirectory "codex-skills" -TargetRoots $CodexTargets) {
+        foreach ($Row in Sync-ProviderPackage @Plan) {
             $AllRows += $Row
         }
     }
@@ -783,15 +826,16 @@ if ($Provider -eq "Both" -or $Provider -eq "Codex") {
 }
 
 if ($Provider -eq "Both" -or $Provider -eq "Claude") {
+    $Plan = $Plans['Claude']
     if ($PruneRetiredOnly) {
-        foreach ($Row in Prune-ProviderRetiredSkills -ProviderName "Claude" -TargetRoots $ClaudeTargets) {
+        foreach ($Row in Prune-ProviderRetiredSkills @Plan) {
             $AllRows += $Row
         }
     }
     elseif ($Check) {
         $CheckRows += @(Test-ProviderPackage -ProviderName "Claude" -PackageDirectory "claude-skills" -TargetRoots $ClaudeTargets)
     } else {
-        foreach ($Row in Sync-ProviderPackage -ProviderName "Claude" -PackageDirectory "claude-skills" -TargetRoots $ClaudeTargets) {
+        foreach ($Row in Sync-ProviderPackage @Plan) {
             $AllRows += $Row
         }
     }

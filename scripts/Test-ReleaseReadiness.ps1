@@ -217,8 +217,11 @@ if (-not $SkipUnitTests) {
     }
 
     Invoke-Step "Installer retirement contracts" {
-        $InstallerTestPath = Join-Path $RepoRoot "scripts\tests\Install-AgentSkills.Tests.ps1"
-        $InstallerResult = Invoke-Pester -Path $InstallerTestPath -Output Normal -PassThru
+        $InstallerTests = @(
+            Join-Path $RepoRoot "scripts\tests\Install-AgentSkills.Tests.ps1"
+            Join-Path $RepoRoot "scripts\tests\ProviderSkillPilot.Tests.ps1"
+        )
+        $InstallerResult = Invoke-Pester -Path $InstallerTests -Output Normal -PassThru
         if ($InstallerResult.FailedCount -ne 0) {
             throw "Installer retirement contracts failed: $($InstallerResult.FailedCount)"
         }

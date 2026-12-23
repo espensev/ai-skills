@@ -916,6 +916,36 @@ function Add-CompatEnvelopeAlias {
     }
 }
 
+function Get-GrokBackgroundDecision {
+    param([object] $Payload, [string] $RawInput)
+
+    # Grok imports the Claude Stop command. Only its first end-of-turn
+    # background event may request a continuation. Never load account code
+    # into the relay or trust a selector pointing outside this state root.
+    if ($Provider -cne 'Claude' -or $Payload.reason -cne 'end_turn' -or
+        $Payload.stop_hook_active -or $Payload.subagentType -or $Payload.subagent_type) { return }
+    try {
+        $state = Split-Path -Parent (Split-Path -Parent $script:ResolvedProjectsRoot)
+        $grok = Join-Path $state 'grok'
+        if ($env:GROK_HOME -and (Resolve-NormalizedPath $env:GROK_HOME) -ine $grok) { return }
+        $helper = Join-Path $grok 'hooks/kill-stale-background.ps1'
+        if (-not (Test-Path -LiteralPath $helper -PathType Leaf) -or
+            -not (Test-PathTraversalIsReparseFree $helper)) { return }
+        $lines = @($RawInput | & (Join-Path $PSHOME 'pwsh') -NoLogo -NoProfile -NonInteractive -File $helper 2>$null)
+        if ($LASTEXITCODE -ne 0 -or $lines.Count -ne 1) { return }
+        $result = ConvertFrom-Json -InputObject $lines[0] -AsHashtable -NoEnumerate
+        if ($result -is [Collections.IDictionary] -and
+            $result.decision -is [string] -and $result.decision -ceq 'block' -and
+            $result.reason -is [string] -and -not [string]::IsNullOrWhiteSpace($result.reason) -and
+            $result.reason.Length -le 4000) {
+            return (@{decision='block'; reason=$result.reason} | ConvertTo-Json -Compress)
+        }
+    } catch {
+        # Optional Grok hook failures must not start a handoff or block Stop.
+        return
+    }
+}
+
 function Get-SessionKey {
     param([Parameter(Mandatory)][object] $Payload)
 
@@ -1922,6 +1952,10 @@ try {
     $script:Stage = 'read-input'
     $rawInput = [Console]::In.ReadToEnd()
     $payload = $rawInput | ConvertFrom-Json -Depth 100 -ErrorAction Stop
+    $camelBackground = ($null -ne $payload.PSObject.Properties['backgroundTasks'] -or
+        $null -ne $payload.PSObject.Properties['sessionCrons']) -and
+        $null -eq $payload.PSObject.Properties['background_tasks'] -and
+        $null -eq $payload.PSObject.Properties['session_crons']
     Add-CompatEnvelopeAlias -Payload $payload
 
     $beforeModel = $Provider -ceq 'Codex' -and [string] $payload.hook_event_name -ceq 'UserPromptSubmit'
@@ -1942,6 +1976,10 @@ try {
         $null -ne $payload.session_crons -and
         @($payload.session_crons).Count -gt 0
     if ($hasBackgroundTasks -or $hasSessionCrons) {
+        if ($camelBackground) {
+            $decision = Get-GrokBackgroundDecision -Payload $payload -RawInput $rawInput
+            if ($decision) { Write-Output $decision; exit 0 }
+        }
         Write-NeutralHookResult
     }
 

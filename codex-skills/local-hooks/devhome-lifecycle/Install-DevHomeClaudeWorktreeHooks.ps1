@@ -40,6 +40,8 @@ if ($settings -isnot [Collections.IDictionary]) { throw 'Claude settings must be
 if (!$settings.Contains('hooks')) { $settings.hooks = [ordered]@{} }
 if ($settings.hooks -isnot [Collections.IDictionary]) { throw 'Claude hooks must be a JSON object.' }
 $command = 'pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $projection.Replace('\','/') + '"'
+$mainProjection = Join-Path $stateRoot "claude/hooks/$hookName"
+$mainCommand = $command.Replace($projection.Replace('\','/'), $mainProjection.Replace('\','/'))
 $groups = @(@{hooks = @([ordered]@{type='command';command=$command;timeout=600})})
 $expected = ConvertTo-Json -InputObject $groups -Compress -Depth 8
 $settingsDrift = $false
@@ -49,7 +51,12 @@ foreach ($hookEvent in 'WorktreeCreate','WorktreeRemove') {
     # WorktreeCreate picks one returned path. A second handler could create a second checkout.
     foreach ($group in @($current | Where-Object { $null -ne $_ })) {
         foreach ($handler in $group.hooks) {
-            if ($handler.command -cne $command) { throw "Existing foreign $hookEvent handler in $target. Registration retained." }
+            # An alternate can inherit main's exact owned registration. Never
+            # claim a different creator just because its script name matches.
+            if ($handler.type -cne 'command' -or $handler.command -isnot [string] -or
+                $handler.command -cnotin @($command, $mainCommand)) {
+                throw "Existing foreign $hookEvent handler in $target. Registration retained."
+            }
         }
     }
     $settings.hooks[$hookEvent] = $groups
@@ -57,6 +64,7 @@ foreach ($hookEvent in 'WorktreeCreate','WorktreeRemove') {
 }
 $scriptDrift = !(Test-Path -LiteralPath $projection -PathType Leaf) -or
     (Get-FileHash -LiteralPath $projection).Hash -ne (Get-FileHash -LiteralPath $source).Hash
+$null = & $source -CheckRuntime
 if (!$settingsDrift -and !$scriptDrift) {
     [pscustomobject]@{Status='CURRENT'; Home=$target}
     return
@@ -75,8 +83,6 @@ if ($identity.Count -ne 1 -or $identity[0].status -cne 'VERIFIED' -or
     $identity[0].machineId -cne 'snd-desk' -or $identity[0].instanceId -cne 'ca96d510-7d87-4cec-8e1a-bd8fc3866903') {
     throw 'Local machine identity is not verified.'
 }
-$adapter = Join-Path $env:MACHINE_CODE_ROOT 'DevHome/shell/powershell/scripts/Invoke-ClaudeWorktreeCreate.ps1'
-if (!(Test-Path -LiteralPath $adapter -PathType Leaf)) { throw 'DevHome Claude worktree creation adapter is missing.' }
 $backup = Join-Path $backupRoot ([guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($backup)
 $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($projection))

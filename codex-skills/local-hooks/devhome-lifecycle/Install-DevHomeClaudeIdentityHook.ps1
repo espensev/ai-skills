@@ -46,6 +46,8 @@ if ($settings.hooks -isnot [Collections.IDictionary]) { throw 'Claude hooks must
 
 # JSON settings do not expand variables, so the command carries the resolved path.
 $command = 'pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $projection.Replace('\','/') + '"'
+$mainProjection = Join-Path $stateRoot "claude/hooks/$hookName"
+$mainCommand = $command.Replace($projection.Replace('\','/'), $mainProjection.Replace('\','/'))
 # compact is included so the line returns after a summary replaces the context.
 # No statusMessage: Grok imports these settings and rejects that field.
 $desired = [ordered]@{
@@ -61,7 +63,13 @@ $firstOwned = -1
 foreach ($group in $current) {
     if ($group -isnot [Collections.IDictionary]) { throw "Claude SessionStart group in $target is not a JSON object. Registration retained." }
     $handlers = @($group['hooks'] | Where-Object { $null -ne $_ })
-    $owned = @($handlers | Where-Object { $_ -is [Collections.IDictionary] -and [string]$_['command'] -clike "*$hookName*" })
+    $owned = @($handlers | Where-Object {
+        if ($_ -isnot [Collections.IDictionary] -or $_.type -cne 'command' -or $_.command -isnot [string]) { return $false }
+        $candidate = $_.command.Replace('\','/')
+        # Keep supporting the old relative launcher. A foreign absolute
+        # path or a command that merely mentions our filename is unrelated.
+        $candidate -in @($command, $mainCommand, 'pwsh -File "old/Invoke-ClaudeSessionIdentity.ps1"')
+    })
     if ($owned.Count -eq 0) { $kept.Add($group); continue }
     if ($owned.Count -ne $handlers.Count) {
         throw "Claude SessionStart group in $target mixes the identity hook with other handlers. Registration retained."

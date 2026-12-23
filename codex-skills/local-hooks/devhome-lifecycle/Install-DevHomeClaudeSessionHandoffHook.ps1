@@ -29,7 +29,6 @@ if ($target -notin $allowed) { throw 'Claude home is outside the enrolled accoun
 $hookName = 'Invoke-ClaudeSessionHandoff.ps1'
 $source = Join-Path $PSScriptRoot "hooks/$hookName"
 $projection = Join-Path $target "hooks/$hookName"
-$projectionToken = '"' + $projection.Replace('\','/') + '"'
 $settingsPath = Join-Path $target 'settings.json'
 $backupRoot = Join-Path $target 'hook-backups/session-handoff'
 foreach ($path in $projection,$settingsPath,$backupRoot) {
@@ -47,6 +46,8 @@ if ($settings.hooks -isnot [Collections.IDictionary]) { throw 'Claude hooks must
 
 # JSON settings do not expand variables, so the command carries the resolved path.
 $command = 'pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $projection.Replace('\','/') + '" -Summary'
+$mainProjection = Join-Path $stateRoot "claude/hooks/$hookName"
+$mainCommand = $command.Replace($projection.Replace('\','/'), $mainProjection.Replace('\','/'))
 # Preserve the installed startup, resume, and clear behavior. Grok imports
 # these settings and rejects statusMessage.
 $desired = [ordered]@{
@@ -63,8 +64,10 @@ foreach ($group in $current) {
     if ($group -isnot [Collections.IDictionary]) { throw "Claude SessionStart group in $target is not a JSON object. Registration retained." }
     $handlers = @($group['hooks'] | Where-Object { $null -ne $_ })
     $owned = @($handlers | Where-Object {
-        $_ -is [Collections.IDictionary] -and
-        ([string]$_['command']).Replace('\','/').IndexOf($projectionToken, [StringComparison]::OrdinalIgnoreCase) -ge 0
+        $_ -is [Collections.IDictionary] -and $_.type -ceq 'command' -and $_.command -is [string] -and
+            $_.command.Replace('\','/') -in @(
+                $command, $command.Replace(' -Summary',''), $mainCommand, $mainCommand.Replace(' -Summary','')
+            )
     })
     if ($owned.Count -eq 0) { $kept.Add($group); continue }
     if ($owned.Count -ne $handlers.Count) {

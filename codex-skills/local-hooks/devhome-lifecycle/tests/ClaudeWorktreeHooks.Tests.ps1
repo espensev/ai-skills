@@ -303,9 +303,10 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
                         @{TargetRoot=$root; AllowTestOnlyTargetRootOverride=$true}
                     } else { @{ClaudeHome=$root} }
                     $install = Join-Path $source "Install-DevHomeClaude$key.ps1"
+                    $prior = (Get-FileHash -LiteralPath $settings).Hash
                     $result = & $install @params -Confirm:$false
                     $result.Status | Should -BeExactly 'INSTALLED'
-                    $undo.Push(@{folder=$result.Backup; settings=$settings; file=$file; relay=($key -eq 'HandoffRelay')})
+                    $undo.Push(@{folder=$result.Backup; settings=$settings; prior=$prior; file=$file; relay=($key -eq 'HandoffRelay')})
                     (Get-FileHash -LiteralPath $file).Hash | Should -Be (Get-FileHash -LiteralPath "$package/hooks/$($scripts[$key])").Hash
                     (& $install @params -Check).Status | Should -BeExactly 'CURRENT'
                     $stamp = (Get-Item -LiteralPath $settings,$file).LastWriteTimeUtc
@@ -355,6 +356,8 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
                 $step = $undo.Pop()
                 $priorSettings = Join-Path $step.folder 'settings.json'
                 if (Test-Path -LiteralPath $priorSettings) { [IO.File]::Copy($priorSettings, $step.settings, $true) }
+                # Each step undoes its own change, so a rollback can also stop part way.
+                (Get-FileHash -LiteralPath $step.settings).Hash | Should -BeExactly $step.prior
                 $name = [IO.Path]::GetFileName($step.file)
                 if ($step.relay) { $name = "hooks/$name" }
                 if ($before.ContainsKey($step.file)) {

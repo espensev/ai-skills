@@ -65,10 +65,8 @@ foreach ($group in $current) {
     $handlers = @($group['hooks'] | Where-Object { $null -ne $_ })
     $owned = @($handlers | Where-Object {
         if ($_ -isnot [Collections.IDictionary] -or $_.type -cne 'command' -or $_.command -isnot [string]) { return $false }
-        $candidate = $_.command.Replace('\','/')
-        # Keep supporting the old relative launcher. A foreign absolute
-        # path or a command that merely mentions our filename is unrelated.
-        $candidate -in @($command, $mainCommand, 'pwsh -File "old/Invoke-ClaudeSessionIdentity.ps1"')
+        # A command that only shares the script name belongs to someone else.
+        $_.command.Replace('\','/') -in @($command, $mainCommand)
     })
     if ($owned.Count -eq 0) { $kept.Add($group); continue }
     if ($owned.Count -ne $handlers.Count) {

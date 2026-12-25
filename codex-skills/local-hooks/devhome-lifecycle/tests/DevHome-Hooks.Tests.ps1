@@ -2027,76 +2027,37 @@ Next gate
             @(Get-ChildItem -LiteralPath (Split-Path -Parent $draftPath) -Filter '*.orphaned.*') | Should -HaveCount 0
         }
 
-        It 'defers on camelCase <Field> like its snake_case twin' -Tag 'CompatEnvelope' -ForEach @(
+        It 'defers on camelCase <Field> without repeating the check that Grok runs itself' -Tag 'CompatEnvelope' -ForEach @(
             @{ Field = 'backgroundTasks'; Value = @(@{ id = 'task-1'; type = 'shell' }) }
             @{ Field = 'sessionCrons'; Value = @(@{ id = 'cron-1'; schedule = 'every 5 minutes' }) }
         ) {
+            # Grok registers hooks/kill-stale-background.ps1 as its own Stop hook and runs it beside
+            # this one. A relay that calls the same helper sends the model one request twice.
             $projectRoot = Join-Path $script:RememberProjectsRoot 'd--Development-AI-related'
             $null = New-Item -ItemType Directory -Path $projectRoot -Force
-            $payload = @{ hook_event_name = 'Stop'; cwd = 'D:\Development\AI-related'; stopHookActive = $false }
-            $payload[$Field] = $Value
-
-            $result = Invoke-HandoffRelayProcess -RememberProjectsRoot $script:RememberProjectsRoot -Payload $payload -Provider Claude
-
-            $result.Output.Trim() | Should -BeExactly '{}'
-            Test-Path -LiteralPath (Join-Path $projectRoot 'tmp\handoff-relay') | Should -BeFalse
-        }
-
-        It 'limits the Grok decision to an isolated first-pass Stop (<Case>)' -Tag 'CompatEnvelope' -ForEach @(
-            @{ Case='tasks'; Block=$true }
-            @{ Case='crons'; Block=$true }
-            @{ Case='second pass'; Block=$false }
-            @{ Case='shutdown'; Block=$false }
-            @{ Case='Codex'; Block=$false }
-            @{ Case='snake case'; Block=$false }
-            @{ Case='other home'; Block=$false }
-            @{ Case='invalid output'; Block=$false }
-            @{ Case='array'; Block=$false }
-            @{ Case='failure'; Block=$false }
-        ) {
             $previous = $env:GROK_HOME
             try {
-                $state = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-                $projects = Join-Path $state 'remember/projects'
-                $null = [IO.Directory]::CreateDirectory($projects)
-                $env:GROK_HOME = Join-Path $state 'grok'
-                $directory = Join-Path $env:GROK_HOME 'hooks'
-                $null = [IO.Directory]::CreateDirectory($directory)
-                $helper = Join-Path $directory 'kill-stale-background.ps1'
-                $trace = Join-Path $directory 'calls'
-                $provider = 'Claude'
-                $payload = @{hook_event_name='Stop'; reason='end_turn'; stopHookActive=$false; backgroundTasks=@(@{id='one'})}
-                $body = @'
-$event = [Console]::In.ReadToEnd() | ConvertFrom-Json
+                $env:GROK_HOME = Join-Path (Split-Path (Split-Path $script:RememberProjectsRoot)) 'grok'
+                $grokHooks = Join-Path $env:GROK_HOME 'hooks'
+                $null = New-Item -ItemType Directory -Path $grokHooks -Force
+                @'
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls') -Value 'called'
-if ($event.backgroundTasks[0].id -eq 'one' -or $event.sessionCrons[0].id -eq 'two') {
-    '{"decision":"block","reason":"inspect duplicate","unrelated":1}'
-}
-'@
-                switch ($Case) {
-                    'crons' { $payload.backgroundTasks = @(); $payload.sessionCrons = @(@{id='two'}) }
-                    'second pass' { $payload.stopHookActive = $true }
-                    'shutdown' { $payload.reason = 'shutdown' }
-                    'Codex' { $provider = 'Codex' }
-                    'snake case' { $payload.background_tasks = $payload.backgroundTasks; $payload.Remove('backgroundTasks') }
-                    'other home' { $env:GROK_HOME = Join-Path $state 'other' }
-                    'invalid output' { $body += [Environment]::NewLine + '"extra"' }
-                    'array' { $body = $body.Replace('{"decision"', '[{"decision"').Replace('"unrelated":1}', '"unrelated":1}]') }
-                    'failure' { $body += [Environment]::NewLine + 'exit 9' }
+'{"decision":"block","reason":"inspect duplicate"}'
+'@ | Set-Content -LiteralPath (Join-Path $grokHooks 'kill-stale-background.ps1') -Encoding utf8NoBOM
+                $payload = @{
+                    hook_event_name = 'Stop'; cwd = 'D:\Development\AI-related'
+                    stopHookActive = $false; reason = 'end_turn'
                 }
-                [IO.File]::WriteAllText($helper, $body)
-                $result = Invoke-HandoffRelayProcess -RememberProjectsRoot $projects -Payload $payload -Provider $provider
+                $payload[$Field] = $Value
+
+                $result = Invoke-HandoffRelayProcess -RememberProjectsRoot $script:RememberProjectsRoot -Payload $payload -Provider Claude
+
                 $result.ExitCode | Should -Be 0
-                if ($Block) {
-                    $decision = $result.Output | ConvertFrom-Json -AsHashtable
-                    $decision.decision | Should -BeExactly 'block'
-                    $decision.reason | Should -BeExactly 'inspect duplicate'
-                    $decision.Count | Should -Be 2
-                } else { $result.Output.Trim() | Should -BeExactly '{}' }
-                if ($Block -or $Case -in 'failure','invalid output','array') {
-                    @(Get-Content -LiteralPath $trace) | Should -HaveCount 1
-                } else { Test-Path -LiteralPath $trace | Should -BeFalse }
-            } finally { $env:GROK_HOME = $previous }
+                $result.Output.Trim() | Should -BeExactly '{}'
+                Test-Path -LiteralPath (Join-Path $grokHooks 'calls') | Should -BeFalse
+                Test-Path -LiteralPath (Join-Path $projectRoot 'tmp\handoff-relay') | Should -BeFalse
+            }
+            finally { $env:GROK_HOME = $previous }
         }
 
         It 'leaves no attempt behind for an observe-only session-end Stop (<Reason>)' -Tag 'CompatEnvelope' -ForEach @(

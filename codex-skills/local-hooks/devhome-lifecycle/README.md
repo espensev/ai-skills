@@ -88,13 +88,11 @@ observe-only Stop as the session closes (`reason` `shutdown` or
 `channel_closed`). The relay never prepares there; it only settles an attempt
 that is already pending.
 
-On a first Grok `end_turn` with camelCase background work, the Claude
-relay can ask the local `hooks/kill-stale-background.ps1` helper whether
-to flag duplicate or already finished work. It runs in a child process
-only for the physical Grok home beside Remember. A different `GROK_HOME`,
-missing helper, error or malformed answer leaves Stop neutral. Only a
-bounded block reason returns to Grok. Neither hook terminates tasks.
-Check for a separate native registration before enabling this path.
+Grok checks for duplicate or finished background work itself. Its home
+registers `hooks/kill-stale-background.ps1` as a Stop hook, and Grok runs
+that hook beside this relay. The relay stays neutral on background work and
+never calls the helper, so the model gets the request once. Run
+`grok inspect --json` to list the hooks Grok loads. Expect each Stop hook once.
 
 Only interactive sessions relay. After project resolution the hook classifies
 the session and records a neutral `SKIPPED` health result with code

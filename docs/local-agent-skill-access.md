@@ -179,7 +179,7 @@ target independently. Updating the checkout alone leaves installed copies in pla
 | Codex plugin | Registration and cache belong to the selected account. The installer defaults to main. `-CodexLocalPluginAccount account3` selects an existing alternate home. `CODEX_HOME` controls ordinary skill discovery separately. |
 | Codex runtime | Main owns `hooks.json` and the two runtime scripts. Alternate registrations call those same scripts. The startup reconciler refreshes main only. After hook changes, verify main first, then each alternate registration. |
 | Claude | Check the worktree, identity and session handoff registrations against each selected physical home. The Stop relay installer targets main. Two SessionStart handlers may serve different purposes. Check for one invocation per intended purpose. |
-| Grok | Grok can import Claude settings. Verify actual behavior in Grok before claiming coverage. |
+| Grok | Grok imports main's Claude hooks through `~/.claude` and adds its own Stop hook for background work. Run `grok inspect --json` and expect each handler once. Observe a real session before claiming coverage. |
 
 ### Read-only hook checks
 

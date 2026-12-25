@@ -381,10 +381,9 @@ Invoke-Pester -Path @(
 ) -Output Detailed
 ```
 
-The identity tests that install into a fixture home or read the real
-identity run only where the installed verifier returns `VERIFIED` for
-`snd-desk`; they skip in portable CI. So does the worktree test that creates
-and removes a disposable checkout through the installed DevHome release.
+Tests that install into a fixture home, read the real identity or use the
+installed DevHome release run only where the installed verifier returns
+`VERIFIED` for `snd-desk`; they skip in portable CI.
 
 Live Remember capture for Codex is accepted separately against the
 `remember@remember-dev` plugin; these tests do not exercise it.

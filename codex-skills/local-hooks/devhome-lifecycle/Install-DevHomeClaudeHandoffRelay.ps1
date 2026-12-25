@@ -1,3 +1,4 @@
+#Requires -Version 7.5
 [CmdletBinding(SupportsShouldProcess)]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
     'PSReviewUnusedParameter',
@@ -105,8 +106,9 @@ function Read-HookConfiguration {
         return [pscustomobject] ([ordered]@{})
     }
 
+    # The default would reformat any unrelated setting that looks like a date.
     return Get-Content -Raw -LiteralPath $SettingsPath |
-        ConvertFrom-Json -Depth 100 -ErrorAction Stop
+        ConvertFrom-Json -Depth 100 -DateKind String -ErrorAction Stop
 }
 
 function Get-RegistrationDrift {

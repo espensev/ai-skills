@@ -38,9 +38,21 @@ Describe 'Claude native worktree lifecycle' {
             [IO.File]::WriteAllText($adapter, $Body)
             $script:receipt = @{
                 artifact='devhome-shell-runtime'; schemaVersion=1; commit=$commit; releaseRoot=$release
-                files=@(@{path=$relative; sha256=(Get-FileHash -LiteralPath $adapter).Hash})
+                files=@(
+                    @{path=$relative; sha256=(Get-FileHash -LiteralPath $adapter).Hash}
+                    @{path='shell\powershell\bootstrap\Enter-DevHomeRuntime.ps1'; sha256='A'*64}
+                )
             }
-            $receipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifest
+            $script:pointerPath = Join-Path (Split-Path $manifest) 'active-runtime.json'
+            $script:pointer = @{
+                artifact='devhome-shell-active-runtime'; schemaVersion=1; commit=$commit
+                releaseRoot=$release; manifestPath=$manifest; enterRuntimeSha256='A'*64
+            }
+            Save-FixtureRelease
+        }
+        function Save-FixtureRelease {
+            ConvertTo-Json -InputObject $receipt -Depth 6 | Set-Content -LiteralPath $manifest
+            ConvertTo-Json -InputObject $pointer -Depth 6 | Set-Content -LiteralPath $pointerPath
         }
         $script:createBody = @'
 $ErrorActionPreference = 'Stop'
@@ -90,8 +102,9 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
         }
         AfterEach { $env:MACHINE_CODE_ROOT = $previousRoot }
 
-        It 'uses only the installed adapter when both exist, even when it fails' {
+        It 'uses only the installed adapter when both exist, even when it fails (<_>)' -ForEach 'matching pointer', 'no pointer' {
             New-FixtureRelease ($recordCall + 'Write-Output $env:MACHINE_CODE_ROOT; exit 9')
+            if ($_ -eq 'no pointer') { [IO.File]::Delete($pointerPath) }
             $result = Invoke-FixtureHook WorktreeCreate owner ''
             @(Get-Content -LiteralPath $trace) -join ',' | Should -BeExactly 'installed'
             $result.Code | Should -Not -Be 0
@@ -99,28 +112,30 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
         }
 
         It 'refuses <_> without invoking either adapter' -ForEach @(
-            'missing manifest', 'wrong artifact', 'wrong schema', 'bad commit', 'mismatched release',
-            'absent adapter', 'tampered adapter', 'duplicate adapter', 'misdirected pointer', 'pointer array', 'redirected release'
+            'missing manifest', 'wrong artifact', 'wrong schema', 'unpinned release', 'mismatched release',
+            'absent adapter', 'tampered adapter', 'duplicate adapter', 'redirected release',
+            'pointer artifact', 'pointer schemaVersion', 'pointer commit', 'pointer releaseRoot',
+            'pointer manifestPath', 'pointer enterRuntimeSha256', 'pointer array'
         ) {
             $case = $_
             New-FixtureRelease $recordCall
             switch ($case) {
                 'wrong artifact' { $receipt.artifact = 'other' }
                 'wrong schema' { $receipt.schemaVersion = 2 }
-                'bad commit' { $receipt.commit = 'abc' }
+                'unpinned release' {
+                    # Every path agrees, but no commit pins the folder.
+                    $named = Join-Path (Split-Path $receipt.releaseRoot) 'current'
+                    [IO.Directory]::Move($receipt.releaseRoot, $named)
+                    foreach ($record in $receipt, $pointer) { $record.commit = 'current'; $record.releaseRoot = $named }
+                }
                 'mismatched release' { $receipt.releaseRoot = Join-Path $env:MACHINE_CODE_ROOT 'DevHome' }
                 'absent adapter' { [IO.File]::Delete($adapter) }
                 'tampered adapter' { [IO.File]::AppendAllText($adapter, '# drift') }
                 'duplicate adapter' { $receipt.files += $receipt.files[0] }
-                { $_ -in 'misdirected pointer','pointer array' } {
-                    $receipt.files += @{path='shell/powershell/bootstrap/Enter-DevHomeRuntime.ps1'; sha256='A'*64}
-                    $pointer = @{
-                        artifact='devhome-shell-active-runtime'; schemaVersion=1; commit=$receipt.commit
-                        releaseRoot=$receipt.releaseRoot; manifestPath=$manifest; enterRuntimeSha256='A'*64
-                    }
-                    if ($case -eq 'misdirected pointer') { $pointer.manifestPath += '.other' }
-                    else { $pointer = @($pointer) }
-                    ConvertTo-Json -InputObject $pointer | Set-Content -LiteralPath (Join-Path (Split-Path $manifest) 'active-runtime.json')
+                'pointer array' { $script:pointer = @($pointer) }
+                { $_ -like 'pointer *' -and $_ -ne 'pointer array' } {
+                    $field = $case.Split(' ')[1]
+                    $pointer[$field] = $(if ($field -eq 'schemaVersion') { 2 } else { "$($pointer[$field]).other" })
                 }
                 'redirected release' {
                     $other = Join-Path $env:MACHINE_TOOLS_ROOT 'other'
@@ -128,7 +143,7 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
                     $null = New-Item -ItemType $(if ($IsWindows) {'Junction'} else {'SymbolicLink'}) -Path $receipt.releaseRoot -Target $other
                 }
             }
-            $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifest
+            Save-FixtureRelease
             if ($case -eq 'missing manifest') {
                 [IO.File]::Delete($manifest)
                 Test-Path -LiteralPath $manifest | Should -BeFalse
@@ -137,10 +152,16 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
             Test-Path -LiteralPath $trace | Should -BeFalse
         }
 
-        It 'rejects <_> adapter output' -ForEach @('empty','multiple','relative','outside') {
-            $body = @{empty='exit 0'; multiple='"a"; "b"'; relative='"relative"'; outside='$env:MACHINE_CODE_ROOT'}
-            New-FixtureRelease ($recordCall + $body[$_])
-            (Invoke-FixtureHook WorktreeCreate owner '').Code | Should -Not -Be 0
+        It 'rejects <Case> adapter output' -ForEach @(
+            @{Case='empty'; Body='exit 0'; Reason='DevHome worktree creation failed'}
+            @{Case='multiple'; Body='"a"; "b"'; Reason='DevHome worktree creation failed'}
+            @{Case='relative'; Body='"relative"'; Reason='Expected an absolute path'}
+            @{Case='outside'; Body='$env:MACHINE_CODE_ROOT'; Reason='outside its project shelf'}
+        ) {
+            New-FixtureRelease ($recordCall + $Body)
+            $result = Invoke-FixtureHook WorktreeCreate owner ''
+            $result.Code | Should -Not -Be 0
+            ($result.Output -join ' ') | Should -Match $Reason
             Get-Content -LiteralPath $trace | Should -BeExactly installed
         }
     }
@@ -184,6 +205,20 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
         (Test-Path -LiteralPath $lane) | Should -BeFalse
         @(git -C $repo branch --list $branch).Count | Should -Be 0
         (Test-Path -LiteralPath $foreign) | Should -BeTrue
+    }
+
+    It 'creates and removes a checkout through the release installed on the controller' -Skip:(-not $onController) {
+        $env:MACHINE_TOOLS_ROOT = $originalTools
+        $created = Invoke-FixtureHook WorktreeCreate owner ''
+        $created.Code | Should -Be 0 -Because ($created.Output -join ' ')
+        $created.Output.Count | Should -Be 1
+        $installed = [string]$created.Output[0]
+        [IO.Path]::GetDirectoryName($installed) | Should -Be $shelf
+        [IO.Path]::GetFileName($installed) | Should -Match '^claude-probe-\d{8}$'
+        $removed = Invoke-FixtureHook WorktreeRemove owner $installed
+        $removed.Code | Should -Be 0 -Because ($removed.Output -join ' ')
+        Test-Path -LiteralPath $installed | Should -BeFalse
+        @(git -C $repo branch --list "wt/$([IO.Path]::GetFileName($installed))").Count | Should -Be 0
     }
 
     It 'refuses a competing creator and preserves unrelated settings during preview' {
@@ -250,7 +285,12 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
                     $groups.SessionStart += @{hooks=@(@{type='command'; command=$legacy})}
                     $groups.WorktreeCreate += $groups.WorktreeCreate[0]
                 }
-                @{model=$account; hooks=$groups} | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $settings
+                # An installer that parses and rewrites these must return every one unchanged.
+                $unrelated = [ordered]@{
+                    model=$account; permissions=[ordered]@{allow=@('Read'); deny=@()}
+                    env=[ordered]@{EMPTY=''; NOTE="<$([char]0xF8)> & 'q'"}; seen='2000-01-01T00:00:00+05:00'; ratio=1.0; none=$null
+                }
+                ($unrelated + @{hooks=$groups}) | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $settings
                 $before[$settings] = (Get-FileHash -LiteralPath $settings).Hash
                 foreach ($key in $scripts.Keys) {
                     $file = Join-Path $root "hooks/$($scripts[$key])"
@@ -272,8 +312,10 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
                     (& $install @params -Confirm:$false).Status | Should -BeIn 'CURRENT','UNCHANGED'
                     (Get-Item -LiteralPath $settings,$file).LastWriteTimeUtc | Should -Be $stamp
                 }
-                $after = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json -AsHashtable
-                $after.model | Should -BeExactly $account
+                $after = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json -AsHashtable -DateKind String
+                $kept = [ordered]@{}
+                foreach ($key in $after.Keys) { if ($key -cne 'hooks') { $kept[$key] = $after[$key] } }
+                ConvertTo-Json -InputObject $kept -Depth 12 | Should -BeExactly (ConvertTo-Json -InputObject $unrelated -Depth 12)
                 $after.hooks.Stop[0].hooks[0].command | Should -BeExactly 'other'
                 $after.hooks.SessionStart[0].hooks[0].command | Should -BeExactly 'other'
                 $prefix = 'pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
@@ -287,6 +329,7 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
                     $local + $scripts.IdentityHook + '"'
                     $local + $scripts.SessionHandoffHook + '" -Summary'
                 )
+                @($after.hooks.SessionStart[2,3].matcher) | Should -Be @('startup|resume|clear|compact','startup|resume|clear')
                 $stop = @('other')
                 if ($account -in 'main','alt') {
                     $stop += $prefix + $mainHome.Replace('\','/') + '/hooks/Invoke-HandoffRelay.ps1" -Provider Claude'

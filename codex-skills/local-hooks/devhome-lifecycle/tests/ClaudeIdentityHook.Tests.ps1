@@ -146,11 +146,17 @@ Write-Warning 'warning noise'
         $stop = [ordered]@{hooks=@([ordered]@{type='command'; command='stop.ps1'; timeout=5})}
         $stale = [ordered]@{
             matcher = 'startup'
+            hooks = @([ordered]@{type='command'; timeout=99
+                command=(Get-HookCommand (Join-Path $env:MACHINE_CODE_ROOT 'DevHome/state/claude'))})
+        }
+        # The same script name below another folder belongs to someone else.
+        $lookalike = [ordered]@{
+            matcher = 'startup'
             hooks = @([ordered]@{type='command'; command='pwsh -File "old/Invoke-ClaudeSessionIdentity.ps1"'; timeout=99})
         }
         $homePath = New-FixtureHome 'main' (ConvertTo-Json -Depth 10 -InputObject ([ordered]@{
             model = 'fixture-model'
-            hooks = [ordered]@{SessionStart=@($stale, $handoffGroup); Stop=@($stop)}
+            hooks = [ordered]@{SessionStart=@($stale, $handoffGroup, $lookalike); Stop=@($stop)}
         }))
         $installed = & $fixtureInstaller -ClaudeHome $homePath -Confirm:$false
         $installed.Status | Should -Be 'INSTALLED'
@@ -159,11 +165,12 @@ Write-Warning 'warning noise'
         $after = Get-Content -LiteralPath (Join-Path $homePath 'settings.json') -Raw | ConvertFrom-Json -AsHashtable
         $after.model | Should -Be 'fixture-model'
         (ConvertTo-Json -InputObject $after.hooks.Stop -Compress -Depth 10) | Should -Be (ConvertTo-Json -InputObject @($stop) -Compress -Depth 10)
-        @($after.hooks.SessionStart).Count | Should -Be 2
+        @($after.hooks.SessionStart).Count | Should -Be 3
         $after.hooks.SessionStart[0].matcher | Should -Be 'startup|resume|clear|compact'
         $after.hooks.SessionStart[0].hooks[0].command | Should -BeExactly (Get-HookCommand $homePath)
         $after.hooks.SessionStart[0].hooks[0].timeout | Should -Be 10
         (ConvertTo-Json -InputObject $after.hooks.SessionStart[1] -Compress -Depth 10) | Should -Be (ConvertTo-Json -InputObject $handoffGroup -Compress -Depth 10)
+        (ConvertTo-Json -InputObject $after.hooks.SessionStart[2] -Compress -Depth 10) | Should -Be (ConvertTo-Json -InputObject $lookalike -Compress -Depth 10)
         (Get-FileHash (Join-Path $homePath 'hooks/Invoke-ClaudeSessionIdentity.ps1')).Hash | Should -Be (Get-FileHash $hook).Hash
 
         (& $fixtureInstaller -ClaudeHome $homePath -Confirm:$false).Status | Should -Be 'CURRENT'

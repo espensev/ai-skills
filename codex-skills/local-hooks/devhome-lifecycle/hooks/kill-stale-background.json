@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "kill-stale-background.ps1",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

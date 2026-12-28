@@ -192,7 +192,8 @@ if (-not $SkipUnitTests) {
         $ClaudeWorktreeTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeWorktreeHooks.Tests.ps1"
         $ClaudeIdentityTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeIdentityHook.Tests.ps1"
         $ClaudeHandoffTestPath = Join-Path $LifecyclePackageRoot "tests\ClaudeSessionHandoffHook.Tests.ps1"
-        $LifecycleHooksResult = Invoke-Pester -Path @($ClaudeHandoffTestPath, $LifecycleHooksTestPath, $ClaudeWorktreeTestPath, $ClaudeIdentityTestPath) -Output Normal -PassThru
+        $GrokStopHelperTestPath = Join-Path $LifecyclePackageRoot "tests\GrokKillStaleBackground.Tests.ps1"
+        $LifecycleHooksResult = Invoke-Pester -Path @($ClaudeHandoffTestPath, $LifecycleHooksTestPath, $ClaudeWorktreeTestPath, $ClaudeIdentityTestPath, $GrokStopHelperTestPath) -Output Normal -PassThru
         if ($LifecycleHooksResult.FailedCount -ne 0) {
             throw "DevHome lifecycle portable source contracts failed: $($LifecycleHooksResult.FailedCount)"
         }

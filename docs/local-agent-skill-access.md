@@ -63,6 +63,79 @@ package entry. Check links read-only and refresh the physical projection
 directly. Pruning a retired entry can unlink that entry. See the
 [isolated account tests](../scripts/tests/ProviderSkillPilot.Tests.ps1).
 
+## Common base for every account
+
+Every Claude and Codex account on `snd-desk` shares one base of agents and
+plugins (owner decisions `UPD-01` and `DEP-08`, 28 December 2026, in
+`DevHome\state\shell\decisions\2026-12-28-owner-decisions.md` below
+`MACHINE_CODE_ROOT`). This repository records the base. Sev selects what
+enters it.
+
+| Part | Base | Homes |
+|---|---|---|
+| Agents | The [Claude definitions](../claude-skills/agent-definitions/README.md) and the [Codex definitions](../codex-skills/agent-definitions/README.md) generated from them | All four Claude homes and all five Codex homes |
+| Plugins | `whisperstream@whisperstream` | Claude `main`, `alt` and `account3`; all five Codex homes |
+
+Claude `account4` is reserved for Z.AI and takes no plugin from the base.
+
+Whisperstream owns the plugin and both of its marketplaces, below the
+LocalApplicationData known folder: `Whisperstream\claude-plugin` for Claude and
+`Whisperstream\codex-plugin-marketplace` for Codex. Ai-Skills does not ship it.
+
+Check all homes from the repository root in PowerShell 7. The check only reads.
+It reads the Codex settings file because `codex plugin list` waits on every
+configured marketplace.
+
+```powershell
+$state = Join-Path $env:MACHINE_CODE_ROOT 'DevHome\state'
+$plugin = 'whisperstream@whisperstream'
+$savedClaude = $env:CLAUDE_CONFIG_DIR
+$savedCodex = $env:CODEX_HOME
+try {
+    foreach ($name in 'claude', 'claude-accounts\alt', 'claude-accounts\account3', 'claude-accounts\account4') {
+        $env:CLAUDE_CONFIG_DIR = Join-Path $state $name
+        $null = python -B scripts/compare_claude_agents.py 2>&1
+        $agents = $LASTEXITCODE
+        $found = claude plugin list --json | ConvertFrom-Json | Where-Object id -eq $plugin | Select-Object -First 1
+        '{0,-26} agents exit {1}  plugin enabled {2}' -f $name, $agents, [bool]($found -and $found.enabled)
+    }
+    foreach ($name in 'codex', 'codex-accounts\account1', 'codex-accounts\alt', 'codex-accounts\account3', 'codex-accounts\account4') {
+        $env:CODEX_HOME = Join-Path $state $name
+        $null = python -B scripts/build_codex_agents.py --installed 2>&1
+        $agents = $LASTEXITCODE
+        $config = Join-Path $env:CODEX_HOME 'config.toml'
+        $entry = Select-String -LiteralPath $config -SimpleMatch "[plugins.`"$plugin`"]" -Context 0, 2
+        $enabled = [bool]($entry.Context.PostContext -match '^enabled = true')
+        $trusted = @(Select-String -LiteralPath $config -SimpleMatch "[hooks.state.`"${plugin}:").Count
+        '{0,-26} agents exit {1}  plugin enabled {2}  trusted hooks {3}' -f $name, $agents, $enabled, $trusted
+    }
+}
+finally {
+    $env:CLAUDE_CONFIG_DIR = $savedClaude
+    $env:CODEX_HOME = $savedCodex
+}
+```
+
+Expect `agents exit 0` in all nine homes and `plugin enabled True` in every
+home except Claude `account4`.
+
+To bring a home in line, copy the agent definitions as their guides describe.
+Add the plugin with the provider's own command, with `CLAUDE_CONFIG_DIR` or
+`CODEX_HOME` set to that home:
+
+```powershell
+$whisperstream = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Whisperstream'
+claude plugin marketplace add (Join-Path $whisperstream 'claude-plugin') --scope user
+claude plugin install whisperstream@whisperstream --scope user
+
+codex plugin marketplace add (Join-Path $whisperstream 'codex-plugin-marketplace')
+codex plugin add whisperstream@whisperstream
+```
+
+Codex does not trust a plugin's hooks on install. Sev reviews them in `/hooks`
+in each account, and they stay off until then. Claude has no separate hook
+trust: an enabled plugin's hooks run.
+
 ## Commands
 
 ### Automatic selection

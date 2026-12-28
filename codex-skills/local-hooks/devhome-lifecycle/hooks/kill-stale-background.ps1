@@ -22,56 +22,7 @@ function Get-Normalized([string]$Text) {
 
 function Get-NormalizedShellCommand([string]$Command) {
     if ([string]::IsNullOrWhiteSpace($Command)) { return '' }
-    $trimmed = $Command.Trim()
-    $sb = New-Object System.Text.StringBuilder $trimmed.Length
-    $inSingle = $false
-    $inDouble = $false
-    $pendingSpace = $false
-    $inFirstToken = $true
-    for ($i = 0; $i -lt $trimmed.Length; $i++) {
-        $ch = $trimmed[$i]
-        if ($inSingle) {
-            [void]$sb.Append($ch)
-            if ($ch -eq "'") {
-                if (($i + 1 -lt $trimmed.Length) -and ($trimmed[$i + 1] -eq "'")) {
-                    [void]$sb.Append("'")
-                    $i++
-                } else {
-                    $inSingle = $false
-                }
-            }
-        } elseif ($inDouble) {
-            [void]$sb.Append($ch)
-            if (($ch -eq '`' -or $ch -eq '\') -and ($i + 1 -lt $trimmed.Length)) {
-                [void]$sb.Append($trimmed[$i + 1])
-                $i++
-            } elseif ($ch -eq '"') {
-                $inDouble = $false
-            }
-        } else {
-            if ([char]::IsWhiteSpace($ch)) {
-                $pendingSpace = $true
-                if ($sb.Length -gt 0) { $inFirstToken = $false }
-            } else {
-                if ($pendingSpace -and $sb.Length -gt 0) {
-                    [void]$sb.Append(' ')
-                }
-                $pendingSpace = $false
-                if ($ch -eq "'") {
-                    $inSingle = $true
-                    [void]$sb.Append($ch)
-                } elseif ($ch -eq '"') {
-                    $inDouble = $true
-                    [void]$sb.Append($ch)
-                } elseif ($inFirstToken) {
-                    [void]$sb.Append([char]::ToLowerInvariant($ch))
-                } else {
-                    [void]$sb.Append($ch)
-                }
-            }
-        }
-    }
-    return $sb.ToString()
+    return ($Command -replace "\r\n?", "`n").Trim()
 }
 
 function Test-DevServer([string]$Command) {
@@ -100,30 +51,87 @@ function Test-TerminalStatus([string]$Status) {
     return $Status.ToLowerInvariant() -match '^(completed|complete|exited|killed|stopped|success|succeeded|failed|cancelled|canceled)$'
 }
 
-function Test-CalledDone([string]$Message, [string]$Id) {
+function Test-CalledDone([string]$Message, [string]$Id, [string[]]$OtherIds = @()) {
     if ([string]::IsNullOrWhiteSpace($Message) -or [string]::IsNullOrWhiteSpace($Id)) { return $false }
-    $start = 0
-    while (($index = $Message.IndexOf($Id, $start, [StringComparison]::Ordinal)) -ge 0) {
-        $from = [Math]::Max(0, $index - 80)
-        $to = [Math]::Min($Message.Length, $index + $Id.Length + 80)
-        $window = $Message.Substring($from, $to - $from)
-        $keep = $window -match '(?i)\b(leave|keep|still running|still active|in progress|unfinished|incomplete|do not kill|don[''\u2019]t kill|do not stop|don[''\u2019]t stop)\b'
-        if (-not $keep) {
-            $doneMatches = [regex]::Matches($window, '(?i)\b(done|finished|completed|cancelled|canceled|replaced|stale|stopped)\b')
-            foreach ($doneMatch in $doneMatches) {
-                $prefixStart = [Math]::Max(0, $doneMatch.Index - 40)
-                $prefix = $window.Substring($prefixStart, $doneMatch.Index - $prefixStart)
-                $clauseBreak = $prefix.LastIndexOfAny([char[]]@('.', '!', '?', ';', ',', "`r", "`n"))
-                if ($clauseBreak -ge 0) {
-                    $prefix = $prefix.Substring($clauseBreak + 1)
+    $idPattern = '(?<![A-Za-z0-9_-])' + [regex]::Escape($Id) + '(?![A-Za-z0-9_-])'
+    $idMatches = [regex]::Matches($Message, $idPattern)
+    $sentenceBreaks = [char[]]@('.', '!', '?', "`r", "`n")
+    $negationPattern = '(?i)\b(not|no|never|neither|nor|[a-z]+n[''\u2019]t|without|until|before|once|when|after|if|whether|yet\s+to\s+be|far\s+from)\b'
+
+    foreach ($idMatch in $idMatches) {
+        $idStart = $idMatch.Index
+        $idEnd = $idStart + $idMatch.Length
+
+        $minFrom = [Math]::Max(0, $idStart - 100)
+        $maxTo = [Math]::Min($Message.Length, $idEnd + 100)
+
+        $sentStart = $minFrom
+        if ($idStart -gt $minFrom) {
+            $prevBreak = $Message.LastIndexOfAny($sentenceBreaks, $idStart - 1, $idStart - $minFrom)
+            if ($prevBreak -ge 0) { $sentStart = $prevBreak + 1 }
+        }
+        $sentEnd = $maxTo
+        if ($idEnd -lt $maxTo) {
+            $nextBreak = $Message.IndexOfAny($sentenceBreaks, $idEnd, $maxTo - $idEnd)
+            if ($nextBreak -ge 0) { $sentEnd = $nextBreak }
+        }
+
+        $sentence = $Message.Substring($sentStart, $sentEnd - $sentStart)
+        $keep = $sentence -match '(?i)\b(leave|keep|still running|still active|in progress|unfinished|incomplete|do not kill|don[''\u2019]t kill|do not stop|don[''\u2019]t stop)\b'
+        if ($keep) { continue }
+
+        $clauseStart = $sentStart
+        if ($idStart -gt $sentStart) {
+            $prevSemi = $Message.LastIndexOf(';', $idStart - 1, $idStart - $sentStart)
+            if ($prevSemi -ge 0) { $clauseStart = $prevSemi + 1 }
+        }
+        $clauseEnd = $sentEnd
+        if ($idEnd -lt $sentEnd) {
+            $nextSemi = $Message.IndexOf(';', $idEnd, $sentEnd - $idEnd)
+            if ($nextSemi -ge 0) { $clauseEnd = $nextSemi }
+        }
+
+        $clause = $Message.Substring($clauseStart, $clauseEnd - $clauseStart)
+        $relIndex = $idStart - $clauseStart
+        $relEnd = $relIndex + $idMatch.Length
+
+        $doneMatches = [regex]::Matches($clause, '(?i)\b(done|finished|completed|cancelled|canceled|replaced|stale|stopped)\b')
+        foreach ($doneMatch in $doneMatches) {
+            $prefixStart = [Math]::Max(0, $doneMatch.Index - 40)
+            $prefix = $clause.Substring($prefixStart, $doneMatch.Index - $prefixStart)
+            $commaBreak = $prefix.LastIndexOf(',')
+            if ($commaBreak -ge 0) { $prefix = $prefix.Substring($commaBreak + 1) }
+            if ($prefix -match $negationPattern) { continue }
+
+            if ($doneMatch.Index -ge $relEnd) {
+                $between = $clause.Substring($relEnd, $doneMatch.Index - $relEnd)
+                if ($between.Length -gt 60) { continue }
+                if ($between -match '(?i)(,|;|\b(?:but|while|whereas|although|though)\b)') { continue }
+
+                $mentionsOther = $false
+                foreach ($otherId in $OtherIds) {
+                    if ([string]::IsNullOrWhiteSpace($otherId)) { continue }
+                    if ($between -match ('(?<![A-Za-z0-9_-])' + [regex]::Escape($otherId) + '(?![A-Za-z0-9_-])')) {
+                        $mentionsOther = $true
+                        break
+                    }
                 }
-                if ($prefix -notmatch '(?i)\b(not|no|never|neither|nor|[a-z]+n[''\u2019]t|without|until|before|once|when|after|if|whether|yet\s+to\s+be|far\s+from)\b') {
+                if ($mentionsOther -and ($between -notmatch '(?i)^\s*(?:,\s*[`\x27"]?[A-Za-z0-9_-]+[`\x27"]?)*\s*(?:,?\s*(?:and|&)\s+[`\x27"]?[A-Za-z0-9_-]+[`\x27"]?)+\s+(?:are|were|have|both|all)\b')) {
+                    continue
+                }
+                return $true
+            } else {
+                $doneEnd = $doneMatch.Index + $doneMatch.Length
+                if ($doneEnd -gt $relIndex) { continue }
+                $between = $clause.Substring($doneEnd, $relIndex - $doneEnd)
+                if ($between.Length -gt 60) { continue }
+                $beforeDone = $clause.Substring(0, $doneMatch.Index)
+                if ($beforeDone -match '(?i)\b(is|was|has|had|are|were|have)\s+$') { continue }
+                if ($between -match '(?i)^\s*(?:these\s+)?(?:tasks?|jobs?|loops?|crons?|commands?|processes|workers?|subagents?|ids?)?\s*(?::|-)?\s*(?:[`\x27"]?[A-Za-z0-9_-]+[`\x27"]?\s*(?:,\s*|\s+and\s+))*[`\x27"]?$') {
                     return $true
                 }
             }
         }
-        $start = $index + $Id.Length
-        if ($start -ge $Message.Length) { break }
     }
     return $false
 }
@@ -228,6 +236,16 @@ function Get-KillStaleBackgroundDecision {
         $sentences.Add("Loop copies still scheduled: $($ids -join ', '). Keep one. Call scheduler_delete on the extras.") | Out-Null
     }
 
+    $allIds = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    foreach ($task in $tasks) {
+        $tid = [string](Get-PropertyValue $task @('id'))
+        if (-not [string]::IsNullOrWhiteSpace($tid)) { [void]$allIds.Add($tid) }
+    }
+    foreach ($cron in $crons) {
+        $cid = [string](Get-PropertyValue $cron @('id'))
+        if (-not [string]::IsNullOrWhiteSpace($cid)) { [void]$allIds.Add($cid) }
+    }
+
     $finishedKill = New-Object System.Collections.Generic.List[string]
     $finishedCron = New-Object System.Collections.Generic.List[string]
     foreach ($task in $tasks) {
@@ -237,14 +255,16 @@ function Get-KillStaleBackgroundDecision {
         $type = [string](Get-PropertyValue $task @('type'))
         $command = [string](Get-PropertyValue $task @('command'))
         if (($type -eq 'shell') -and (Test-DevServer $command)) { continue }
-        if (-not (Test-CalledDone $message $id)) { continue }
+        $otherIds = @($allIds | Where-Object { $_ -cne $id })
+        if (-not (Test-CalledDone $message $id $otherIds)) { continue }
         $finishedKill.Add($id) | Out-Null
     }
     foreach ($cron in $crons) {
         $id = [string](Get-PropertyValue $cron @('id'))
         if (-not $liveIds.ContainsKey($id)) { continue }
         if ($duplicateIds.ContainsKey($id)) { continue }
-        if (-not (Test-CalledDone $message $id)) { continue }
+        $otherIds = @($allIds | Where-Object { $_ -cne $id })
+        if (-not (Test-CalledDone $message $id $otherIds)) { continue }
         $finishedCron.Add($id) | Out-Null
     }
 

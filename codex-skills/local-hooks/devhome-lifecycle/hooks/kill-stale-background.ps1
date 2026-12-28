@@ -1,4 +1,4 @@
-# First-pass Stop gate. Asks the model to stop duplicate background work
+﻿# First-pass Stop gate. Asks the model to stop duplicate background work
 # or work it already called finished. It does not kill processes itself.
 # Dot-source safe: Get-KillStaleBackgroundDecision returns text and does not exit.
 
@@ -18,6 +18,60 @@ function ConvertTo-EventArray($Value) {
 function Get-Normalized([string]$Text) {
     if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
     return ([regex]::Replace($Text.ToLowerInvariant(), '\s+', ' ')).Trim()
+}
+
+function Get-NormalizedShellCommand([string]$Command) {
+    if ([string]::IsNullOrWhiteSpace($Command)) { return '' }
+    $trimmed = $Command.Trim()
+    $sb = New-Object System.Text.StringBuilder $trimmed.Length
+    $inSingle = $false
+    $inDouble = $false
+    $pendingSpace = $false
+    $inFirstToken = $true
+    for ($i = 0; $i -lt $trimmed.Length; $i++) {
+        $ch = $trimmed[$i]
+        if ($inSingle) {
+            [void]$sb.Append($ch)
+            if ($ch -eq "'") {
+                if (($i + 1 -lt $trimmed.Length) -and ($trimmed[$i + 1] -eq "'")) {
+                    [void]$sb.Append("'")
+                    $i++
+                } else {
+                    $inSingle = $false
+                }
+            }
+        } elseif ($inDouble) {
+            [void]$sb.Append($ch)
+            if (($ch -eq '`' -or $ch -eq '\') -and ($i + 1 -lt $trimmed.Length)) {
+                [void]$sb.Append($trimmed[$i + 1])
+                $i++
+            } elseif ($ch -eq '"') {
+                $inDouble = $false
+            }
+        } else {
+            if ([char]::IsWhiteSpace($ch)) {
+                $pendingSpace = $true
+                if ($sb.Length -gt 0) { $inFirstToken = $false }
+            } else {
+                if ($pendingSpace -and $sb.Length -gt 0) {
+                    [void]$sb.Append(' ')
+                }
+                $pendingSpace = $false
+                if ($ch -eq "'") {
+                    $inSingle = $true
+                    [void]$sb.Append($ch)
+                } elseif ($ch -eq '"') {
+                    $inDouble = $true
+                    [void]$sb.Append($ch)
+                } elseif ($inFirstToken) {
+                    [void]$sb.Append([char]::ToLowerInvariant($ch))
+                } else {
+                    [void]$sb.Append($ch)
+                }
+            }
+        }
+    }
+    return $sb.ToString()
 }
 
 function Test-DevServer([string]$Command) {
@@ -53,9 +107,21 @@ function Test-CalledDone([string]$Message, [string]$Id) {
         $from = [Math]::Max(0, $index - 80)
         $to = [Math]::Min($Message.Length, $index + $Id.Length + 80)
         $window = $Message.Substring($from, $to - $from)
-        $done = $window -match '(?i)\b(done|finished|completed|cancelled|canceled|replaced|stale|stopped)\b'
-        $keep = $window -match '(?i)\b(leave|keep|still running|do not kill|don''t kill)\b'
-        if ($done -and -not $keep) { return $true }
+        $keep = $window -match '(?i)\b(leave|keep|still running|still active|in progress|unfinished|incomplete|do not kill|don[''\u2019]t kill|do not stop|don[''\u2019]t stop)\b'
+        if (-not $keep) {
+            $doneMatches = [regex]::Matches($window, '(?i)\b(done|finished|completed|cancelled|canceled|replaced|stale|stopped)\b')
+            foreach ($doneMatch in $doneMatches) {
+                $prefixStart = [Math]::Max(0, $doneMatch.Index - 40)
+                $prefix = $window.Substring($prefixStart, $doneMatch.Index - $prefixStart)
+                $clauseBreak = $prefix.LastIndexOfAny([char[]]@('.', '!', '?', ';', ',', "`r", "`n"))
+                if ($clauseBreak -ge 0) {
+                    $prefix = $prefix.Substring($clauseBreak + 1)
+                }
+                if ($prefix -notmatch '(?i)\b(not|no|never|neither|nor|[a-z]+n[''\u2019]t|without|until|before|once|when|after|if|whether|yet\s+to\s+be|far\s+from)\b') {
+                    return $true
+                }
+            }
+        }
         $start = $index + $Id.Length
         if ($start -ge $Message.Length) { break }
     }
@@ -96,7 +162,7 @@ function Get-KillStaleBackgroundDecision {
     $tasks = ConvertTo-EventArray (Get-PropertyValue $event @('backgroundTasks'))
     $crons = ConvertTo-EventArray (Get-PropertyValue $event @('sessionCrons'))
 
-    $groups = [ordered]@{}
+    $groups = New-Object System.Collections.Specialized.OrderedDictionary ([System.StringComparer]::Ordinal)
     $liveIds = @{}
     foreach ($task in $tasks) {
         $id = [string](Get-PropertyValue $task @('id'))
@@ -107,13 +173,14 @@ function Get-KillStaleBackgroundDecision {
         $label = ''
         if ($type -eq 'shell') {
             $label = [string](Get-PropertyValue $task @('command'))
+            $keyText = Get-NormalizedShellCommand $label
         } else {
             $label = [string](Get-PropertyValue $task @('description'))
+            $keyText = Get-Normalized $label
         }
-        $keyText = Get-Normalized $label
         if ([string]::IsNullOrWhiteSpace($keyText)) { continue }
         $liveIds[$id] = $true
-        $key = $type + '|' + $keyText
+        $key = $type.ToLowerInvariant() + '|' + $keyText
         if (-not $groups.Contains($key)) {
             $groups[$key] = New-Object System.Collections.Generic.List[object]
         }
@@ -130,11 +197,13 @@ function Get-KillStaleBackgroundDecision {
         if ([string]::IsNullOrWhiteSpace($id)) { continue }
         $prompt = Get-Normalized ([string](Get-PropertyValue $cron @('prompt')))
         if ([string]::IsNullOrWhiteSpace($prompt)) { continue }
+        $schedule = Get-Normalized ([string](Get-PropertyValue $cron @('schedule', 'cron', 'cronExpression', 'cron_expression')))
         $liveIds[$id] = $true
-        if (-not $cronGroups.Contains($prompt)) {
-            $cronGroups[$prompt] = New-Object System.Collections.Generic.List[string]
+        $cronKey = $schedule + '|' + $prompt
+        if (-not $cronGroups.Contains($cronKey)) {
+            $cronGroups[$cronKey] = New-Object System.Collections.Generic.List[string]
         }
-        $cronGroups[$prompt].Add($id) | Out-Null
+        $cronGroups[$cronKey].Add($id) | Out-Null
     }
 
     $duplicateIds = @{}
@@ -152,8 +221,8 @@ function Get-KillStaleBackgroundDecision {
         }
     }
 
-    foreach ($prompt in $cronGroups.Keys) {
-        $ids = @($cronGroups[$prompt])
+    foreach ($cronKey in $cronGroups.Keys) {
+        $ids = @($cronGroups[$cronKey])
         if ($ids.Count -lt 2) { continue }
         foreach ($id in $ids) { $duplicateIds[$id] = $true }
         $sentences.Add("Loop copies still scheduled: $($ids -join ', '). Keep one. Call scheduler_delete on the extras.") | Out-Null

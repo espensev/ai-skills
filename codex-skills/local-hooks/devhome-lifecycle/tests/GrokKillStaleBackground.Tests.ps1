@@ -103,14 +103,43 @@ Describe 'Grok Stop helper (kill-stale-background)' {
         $result.reason | Should -Match 'Dev server copies still running: dev-1, dev-2\.'
     }
 
-    It 'blocks duplicate scheduled session crons and finished crons' {
+    It 'preserves argument case and quoted whitespace when comparing shell duplicate keys' {
+        $caseDifferent = @{
+            reason = 'end_turn'
+            backgroundTasks = @(
+                @{ id = 'sh-a'; type = 'shell'; command = 'python worker.py --tenant Alpha'; status = 'running' }
+                @{ id = 'sh-b'; type = 'shell'; command = 'python worker.py --tenant alpha'; status = 'running' }
+            )
+        } | ConvertTo-Json -Depth 6
+        Get-KillStaleBackgroundDecision -RawInput $caseDifferent | Should -Be ''
+
+        $quotedSpaceDifferent = @{
+            reason = 'end_turn'
+            backgroundTasks = @(
+                @{ id = 'sh-c'; type = 'shell'; command = 'python worker.py --msg "a  b"'; status = 'running' }
+                @{ id = 'sh-d'; type = 'shell'; command = 'python worker.py --msg "a b"'; status = 'running' }
+            )
+        } | ConvertTo-Json -Depth 6
+        Get-KillStaleBackgroundDecision -RawInput $quotedSpaceDifferent | Should -Be ''
+    }
+
+    It 'blocks duplicate scheduled session crons with matching schedule and keeps distinct schedules separate' {
+        $distinctSchedules = @{
+            reason = 'end_turn'
+            sessionCrons = @(
+                @{ id = 'cron-am'; schedule = '0 9 * * *'; prompt = 'Check build status' }
+                @{ id = 'cron-pm'; schedule = '0 17 * * *'; prompt = 'Check build status' }
+            )
+        } | ConvertTo-Json -Depth 6
+        Get-KillStaleBackgroundDecision -RawInput $distinctSchedules | Should -Be ''
+
         $payload = @{
             reason = 'end_turn'
             lastAssistantMessage = 'Loop cron-3 is cancelled now.'
             sessionCrons = @(
-                @{ id = 'cron-1'; prompt = 'Check build status' }
-                @{ id = 'cron-2'; prompt = 'check   build   status' }
-                @{ id = 'cron-3'; prompt = 'Poll deployment once' }
+                @{ id = 'cron-1'; schedule = 'every 5 minutes'; prompt = 'Check build status' }
+                @{ id = 'cron-2'; schedule = 'EVERY  5  MINUTES'; prompt = 'check   build   status' }
+                @{ id = 'cron-3'; schedule = 'every 10 minutes'; prompt = 'Poll deployment once' }
             )
         } | ConvertTo-Json -Depth 6
 
@@ -120,7 +149,7 @@ Describe 'Grok Stop helper (kill-stale-background)' {
         $result.reason | Should -Match 'The turn already called these loops finished: cron-3\. Call scheduler_delete on them\.'
     }
 
-    It 'blocks tasks declared finished unless the nearby text says to keep them' {
+    It 'blocks tasks declared finished unless negated, conditional, or kept running' {
         $donePayload = @{
             reason = 'end_turn'
             lastAssistantMessage = 'Background build job-7 is completed and no longer needed.'
@@ -132,14 +161,21 @@ Describe 'Grok Stop helper (kill-stale-background)' {
         $result.decision | Should -Be 'block'
         $result.reason | Should -Match 'The turn already called these ids finished: job-7\.'
 
-        $keepPayload = @{
-            reason = 'end_turn'
-            lastAssistantMessage = 'Build job-8 finished compiling; keep it still running for log tailing.'
-            backgroundTasks = @(
-                @{ id = 'job-8'; type = 'shell'; command = 'tail -f app.log'; status = 'running' }
-            )
-        } | ConvertTo-Json -Depth 6
-        Get-KillStaleBackgroundDecision -RawInput $keepPayload | Should -Be ''
+        foreach ($msg in @(
+            'job-7 has not finished yet.',
+            "job-7 isn't done.",
+            'Wait until job-7 is completed.',
+            'Build job-7 finished compiling; keep it still running for log tailing.'
+        )) {
+            $nonFinishedPayload = @{
+                reason = 'end_turn'
+                lastAssistantMessage = $msg
+                backgroundTasks = @(
+                    @{ id = 'job-7'; type = 'shell'; command = 'dotnet build'; status = 'running' }
+                )
+            } | ConvertTo-Json -Depth 6
+            Get-KillStaleBackgroundDecision -RawInput $nonFinishedPayload | Should -Be '' -Because "message '$msg' does not declare job-7 finished"
+        }
     }
 
     It 'fails open with exit code 0 on malformed JSON and passes through clean turns in a subprocess' {

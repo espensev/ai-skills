@@ -109,6 +109,9 @@ foreach ($name in 'kill-stale-background.ps1', 'kill-stale-background.json') {
 }
 ```
 
+When `Match` is `False`, `%GROK_HOME%\hooks\` still holds an older projection
+until the operator refreshes it.
+
 Only interactive sessions relay. After project resolution the hook classifies
 the session and records a neutral `SKIPPED` health result with code
 `non-interactive-sdk` (Claude: `CLAUDE_CODE_ENTRYPOINT` starts with `sdk`, or

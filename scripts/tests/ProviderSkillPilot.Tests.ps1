@@ -30,16 +30,25 @@ Describe 'Installed DevHome budget scanners with isolated homes' -Skip:(-not $in
         $release = Join-Path $env:MACHINE_TOOLS_ROOT "SevLocal/Apps/DevHome/runtime/$($manifest.commit)"
         $manifest.releaseRoot | Should -Be $release
         $tools = @{}
+        $unifiedRecord = @($manifest.nativeTools | Where-Object name -eq 'devhome-tool')
         foreach ($name in 'codex-skill-budget', 'claude-config-budget') {
             $record = @($manifest.nativeTools | Where-Object name -eq $name)
-            $record | Should -HaveCount 1
-            $exe = Join-Path $release "shell/native/bin/$name.exe"
-            (Get-FileHash -LiteralPath $exe).Hash | Should -Be $record[0].sha256
-            $tools[$name] = $exe
+            if ($record.Count -eq 1) {
+                $exe = Join-Path $release "shell/native/bin/$name.exe"
+                (Get-FileHash -LiteralPath $exe).Hash | Should -Be $record[0].sha256
+                $tools[$name] = @{ Exe = $exe; Prefix = @() }
+            }
+            else {
+                $unifiedRecord | Should -HaveCount 1
+                $exe = Join-Path $release ([string]$unifiedRecord[0].path)
+                (Get-FileHash -LiteralPath $exe).Hash | Should -Be $unifiedRecord[0].sha256
+                $tools[$name] = @{ Exe = $exe; Prefix = @($name) }
+            }
         }
 
         function Get-PilotBudget ($Name, $Arguments) {
-            $result = & $tools[$Name] @Arguments --edition Core --show-active --show-disabled --show-duplicates
+            $tool = $tools[$Name]
+            $result = & $tool.Exe @($tool.Prefix) @Arguments --edition Core --show-active --show-disabled --show-duplicates
             $LASTEXITCODE | Should -Be 0
             $result | ConvertFrom-Json
         }

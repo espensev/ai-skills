@@ -83,8 +83,12 @@ LocalApplicationData known folder: `Whisperstream\claude-plugin` for Claude and
 `Whisperstream\codex-plugin-marketplace` for Codex. Ai-Skills does not ship it.
 
 Check all homes from the repository root in PowerShell 7. The check only reads.
-It reads the Codex settings file because `codex plugin list` waits on every
-configured marketplace.
+It reads the Codex settings file because an unfiltered `codex plugin list`
+(even with `--json`) fetches and parses the ~344 MiB `openai-curated-remote`
+catalog into `%CODEX_HOME%\cache\remote_plugin_catalog` on a cold cache, which
+can exceed 60 seconds; to query Codex directly without waiting on remote
+marketplaces, filter by marketplace (`codex plugin list -m whisperstream --json`,
+~65 ms).
 
 ```powershell
 $state = Join-Path $env:MACHINE_CODE_ROOT 'DevHome\state'

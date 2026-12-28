@@ -88,11 +88,26 @@ observe-only Stop as the session closes (`reason` `shutdown` or
 `channel_closed`). The relay never prepares there; it only settles an attempt
 that is already pending.
 
-Grok checks for duplicate or finished background work itself. Its home
-registers `hooks/kill-stale-background.ps1` as a Stop hook, and Grok runs
-that hook beside this relay. The relay stays neutral on background work and
-never calls the helper, so the model gets the request once. Run
-`grok inspect --json` to list the hooks Grok loads. Expect each Stop hook once.
+Grok checks for duplicate or finished background work itself. Its tracked
+source authority is `hooks/kill-stale-background.ps1` and
+`hooks/kill-stale-background.json` here; `%GROK_HOME%\hooks\` carries the live
+projection, and Grok runs that Stop hook beside this relay. The relay stays
+neutral on background work and never calls the helper, so the model gets the
+request once. Run `grok inspect --json` to list the hooks Grok loads (expect
+each Stop hook once), and compare SHA-256 hashes read-only before refreshing
+`%GROK_HOME%\hooks\`:
+
+```powershell
+foreach ($name in 'kill-stale-background.ps1', 'kill-stale-background.json') {
+    $src = Join-Path '.\codex-skills\local-hooks\devhome-lifecycle\hooks' $name
+    $live = Join-Path $env:GROK_HOME "hooks\$name"
+    [pscustomobject]@{
+        File  = $name
+        Match = (Test-Path -LiteralPath $live -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ceq (Get-FileHash -LiteralPath $live -Algorithm SHA256).Hash)
+    }
+}
+```
 
 Only interactive sessions relay. After project resolution the hook classifies
 the session and records a neutral `SKIPPED` health result with code
@@ -377,7 +392,8 @@ Invoke-Pester -Path @(
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\DevHome-PluginSync.Tests.ps1',
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeWorktreeHooks.Tests.ps1',
     '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeIdentityHook.Tests.ps1',
-    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeSessionHandoffHook.Tests.ps1'
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\ClaudeSessionHandoffHook.Tests.ps1',
+    '.\codex-skills\local-hooks\devhome-lifecycle\tests\GrokKillStaleBackground.Tests.ps1'
 ) -Output Detailed
 ```
 

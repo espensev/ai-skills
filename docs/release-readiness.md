@@ -15,6 +15,8 @@ the same way, so release readiness is tracked explicitly.
 | Package | Status | Notes |
 |---|---|---|
 | `project-workers` for [Codex](../codex-skills/skills/project-workers/README.md) and [Claude Code](../claude-skills/skills/project-workers/README.md) | Source-only skills | Select explicitly for one project. Agent registration stays separate. |
+| [`refine-documents`](../codex-skills/skills/refine-documents/SKILL.md) | Source-only Codex skill | Tightens one page while keeping its links, evidence and limits. Select it explicitly. |
+| [`refine-doc-tree`](../codex-skills/skills/refine-doc-tree/SKILL.md) for Codex, Claude Code and Grok | Source-only skill | Improves a folder of documents one bounded pass at a time. Select it explicitly. |
 | `telemetry-live-ops` | Source-only machine-local skill | Kept under provider skill trees for this workstation's live `ollama-telemetry` deployment; intentionally excluded from install manifests and ready exports. |
 | `devhome-lifecycle` | Source-only local Codex plugin | Offered through the `ai-skills` repository marketplace; excluded from portable manifests and verified with source/runtime plus source/cache contracts. |
 | [Grok skills and crew](../README.md#grok-skills) | Direct install | Review the selected skills, support files and crew separately from the two portable packages. |

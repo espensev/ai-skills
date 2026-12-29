@@ -69,8 +69,10 @@ shell you have: `rg --files` for the pages, `git log -1 --format=%cs` for the
 last commit, and a link search for the broken targets.
 
 Then read the index pages (README, index, Home) to learn the structure the
-tree intends. A survey request stops here and reports the queue and the
-trend.
+tree intends. When the root is a folder inside a larger tree, `inbound` counts
+only links from pages inside the root, so also read the pages outside it that
+link in, such as the repository README. A survey request stops here and
+reports the queue and the trend.
 
 ### 3. Choose the batch
 
@@ -81,8 +83,10 @@ looks nearly done.
    was renamed, and index rows missing for pages the index clearly lists by
    kind.
 2. Pages changed since their last pass. Check the changed lines first.
-3. Pages never refined, the most read first: linked from the index or from
-   many pages, or carrying an open marker.
+3. Pages never refined: living guides and references first, the most read
+   among them (linked from the index or from many pages, or carrying an open
+   marker). Dated records such as reviews, finished plans and evaluations come
+   last. They are closed history; a pass only confirms their links and facts.
 4. Proposals the owner answered. Leave the rest; remind once.
 5. Pages whose last pass is oldest.
 
@@ -153,7 +157,10 @@ alone), `skipped` (protected or out of scope), `keep` (the owner said leave
 it).
 
 The ledger stays out of Git unless the owner wants it versioned. In a Git
-repository add `.refine-doc-tree/` to `.git/info/exclude`.
+repository add `.refine-doc-tree/` to `.git/info/exclude`. When you work in a
+lane worktree that will be removed, keep the ledger in the main checkout of
+the tree instead: pass
+`-Ledger <main-checkout>/<root>/.refine-doc-tree/ledger.tsv` on every call.
 
 ### 7. Report
 
@@ -174,7 +181,7 @@ pass. Otherwise leave the edits uncommitted and say so.
 | Signal | Meaning | Usual fix |
 |---|---|---|
 | `broken` | A target moved, was renamed or never existed | Find it with `rg --files` or `git log --follow`; fix the path, or drop the link with its sentence |
-| `inbound` 0 | No index or page reaches this page | Add the index row, link it from the nearest page, or propose removal |
+| `inbound` 0 | No page inside the root reaches this page | Check the pages outside the root, then add the index row, link it from the nearest page, or propose removal |
 | `changed` | Edited since its last pass | Check the changed lines first |
 | `dirty` | Uncommitted owner changes on top of another state | Skip this pass and list it |
 | `markers` | TODO, TBD, WIP: unfinished or abandoned intent | Settle it from evidence, or label it open with an owner |

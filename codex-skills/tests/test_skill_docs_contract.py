@@ -457,6 +457,31 @@ class TestSkillDocsContract(unittest.TestCase):
         self.assertIn("confirmed | refuted | unverified", text)
         self.assertIn('Accept "no findings" only with', text)
 
+    def test_audit_skill_keeps_every_review_step_open_to_the_fallback(self):
+        # Sev's direction of 29 December 2026: the request authorizes dispatch.
+        # No step may wait for an approval the owner did not offer, and a step
+        # that requires a review must say what to do without a reviewer.
+        skill = SKILLS / "audit-gated-subagents"
+        skill_text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        text = (skill / "references/pass0-and-gates.md").read_text(encoding="utf-8")
+
+        self.assertNotIn("Launch zero agents", skill_text)
+        self.assertNotIn("user approval", skill_text)
+
+        stopping = skill_text.split("## Establish the stopping point")[1].split("## Run the authorized phases")[0]
+        step4 = skill_text.split("4. **Review the plan and specs.**")[1].split("5. **Implement")[0]
+        step6 = skill_text.split("6. **Verify and report.**")[1]
+        for section in (stopping, step4, step6):
+            self.assertIn("no reviewer can run", section)
+        self.assertIn("owner did not ask for one", stopping)
+        self.assertIn("Otherwise review the plan in the controller thread", step4)
+        self.assertIn("the same fallback as step 4", step6)
+
+        gates = text.split("## Independent Review Gates")[1].split("## What To Skip")[0]
+        self.assertIn("no reviewer can run", gates)
+        skip = text.split("## What To Skip")[1].split("Keep:")[0]
+        self.assertIn("fallback", skip)
+
     def test_deep_audit_guards_live_eval_regressions(self):
         skill_text = DEEP_AUDIT_SKILL.read_text(encoding="utf-8")
         self.assertIn("ceil(D / I)", skill_text)

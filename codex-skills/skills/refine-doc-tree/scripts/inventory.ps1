@@ -109,15 +109,31 @@ function Write-Ledger {
 }
 
 # The ledger is tab-separated. A doc line is: doc, path, hash, date, passes, status.
-# Any other line (run, proposal) is carried forward as written.
-$ledgerRows = [ordered]@{}
+# Any other line (run, proposal) is carried forward as written. Rows keep the
+# exact case of their path, because two pages may differ only by case.
+$ledgerRows = New-Object System.Collections.Specialized.OrderedDictionary -ArgumentList ([System.StringComparer]::Ordinal)
 $ledgerOther = New-Object System.Collections.Generic.List[string]
 if (Test-Path -LiteralPath $Ledger -PathType Leaf) {
     foreach ($line in [IO.File]::ReadAllLines($Ledger)) {
         $parts = $line.Split([char]9)
-        if ($parts.Length -ge 6 -and $parts[0] -eq 'doc') { $ledgerRows[$parts[1].ToLowerInvariant()] = $line }
+        if ($parts.Length -ge 6 -and $parts[0] -eq 'doc') { $ledgerRows[$parts[1]] = $line }
         elseif ($line.Trim()) { $ledgerOther.Add($line) }
     }
+}
+
+function Find-LedgerKey {
+    # The row for a path. Exact case wins. A row that differs only by case is
+    # used when exactly one exists, so a lowercase path still finds its row.
+    param([string]$RelativePath)
+    if ($ledgerRows.Contains($RelativePath)) { return $RelativePath }
+    $match = $null
+    foreach ($key in $ledgerRows.Keys) {
+        if ($key.Equals($RelativePath, [StringComparison]::OrdinalIgnoreCase)) {
+            if ($null -ne $match) { return $null }
+            $match = $key
+        }
+    }
+    return $match
 }
 
 if ($Mark -or $Run) {
@@ -129,11 +145,12 @@ if ($Mark -or $Run) {
             if (-not (Test-Path -LiteralPath (Join-Path $rootFull $rel) -PathType Leaf)) {
                 throw "Cannot mark a page that is not a file under the root: $rel"
             }
-            $key = $rel.ToLowerInvariant()
+            $key = Find-LedgerKey $rel
+            if (-not $key) { $key = $rel }
             $passes = 1
             if ($ledgerRows.Contains($key)) { $passes = (Read-LedgerRow $ledgerRows[$key]).passes + 1 }
             $hash = Get-TextHash (Get-NormalizedText (Join-Path $rootFull $rel))
-            $ledgerRows[$key] = "doc" + $tab + $rel + $tab + $hash + $tab + $today + $tab + $passes + $tab + $Mark
+            $ledgerRows[$key] = "doc" + $tab + $key + $tab + $hash + $tab + $today + $tab + $passes + $tab + $Mark
             $marked++
         }
     }
@@ -202,9 +219,13 @@ else {
 
 # Pass 1: read every document once. Code fences and inline code are dropped
 # before scanning, so an example link is never reported as a broken one.
-$docs = @{}
+# Pages are keyed by their exact path. A second, lowercased map serves a link
+# or ledger row written in another case, and only while that case is unique.
+$docs = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+$docsFold = @{}
 $records = New-Object System.Collections.Generic.List[object]
 $byStem = @{}
+$byNoExtExact = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
 $byNoExt = @{}
 $markerPattern = '\b(?:TODO|FIXME|TBD|WIP|XXX)\b|\boutdated\b|\bto be (?:decided|determined|confirmed)\b'
 foreach ($rel in $docPaths) {
@@ -222,17 +243,37 @@ foreach ($rel in $docPaths) {
         LastCommit = ''
     }
     $records.Add($record)
-    $docs[$rel.ToLowerInvariant()] = $record
+    $docs[$rel] = $record
+    $fold = $rel.ToLowerInvariant()
+    if ($docsFold.ContainsKey($fold)) { $docsFold[$fold] = $null } else { $docsFold[$fold] = $record }
     $stem = [IO.Path]::GetFileNameWithoutExtension($rel).ToLowerInvariant()
     if (-not $byStem.ContainsKey($stem)) { $byStem[$stem] = New-Object System.Collections.Generic.List[string] }
     $byStem[$stem].Add($rel)
-    $noExtension = [regex]::Replace($rel.ToLowerInvariant(), '\.[^./]+$', '')
-    $byNoExt[$noExtension] = $rel
+    $noExtension = [regex]::Replace($rel, '\.[^./]+$', '')
+    $byNoExtExact[$noExtension] = $rel
+    $byNoExt[$noExtension.ToLowerInvariant()] = $rel
 }
 
-function Add-Inbound {
-    param([string]$RelLower)
-    if ($docs.ContainsKey($RelLower)) { $docs[$RelLower].Inbound++ }
+function Find-Doc {
+    param([string]$RelativePath)
+    if ($docs.ContainsKey($RelativePath)) { return $docs[$RelativePath] }
+    $fold = $RelativePath.ToLowerInvariant()
+    if ($docsFold.ContainsKey($fold) -and $null -ne $docsFold[$fold]) { return $docsFold[$fold] }
+    return $null
+}
+
+function Add-InboundRel {
+    param([string]$RelativePath)
+    $target = Find-Doc $RelativePath
+    if ($null -ne $target) { $target.Inbound++ }
+}
+
+function Add-InboundFull {
+    # A target outside the root is a valid link and counts for nothing.
+    param([string]$FullPath)
+    if (-not $FullPath.StartsWith($rootFull + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { return }
+    $relative = Get-RelativePath $FullPath
+    if (-not $relative.StartsWith('../')) { Add-InboundRel $relative }
 }
 
 function Resolve-DocLink {
@@ -251,14 +292,14 @@ function Resolve-DocLink {
         if (Test-Path -LiteralPath $full -PathType Container) {
             foreach ($name in 'README.md', 'index.md', 'Home.md') {
                 $entry = Join-Path $full $name
-                if (Test-Path -LiteralPath $entry -PathType Leaf) { Add-Inbound (Get-RelativePath $entry).ToLowerInvariant(); break }
+                if (Test-Path -LiteralPath $entry -PathType Leaf) { Add-InboundFull $entry; break }
             }
         }
-        else { Add-Inbound (Get-RelativePath $full).ToLowerInvariant() }
+        else { Add-InboundFull $full }
         return 'ok'
     }
     if (Test-Path -LiteralPath ($full + '.md') -PathType Leaf) {
-        Add-Inbound (Get-RelativePath ($full + '.md')).ToLowerInvariant()
+        Add-InboundFull ($full + '.md')
         return 'ok'
     }
     return 'broken'
@@ -273,15 +314,16 @@ function Resolve-WikiLink {
     $extension = [IO.Path]::GetExtension($target).ToLowerInvariant()
     if ($extension -and -not $extSet.ContainsKey($extension)) { return 'skip' }
     $target = [regex]::Replace($target, '\.[^./]+$', '')
+    if ($byNoExtExact.ContainsKey($target)) { return $byNoExtExact[$target] }
     if ($byNoExt.ContainsKey($target.ToLowerInvariant())) { return $byNoExt[$target.ToLowerInvariant()] }
-    $stem = [IO.Path]::GetFileName($target).ToLowerInvariant()
-    if (-not $byStem.ContainsKey($stem)) { return $null }
-    $candidates = @($byStem[$stem])
-    if ($candidates.Count -gt 1) {
-        $folder = [IO.Path]::GetDirectoryName($FromPath).Replace('\', '/').ToLowerInvariant()
-        $same = @($candidates | Where-Object { [IO.Path]::GetDirectoryName($_).Replace('\', '/').ToLowerInvariant() -eq $folder })
-        if ($same.Count -gt 0) { return $same[0] }
-    }
+    $stem = [IO.Path]::GetFileName($target)
+    if (-not $byStem.ContainsKey($stem.ToLowerInvariant())) { return $null }
+    $candidates = @($byStem[$stem.ToLowerInvariant()])
+    $exact = @($candidates | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_) -ceq $stem })
+    if ($exact.Count -eq 1) { return $exact[0] }
+    $folder = [IO.Path]::GetDirectoryName($FromPath).Replace('\', '/').ToLowerInvariant()
+    $same = @($candidates | Where-Object { [IO.Path]::GetDirectoryName($_).Replace('\', '/').ToLowerInvariant() -eq $folder })
+    if ($same.Count -gt 0) { return $same[0] }
     return $candidates[0]
 }
 
@@ -302,13 +344,13 @@ foreach ($record in $records) {
     foreach ($match in [regex]::Matches($record.Text, $wikiLink)) {
         $found = Resolve-WikiLink $match.Groups[1].Value $record.Path
         if ($found -eq 'skip') { continue }
-        if ($found) { Add-Inbound ([string]$found).ToLowerInvariant() } else { $record.Broken++ }
+        if ($found) { Add-InboundRel ([string]$found) } else { $record.Broken++ }
     }
 }
 
 # Git adds the last commit date of each page and the owner's uncommitted work.
-$lastCommit = @{}
-$dirty = @{}
+$lastCommit = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+$dirty = [System.Collections.Generic.Dictionary[string, bool]]::new([System.StringComparer]::Ordinal)
 if ($gitTop) {
     $log = & git -C $rootFull -c core.quotePath=false log --no-renames --format=%cs --name-only --relative -- . 2>$null
     $date = ''
@@ -319,18 +361,24 @@ if ($gitTop) {
         $path = $text.Replace('\', '/')
         if (-not $lastCommit.ContainsKey($path)) { $lastCommit[$path] = $date }
     }
+    # Porcelain paths are relative to the repository; pages are relative to the
+    # root. Compare both with forward slashes, whatever the root was typed as.
+    $rootSlash = $rootFull.Replace('\', '/')
     $prefix = ''
-    if ($gitTop.Length -lt $rootFull.Length -and $gitTop.Length -gt 0) {
-        if ($rootFull.Substring(0, $gitTop.Length).Equals($gitTop, [StringComparison]::OrdinalIgnoreCase)) {
-            $prefix = $rootFull.Substring($gitTop.Length).TrimStart('/') + '/'
-        }
+    if ($rootSlash.StartsWith($gitTop + '/', [StringComparison]::OrdinalIgnoreCase)) {
+        $prefix = $rootSlash.Substring($gitTop.Length + 1) + '/'
     }
-    $statusLines = & git -C $rootFull -c core.quotePath=false status --porcelain -- . 2>$null
+    # --untracked-files=all names each new page; otherwise Git may fold a new
+    # folder into one line and its pages would not count as the owner's work.
+    $statusLines = & git -C $rootFull -c core.quotePath=false status --porcelain --untracked-files=all -- . 2>$null
     foreach ($line in $statusLines) {
         $text = [string]$line
         if ($text.Length -le 3 -or $text.Substring(3).Trim().StartsWith('"')) { continue }
         $path = $text.Substring(3).Trim().Replace('\', '/')
-        if ($prefix -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $path = $path.Substring($prefix.Length) }
+        if ($prefix) {
+            if (-not $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $path = $path.Substring($prefix.Length)
+        }
         $dirty[$path] = $true
     }
 }
@@ -347,8 +395,8 @@ $markerTotal = 0
 $unlinked = 0
 $lineCounts = New-Object System.Collections.Generic.List[int]
 foreach ($record in $records) {
-    $key = $record.Path.ToLowerInvariant()
-    $known = $ledgerRows.Contains($key)
+    $key = Find-LedgerKey $record.Path
+    $known = -not [string]::IsNullOrEmpty($key)
     $status = 'never'
     if ($dirty.ContainsKey($record.Path)) { $status = 'dirty' }
     if ($known -and (Read-LedgerRow $ledgerRows[$key]).hash -eq $record.Hash) { $status = (Read-LedgerRow $ledgerRows[$key]).status }
@@ -366,12 +414,12 @@ foreach ($record in $records) {
     $brokenTotal += $record.Broken
     $markerTotal += $record.Markers
     $lineCounts.Add($record.Lines)
-    if ($record.Inbound -eq 0 -and $indexNames -notcontains [IO.Path]::GetFileName($key)) { $unlinked++ }
+    if ($record.Inbound -eq 0 -and $indexNames -notcontains [IO.Path]::GetFileName($record.Path).ToLowerInvariant()) { $unlinked++ }
 }
 $gone = 0
 foreach ($key in $ledgerRows.Keys) {
     $rowPath = $ledgerRows[$key].Split([char]9)[1]
-    if (-not $docs.ContainsKey($key) -and -not (Test-Path -LiteralPath (Join-Path $rootFull $rowPath) -PathType Leaf)) { $gone++ }
+    if ($null -eq (Find-Doc $rowPath) -and -not (Test-Path -LiteralPath (Join-Path $rootFull $rowPath) -PathType Leaf)) { $gone++ }
 }
 $median = 0
 if ($lineCounts.Count -gt 0) {

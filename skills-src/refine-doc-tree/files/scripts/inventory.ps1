@@ -370,7 +370,9 @@ if ($gitTop) {
     }
     # --untracked-files=all names each new page; otherwise Git may fold a new
     # folder into one line and its pages would not count as the owner's work.
-    $statusLines = & git -C $rootFull -c core.quotePath=false status --porcelain --untracked-files=all -- . 2>$null
+    # --no-renames lists a staged rename as a deletion and an addition, so the
+    # new page is seen; otherwise Git prints "old -> new" as one path.
+    $statusLines = & git -C $rootFull -c core.quotePath=false status --porcelain --untracked-files=all --no-renames -- . 2>$null
     foreach ($line in $statusLines) {
         $text = [string]$line
         if ($text.Length -le 3 -or $text.Substring(3).Trim().StartsWith('"')) { continue }

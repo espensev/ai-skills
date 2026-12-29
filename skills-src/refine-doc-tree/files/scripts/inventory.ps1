@@ -57,10 +57,15 @@ function Resolve-FullPath {
     [IO.Path]::GetFullPath($Path)
 }
 
-$rootFull = (Resolve-FullPath $Root).TrimEnd('\', '/')
+$rootFull = Resolve-FullPath $Root
+# A folder root loses its trailing separator; a drive or share root keeps it.
+if (-not $rootFull.Equals([IO.Path]::GetPathRoot($rootFull), [StringComparison]::OrdinalIgnoreCase)) {
+    $rootFull = $rootFull.TrimEnd('\', '/')
+}
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root is not a folder: $rootFull"
 }
+$rootPrefix = if ($rootFull.EndsWith([IO.Path]::DirectorySeparatorChar)) { $rootFull } else { $rootFull + [IO.Path]::DirectorySeparatorChar }
 if (-not $Ledger) { $Ledger = Join-Path (Join-Path $rootFull '.refine-doc-tree') 'ledger.tsv' }
 else { $Ledger = Resolve-FullPath $Ledger }
 if ($Top -eq 0) { $Top = 100000 }
@@ -197,12 +202,13 @@ if (-not $NoGit -and (Get-Command git -ErrorAction SilentlyContinue)) {
 $docPaths = New-Object System.Collections.Generic.List[string]
 if ($gitTop) {
     $patterns = @($extSet.Keys | ForEach-Object { '*' + $_ })
-    $listed = & git -C $rootFull -c core.quotePath=false ls-files --cached --others --exclude-standard -- @patterns 2>$null
-    foreach ($rel in $listed) {
+    # -z separates entries with NUL and prints each path as it is.
+    $rawListed = (& git -C $rootFull ls-files -z --cached --others --exclude-standard -- @patterns 2>$null) -join "`n"
+    foreach ($rel in $rawListed.Split([char]0)) {
         # An index entry whose file was deleted but not staged is not a page.
-        if ($rel -and -not (Test-Ignored ([string]$rel).Replace('\', '/')) -and
+        if ($rel -and -not (Test-Ignored $rel.Replace('\', '/')) -and
             (Test-Path -LiteralPath (Join-Path $rootFull $rel) -PathType Leaf)) {
-            $docPaths.Add(([string]$rel).Replace('\', '/'))
+            $docPaths.Add($rel.Replace('\', '/'))
         }
     }
 }
@@ -229,7 +235,8 @@ $byNoExtExact = [System.Collections.Generic.Dictionary[string, string]]::new([Sy
 $byNoExt = @{}
 $markerPattern = '\b(?:TODO|FIXME|TBD|WIP|XXX)\b|\boutdated\b|\bto be (?:decided|determined|confirmed)\b'
 foreach ($rel in $docPaths) {
-    $text = Get-NormalizedText (Join-Path $rootFull $rel)
+    # A page another process removed since Git listed it is left out, not fatal.
+    try { $text = Get-NormalizedText (Join-Path $rootFull $rel) } catch { continue }
     $fenced = [regex]::Replace($text, '(?ms)^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$', '')
     $plain = [regex]::Replace($fenced, '`[^`\n]*`', '')
     $record = [pscustomobject]@{
@@ -271,7 +278,7 @@ function Add-InboundRel {
 function Add-InboundFull {
     # A target outside the root is a valid link and counts for nothing.
     param([string]$FullPath)
-    if (-not $FullPath.StartsWith($rootFull + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { return }
+    if (-not $FullPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) { return }
     $relative = Get-RelativePath $FullPath
     if (-not $relative.StartsWith('../')) { Add-InboundRel $relative }
 }
@@ -352,11 +359,13 @@ foreach ($record in $records) {
 $lastCommit = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
 $dirty = [System.Collections.Generic.Dictionary[string, bool]]::new([System.StringComparer]::Ordinal)
 if ($gitTop) {
-    $log = & git -C $rootFull -c core.quotePath=false log --no-renames --format=%cs --name-only --relative -- . 2>$null
+    # A tag marks each date line, so a path can never be mistaken for a date.
+    # quotePath=false prints a name that is not ASCII as it is.
+    $log = & git -C $rootFull -c core.quotePath=false log --no-renames --format=%x01%cs --name-only --relative -- . 2>$null
     $date = ''
     foreach ($line in $log) {
         $text = [string]$line
-        if ($text -match '^\d{4}-\d{2}-\d{2}$') { $date = $text; continue }
+        if ($text.StartsWith([char]1)) { $date = $text.Substring(1); continue }
         if ($text -eq '') { continue }
         $path = $text.Replace('\', '/')
         if (-not $lastCommit.ContainsKey($path)) { $lastCommit[$path] = $date }
@@ -372,11 +381,12 @@ if ($gitTop) {
     # folder into one line and its pages would not count as the owner's work.
     # --no-renames lists a staged rename as a deletion and an addition, so the
     # new page is seen; otherwise Git prints "old -> new" as one path.
-    $statusLines = & git -C $rootFull -c core.quotePath=false status --porcelain --untracked-files=all --no-renames -- . 2>$null
-    foreach ($line in $statusLines) {
-        $text = [string]$line
-        if ($text.Length -le 3 -or $text.Substring(3).Trim().StartsWith('"')) { continue }
-        $path = $text.Substring(3).Trim().Replace('\', '/')
+    # -z separates entries with NUL and prints each path as it is, so a page
+    # whose name has a space is not quoted and lost.
+    $rawStatus = (& git -C $rootFull status --porcelain -z --untracked-files=all --no-renames -- . 2>$null) -join "`n"
+    foreach ($entry in $rawStatus.Split([char]0)) {
+        if ($entry.Length -le 3) { continue }
+        $path = $entry.Substring(3).Replace('\', '/')
         if ($prefix) {
             if (-not $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
             $path = $path.Substring($prefix.Length)

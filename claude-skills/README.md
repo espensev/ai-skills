@@ -57,6 +57,11 @@ source as the Codex version. It separates source tests from installed console
 acceptance. Maintain its existing local copy with the explicit opt-in commands
 in [Local Agent Skill Access](../docs/local-agent-skill-access.md#maintain-the-local-devhome-verification-recipe).
 
+`refine-doc-tree` is a source-only skill generated from the same source as the
+Codex and Grok versions. It improves a folder of documents one bounded pass at
+a time and keeps a ledger under that folder. Install it with the same opt-in
+route: `.\scripts\Install-AgentSkills.ps1 -Provider Claude -ClaudeTargets (Join-Path $env:CLAUDE_CONFIG_DIR 'skills') -SkillNames refine-doc-tree -AllowSourceOnly`.
+
 ## Workflow
 
 Run the campaign CLI from a consumer checkout. For example,

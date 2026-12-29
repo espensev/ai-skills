@@ -27,7 +27,7 @@ Installing the skill leaves standing agents and model defaults unchanged.
 
 ## Grok skills
 
-Twelve [Grok skills](grok-skills/skills/) are generated from the shared
+Thirteen [Grok skills](grok-skills/skills/) are generated from the shared
 sources. `expert-team` is authored there directly, and its six crew agents
 live in `grok-skills/agent-definitions/`. The generator leaves both alone.
 Use [`/expert-team openwork <root>`](grok-skills/skills/expert-team/references/openwork.md)

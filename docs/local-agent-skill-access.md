@@ -245,6 +245,10 @@ explicit destination. It adds only declared source-only skills to the allowed
 selection; full installs and portable exports continue to exclude them. Other
 skills, shared runtime files, and provider enablement settings are preserved.
 
+The source-only `refine-doc-tree` skill takes the same two commands with
+`-SkillNames refine-doc-tree`. The shared agents root makes it available to
+every account that reads it, ZCode included.
+
 ## Local Codex plugin choice
 
 The [lifecycle guide](../codex-skills/local-hooks/devhome-lifecycle/README.md)

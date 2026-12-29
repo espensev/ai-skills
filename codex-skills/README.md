@@ -93,6 +93,21 @@ The source-only `$project-workers` skill coordinates a shared change using five 
 See `codex-skills/skills/project-workers/README.md` in the Ai-Skills source checkout.
 Select it explicitly for one project. Agent registration stays separate.
 
+[`$refine-documents`](https://github.com/espensev/ai-skills/blob/main/codex-skills/skills/refine-documents/SKILL.md)
+tightens a guide, plan or decision record while preserving links, evidence and
+limits. Use `$refine-documents docs/setup.md draft only` to preview a rewrite.
+To install this source-only skill, run the following from the Ai-Skills
+checkout. It targets `CODEX_HOME` when set and `$HOME/.codex` otherwise.
+
+```powershell
+$codexHome = if ([string]::IsNullOrWhiteSpace($env:CODEX_HOME)) {
+    Join-Path $HOME '.codex'
+} else {
+    $env:CODEX_HOME
+}
+.\scripts\Install-AgentSkills.ps1 -Provider Codex -CodexTargets (Join-Path $codexHome 'skills') -SkillNames refine-documents -AllowSourceOnly
+```
+
 `telemetry-live-ops` remains an explicit source-only skill; it depends on
 machine-local telemetry deployment details and is not copied by the provider
 package installer.

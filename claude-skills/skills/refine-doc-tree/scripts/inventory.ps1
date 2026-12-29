@@ -1,0 +1,390 @@
+<#
+.SYNOPSIS
+    Inventory a tree of documents for refine-doc-tree and keep its ledger.
+.DESCRIPTION
+    Without -Mark or -Run, list every document under -Root with its ledger
+    state and cheap signals, most urgent first, then one summary line.
+    With -Mark, set the status of the named pages in the ledger.
+    With -Run, append a run line to the ledger.
+    The script reads documents only. It writes nothing but the ledger.
+    Signals are leads, not verdicts: a page is judged by reading it.
+.EXAMPLE
+    pwsh -NoProfile -File inventory.ps1 -Root docs
+.EXAMPLE
+    pwsh -NoProfile -File inventory.ps1 -Root docs -Mark passed -Paths guide/setup.md,guide/cli.md
+.EXAMPLE
+    pwsh -NoProfile -File inventory.ps1 -Root docs -Run "light deep=4 clean=2 broken=9->0"
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Root,
+
+    [string[]]$Extensions = @('.md', '.mdx', '.markdown', '.rst', '.adoc'),
+
+    [string]$Ledger,
+
+    [ValidateSet('passed', 'touched', 'watch', 'skipped', 'keep')]
+    [string]$Mark,
+
+    [string[]]$Paths = @(),
+
+    [string]$Run,
+
+    [ValidateRange(0, 100000)]
+    [int]$Top = 0,
+
+    [ValidateSet('tsv', 'summary')]
+    [string]$Format = 'tsv',
+
+    [switch]$NoGit
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+function Split-List {
+    param([string[]]$Items)
+    @($Items | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Resolve-FullPath {
+    # A relative path is read against the shell's location, not against the
+    # folder the process started in, which .NET would otherwise use.
+    param([string]$Path)
+    if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path -Path $PWD.ProviderPath -ChildPath $Path }
+    [IO.Path]::GetFullPath($Path)
+}
+
+$rootFull = (Resolve-FullPath $Root).TrimEnd('\', '/')
+if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
+    throw "Root is not a folder: $rootFull"
+}
+if (-not $Ledger) { $Ledger = Join-Path (Join-Path $rootFull '.refine-doc-tree') 'ledger.tsv' }
+else { $Ledger = Resolve-FullPath $Ledger }
+if ($Top -eq 0) { $Top = 100000 }
+
+$extSet = @{}
+foreach ($ext in (Split-List $Extensions)) {
+    if (-not $ext.StartsWith('.')) { $ext = '.' + $ext }
+    $extSet[$ext.ToLowerInvariant()] = $true
+}
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$today = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+$tab = [string][char]9
+
+function Get-RelativePath {
+    param([string]$FullPath)
+    $FullPath.Substring($rootFull.Length).TrimStart('\', '/').Replace('\', '/')
+}
+
+function Get-NormalizedText {
+    # One hash for the same content whatever its line endings or byte-order mark.
+    param([string]$Path)
+    [IO.File]::ReadAllText($Path).Replace("`r`n", "`n").Replace("`r", "`n").TrimStart([char]0xFEFF)
+}
+
+function Get-TextHash {
+    param([string]$Text)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hex = [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($Text))).Replace('-', '').ToLowerInvariant()
+    }
+    finally { $sha.Dispose() }
+    $hex.Substring(0, 8)
+}
+
+function Read-LedgerRow {
+    param([string]$Line)
+    $parts = $Line.Split([char]9)
+    @{ hash = $parts[2]; date = $parts[3]; passes = [int]$parts[4]; status = $parts[5] }
+}
+
+function Write-Ledger {
+    param([string[]]$Lines)
+    $folder = Split-Path -Parent $Ledger
+    if (-not (Test-Path -LiteralPath $folder)) { [void](New-Item -ItemType Directory -Path $folder -Force) }
+    [IO.File]::WriteAllText($Ledger, (($Lines -join "`n") + "`n"), $utf8)
+}
+
+# The ledger is tab-separated. A doc line is: doc, path, hash, date, passes, status.
+# Any other line (run, proposal) is carried forward as written.
+$ledgerRows = [ordered]@{}
+$ledgerOther = New-Object System.Collections.Generic.List[string]
+if (Test-Path -LiteralPath $Ledger -PathType Leaf) {
+    foreach ($line in [IO.File]::ReadAllLines($Ledger)) {
+        $parts = $line.Split([char]9)
+        if ($parts.Length -ge 6 -and $parts[0] -eq 'doc') { $ledgerRows[$parts[1].ToLowerInvariant()] = $line }
+        elseif ($line.Trim()) { $ledgerOther.Add($line) }
+    }
+}
+
+if ($Mark -or $Run) {
+    $marked = 0
+    if ($Run) { $ledgerOther.Add("run" + $tab + $today + $tab + $Run) }
+    if ($Mark) {
+        foreach ($item in (Split-List $Paths)) {
+            $rel = [regex]::Replace($item.Replace('\', '/'), '^(?:\.[\\/])+', '')
+            if (-not (Test-Path -LiteralPath (Join-Path $rootFull $rel) -PathType Leaf)) {
+                throw "Cannot mark a page that is not a file under the root: $rel"
+            }
+            $key = $rel.ToLowerInvariant()
+            $passes = 1
+            if ($ledgerRows.Contains($key)) { $passes = (Read-LedgerRow $ledgerRows[$key]).passes + 1 }
+            $hash = Get-TextHash (Get-NormalizedText (Join-Path $rootFull $rel))
+            $ledgerRows[$key] = "doc" + $tab + $rel + $tab + $hash + $tab + $today + $tab + $passes + $tab + $Mark
+            $marked++
+        }
+    }
+    $kept = New-Object System.Collections.Generic.List[string]
+    $pruned = 0
+    foreach ($key in @($ledgerRows.Keys)) {
+        $rowPath = $ledgerRows[$key].Split([char]9)[1]
+        if (Test-Path -LiteralPath (Join-Path $rootFull $rowPath) -PathType Leaf) { $kept.Add($ledgerRows[$key]) }
+        else { $pruned++ }
+    }
+    $sorted = @($kept)
+    [Array]::Sort($sorted, [StringComparer]::Ordinal)
+    Write-Ledger (@($ledgerOther) + $sorted)
+    $runNote = if ($Run) { 'run line added' } else { 'run line unchanged' }
+    Write-Output "ledger: marked $marked page(s) as $Mark; $runNote; pruned $pruned row(s) for pages that are gone; $($sorted.Count) page rows kept"
+    exit 0
+}
+
+# The owner can leave folders or pages out for good by listing their paths,
+# one per line, in .refine-doc-tree/ignore beside the ledger.
+$ignored = @()
+$ignoreFile = Join-Path (Split-Path -Parent $Ledger) 'ignore'
+if (Test-Path -LiteralPath $ignoreFile -PathType Leaf) {
+    $ignored = @([IO.File]::ReadAllLines($ignoreFile) |
+        ForEach-Object { $_.Trim().Replace('\', '/').TrimEnd('/') } |
+        Where-Object { $_ -and -not $_.StartsWith('#') })
+}
+function Test-Ignored {
+    param([string]$RelativePath)
+    foreach ($entry in $ignored) {
+        if ($RelativePath.Equals($entry, [StringComparison]::OrdinalIgnoreCase) -or
+            $RelativePath.StartsWith($entry + '/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+# In a Git repository, Git names the documents and applies its ignore rules.
+# Elsewhere a folder walk with the usual generated and vendored folders left out.
+$gitTop = $null
+if (-not $NoGit -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $toplevel = & git -C $rootFull rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -eq 0 -and $toplevel) { $gitTop = ([string]$toplevel).Replace('\', '/').TrimEnd('/') }
+}
+$docPaths = New-Object System.Collections.Generic.List[string]
+if ($gitTop) {
+    $patterns = @($extSet.Keys | ForEach-Object { '*' + $_ })
+    $listed = & git -C $rootFull -c core.quotePath=false ls-files --cached --others --exclude-standard -- @patterns 2>$null
+    foreach ($rel in $listed) {
+        # An index entry whose file was deleted but not staged is not a page.
+        if ($rel -and -not (Test-Ignored ([string]$rel).Replace('\', '/')) -and
+            (Test-Path -LiteralPath (Join-Path $rootFull $rel) -PathType Leaf)) {
+            $docPaths.Add(([string]$rel).Replace('\', '/'))
+        }
+    }
+}
+else {
+    $skipFolders = @('.git', '.refine-doc-tree', 'node_modules', '.venv', 'venv', '__pycache__', 'vendor', 'dist', 'build', 'target')
+    foreach ($file in (Get-ChildItem -LiteralPath $rootFull -Recurse -File)) {
+        if (-not $extSet.ContainsKey($file.Extension.ToLowerInvariant())) { continue }
+        $rel = Get-RelativePath $file.FullName
+        $skipped = Test-Ignored $rel
+        foreach ($part in $rel.Split('/')) { if ($skipFolders -contains $part) { $skipped = $true; break } }
+        if (-not $skipped) { $docPaths.Add($rel) }
+    }
+}
+
+# Pass 1: read every document once. Code fences and inline code are dropped
+# before scanning, so an example link is never reported as a broken one.
+$docs = @{}
+$records = New-Object System.Collections.Generic.List[object]
+$byStem = @{}
+$byNoExt = @{}
+$markerPattern = '\b(?:TODO|FIXME|TBD|WIP|XXX)\b|\boutdated\b|\bto be (?:decided|determined|confirmed)\b'
+foreach ($rel in $docPaths) {
+    $text = Get-NormalizedText (Join-Path $rootFull $rel)
+    $fenced = [regex]::Replace($text, '(?ms)^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$', '')
+    $plain = [regex]::Replace($fenced, '`[^`\n]*`', '')
+    $record = [pscustomobject]@{
+        Path = $rel
+        Hash = (Get-TextHash $text)
+        Text = $plain
+        Lines = ([regex]::Matches($text, "`n").Count + [int](-not ($text.EndsWith("`n") -or $text.Length -eq 0)))
+        Inbound = 0
+        Broken = 0
+        Markers = [regex]::Matches($plain, $markerPattern).Count
+        LastCommit = ''
+    }
+    $records.Add($record)
+    $docs[$rel.ToLowerInvariant()] = $record
+    $stem = [IO.Path]::GetFileNameWithoutExtension($rel).ToLowerInvariant()
+    if (-not $byStem.ContainsKey($stem)) { $byStem[$stem] = New-Object System.Collections.Generic.List[string] }
+    $byStem[$stem].Add($rel)
+    $noExtension = [regex]::Replace($rel.ToLowerInvariant(), '\.[^./]+$', '')
+    $byNoExt[$noExtension] = $rel
+}
+
+function Add-Inbound {
+    param([string]$RelLower)
+    if ($docs.ContainsKey($RelLower)) { $docs[$RelLower].Inbound++ }
+}
+
+function Resolve-DocLink {
+    # A Markdown link target. Returns skip, ok or broken.
+    param([string]$Target, [string]$FromFolder)
+    $target = $Target.Trim()
+    if ($target -eq '' -or $target.StartsWith('#') -or $target.StartsWith('//')) { return 'skip' }
+    if ($target -match '^[a-zA-Z][a-zA-Z0-9+.\-]*:') { return 'skip' }
+    $cut = $target.IndexOfAny([char[]]'?#')
+    if ($cut -ge 0) { $target = $target.Substring(0, $cut) }
+    if ($target -eq '') { return 'skip' }
+    try { $target = [uri]::UnescapeDataString($target.Replace('\', '/')) } catch { }
+    if ($target.StartsWith('/')) { return 'skip' }
+    try { $full = [IO.Path]::GetFullPath((Join-Path $FromFolder $target)) } catch { return 'skip' }
+    if (Test-Path -LiteralPath $full) {
+        if (Test-Path -LiteralPath $full -PathType Container) {
+            foreach ($name in 'README.md', 'index.md', 'Home.md') {
+                $entry = Join-Path $full $name
+                if (Test-Path -LiteralPath $entry -PathType Leaf) { Add-Inbound (Get-RelativePath $entry).ToLowerInvariant(); break }
+            }
+        }
+        else { Add-Inbound (Get-RelativePath $full).ToLowerInvariant() }
+        return 'ok'
+    }
+    if (Test-Path -LiteralPath ($full + '.md') -PathType Leaf) {
+        Add-Inbound (Get-RelativePath ($full + '.md')).ToLowerInvariant()
+        return 'ok'
+    }
+    return 'broken'
+}
+
+function Resolve-WikiLink {
+    # A [[page]], [[folder/page]] or [[page.md]] target by note name.
+    # Returns the page path, $null when no page has that name, or skip for an
+    # embedded non-document such as an image.
+    param([string]$Target, [string]$FromPath)
+    $target = $Target.Trim().Replace('\', '/')
+    $extension = [IO.Path]::GetExtension($target).ToLowerInvariant()
+    if ($extension -and -not $extSet.ContainsKey($extension)) { return 'skip' }
+    $target = [regex]::Replace($target, '\.[^./]+$', '')
+    if ($byNoExt.ContainsKey($target.ToLowerInvariant())) { return $byNoExt[$target.ToLowerInvariant()] }
+    $stem = [IO.Path]::GetFileName($target).ToLowerInvariant()
+    if (-not $byStem.ContainsKey($stem)) { return $null }
+    $candidates = @($byStem[$stem])
+    if ($candidates.Count -gt 1) {
+        $folder = [IO.Path]::GetDirectoryName($FromPath).Replace('\', '/').ToLowerInvariant()
+        $same = @($candidates | Where-Object { [IO.Path]::GetDirectoryName($_).Replace('\', '/').ToLowerInvariant() -eq $folder })
+        if ($same.Count -gt 0) { return $same[0] }
+    }
+    return $candidates[0]
+}
+
+# Pass 2: links in and out. A page's inbound count is how many pages reach it.
+# An inline target is bare or wrapped in angle brackets when it has spaces.
+$inlineLink = '!?\[[^\]\n]*\]\(\s*(?:<([^<>\n]+)>|([^\)\s>]+))(?:\s+"[^"\n]*")?\s*\)'
+$referenceLink = '(?m)^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*<?([^\s>]+)>?'
+$wikiLink = '\[\[([^\]\|#\n]+)(?:#[^\]\|\n]*)?(?:\|[^\]\n]*)?\]\]'
+foreach ($record in $records) {
+    $folder = Split-Path -Parent (Join-Path $rootFull $record.Path)
+    foreach ($match in [regex]::Matches($record.Text, $inlineLink)) {
+        $target = if ($match.Groups[1].Success) { $match.Groups[1].Value } else { $match.Groups[2].Value }
+        if ((Resolve-DocLink $target $folder) -eq 'broken') { $record.Broken++ }
+    }
+    foreach ($match in [regex]::Matches($record.Text, $referenceLink)) {
+        if ((Resolve-DocLink $match.Groups[1].Value $folder) -eq 'broken') { $record.Broken++ }
+    }
+    foreach ($match in [regex]::Matches($record.Text, $wikiLink)) {
+        $found = Resolve-WikiLink $match.Groups[1].Value $record.Path
+        if ($found -eq 'skip') { continue }
+        if ($found) { Add-Inbound ([string]$found).ToLowerInvariant() } else { $record.Broken++ }
+    }
+}
+
+# Git adds the last commit date of each page and the owner's uncommitted work.
+$lastCommit = @{}
+$dirty = @{}
+if ($gitTop) {
+    $log = & git -C $rootFull -c core.quotePath=false log --no-renames --format=%cs --name-only --relative -- . 2>$null
+    $date = ''
+    foreach ($line in $log) {
+        $text = [string]$line
+        if ($text -match '^\d{4}-\d{2}-\d{2}$') { $date = $text; continue }
+        if ($text -eq '') { continue }
+        $path = $text.Replace('\', '/')
+        if (-not $lastCommit.ContainsKey($path)) { $lastCommit[$path] = $date }
+    }
+    $prefix = ''
+    if ($gitTop.Length -lt $rootFull.Length -and $gitTop.Length -gt 0) {
+        if ($rootFull.Substring(0, $gitTop.Length).Equals($gitTop, [StringComparison]::OrdinalIgnoreCase)) {
+            $prefix = $rootFull.Substring($gitTop.Length).TrimStart('/') + '/'
+        }
+    }
+    $statusLines = & git -C $rootFull -c core.quotePath=false status --porcelain -- . 2>$null
+    foreach ($line in $statusLines) {
+        $text = [string]$line
+        if ($text.Length -le 3 -or $text.Substring(3).Trim().StartsWith('"')) { continue }
+        $path = $text.Substring(3).Trim().Replace('\', '/')
+        if ($prefix -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $path = $path.Substring($prefix.Length) }
+        $dirty[$path] = $true
+    }
+}
+
+# Pass 3: ledger state. A page exactly as a pass left it keeps that pass's
+# status, even while its edits are uncommitted. Uncommitted edits on top of
+# another state are the owner's work in progress and are left alone.
+$weight = @{ changed = 40; never = 30; touched = 30; watch = 20; dirty = 10; passed = 5; keep = 0; skipped = 0 }
+$indexNames = @('readme.md', 'index.md', 'home.md', '_index.md')
+$rows = New-Object System.Collections.Generic.List[object]
+$counts = @{ never = 0; changed = 0; dirty = 0; passed = 0; touched = 0; watch = 0; keep = 0; skipped = 0 }
+$brokenTotal = 0
+$markerTotal = 0
+$unlinked = 0
+$lineCounts = New-Object System.Collections.Generic.List[int]
+foreach ($record in $records) {
+    $key = $record.Path.ToLowerInvariant()
+    $known = $ledgerRows.Contains($key)
+    $status = 'never'
+    if ($dirty.ContainsKey($record.Path)) { $status = 'dirty' }
+    if ($known -and (Read-LedgerRow $ledgerRows[$key]).hash -eq $record.Hash) { $status = (Read-LedgerRow $ledgerRows[$key]).status }
+    elseif ($known -and $status -ne 'dirty') { $status = 'changed' }
+    if (-not $weight.ContainsKey($status)) { $status = 'watch' }
+    $last = ''
+    if ($lastCommit.ContainsKey($record.Path)) { $last = $lastCommit[$record.Path] }
+    $score = $weight[$status] + [Math]::Min($record.Inbound, 20) + [int]($record.Broken -gt 0) * 15 + 5 * [Math]::Min($record.Markers, 3)
+    $rows.Add([pscustomobject]@{
+        Status = $status; Path = $record.Path; Hash = $record.Hash; Lines = $record.Lines
+        Inbound = $record.Inbound; Broken = $record.Broken; Markers = $record.Markers
+        LastCommit = $last; Score = $score
+    })
+    $counts[$status]++
+    $brokenTotal += $record.Broken
+    $markerTotal += $record.Markers
+    $lineCounts.Add($record.Lines)
+    if ($record.Inbound -eq 0 -and $indexNames -notcontains [IO.Path]::GetFileName($key)) { $unlinked++ }
+}
+$gone = 0
+foreach ($key in $ledgerRows.Keys) {
+    $rowPath = $ledgerRows[$key].Split([char]9)[1]
+    if (-not $docs.ContainsKey($key) -and -not (Test-Path -LiteralPath (Join-Path $rootFull $rowPath) -PathType Leaf)) { $gone++ }
+}
+$median = 0
+if ($lineCounts.Count -gt 0) {
+    $sortedLines = @($lineCounts)
+    [Array]::Sort($sortedLines)
+    $median = $sortedLines[[int][Math]::Floor(($sortedLines.Count - 1) / 2)]
+}
+
+$ordered = @($rows | Sort-Object -Property @{ Expression = 'Score'; Descending = $true }, @{ Expression = 'Path'; Descending = $false })
+if ($Format -eq 'tsv') {
+    Write-Output ('#' + (@('status', 'path', 'hash', 'lines', 'inbound', 'broken', 'markers', 'lastcommit') -join $tab))
+    foreach ($row in ($ordered | Select-Object -First $Top)) {
+        Write-Output (@($row.Status, $row.Path, $row.Hash, $row.Lines, $row.Inbound, $row.Broken, $row.Markers, $row.LastCommit) -join $tab)
+    }
+}
+Write-Output ("# docs=$($records.Count) never=$($counts.never) changed=$($counts.changed) dirty=$($counts.dirty) touched=$($counts.touched) passed=$($counts.passed) watch=$($counts.watch) keep=$($counts.keep) skipped=$($counts.skipped) gone=$gone broken_links=$brokenTotal unlinked=$unlinked markers=$markerTotal median_lines=$median")

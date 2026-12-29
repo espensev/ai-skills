@@ -108,6 +108,14 @@ $codexHome = if ([string]::IsNullOrWhiteSpace($env:CODEX_HOME)) {
 .\scripts\Install-AgentSkills.ps1 -Provider Codex -CodexTargets (Join-Path $codexHome 'skills') -SkillNames refine-documents -AllowSourceOnly
 ```
 
+[`$refine-doc-tree`](https://github.com/espensev/ai-skills/blob/main/codex-skills/skills/refine-doc-tree/SKILL.md)
+improves a whole folder of documents one bounded pass at a time and keeps a
+ledger under that folder, so each pass resumes where the last one stopped.
+Use `$refine-doc-tree docs` for a pass or `$refine-doc-tree docs survey` for a
+read-only report. The source-only skill is generated for Claude, Codex and
+Grok and ships `scripts/inventory.ps1`, which needs PowerShell 7. Install it
+the same way as `$refine-documents`, with `-SkillNames refine-doc-tree`.
+
 `telemetry-live-ops` remains an explicit source-only skill; it depends on
 machine-local telemetry deployment details and is not copied by the provider
 package installer.

@@ -111,7 +111,8 @@ All 15 original source files retained their hashes; provider-created
 `.remember` files were reported separately and retained. CLI versions and
 binary hashes remained stable, as did the two targeted entry hashes. The
 entries matched `f3f7d38`: Codex `8f9aaf7d6c6b`, Claude `f7db67cab507`.
-Raw evidence remains locally under `%TEMP%/skill-invocation-oygk3prc`.
+The raw evidence was kept under `%TEMP%/skill-invocation-oygk3prc`; that
+folder no longer exists (checked 2026-12-29).
 After the three parser corrections, all three saved streams were regraded
 with the final parser (`8a4154da2d69`); they still passed. The independent
 review reproduced the original false passes and verified their rejection.

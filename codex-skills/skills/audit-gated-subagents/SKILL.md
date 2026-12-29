@@ -25,7 +25,9 @@ Stop only where the request says so.
 - **Independent review before fixes.** Assign a reviewer who did not
   write the plan. Require a PASS on the plan and specs before
   implementation. A reviewer PASS needs no further owner approval, and it
-  does not lift a hold the owner set.
+  does not lift a hold the owner set. When no reviewer can run and the
+  owner did not ask for one, the controller reviews the plan itself, says
+  so, and continues.
 - **Authorized remediation.** Execute the authorized scope and
   independently verify each implementation. Resume from the last verified
   phase when evidence and scope still match.
@@ -56,7 +58,9 @@ Stop only where the request says so.
    current work before dispatch. Pause any lane with conflicting edits,
    missing ownership or missing validation. Keep operator decisions in the
    controller thread.
-6. **Verify and report.** Have each change reviewed independently.
+6. **Verify and report.** Have each change reviewed independently, with
+   the same fallback as step 4: when no reviewer can run and the owner did
+   not ask for one, the controller reviews each change itself and says so.
    The controller checks diffs, tests, remaining risks and the disposition
    of each finding. Report passed gates, missing proof and deferred work.
 

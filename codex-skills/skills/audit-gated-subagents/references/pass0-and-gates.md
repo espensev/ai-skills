@@ -163,6 +163,10 @@ The controller checks the evidence before advancing.
 
 ## Independent Review Gates
 
+A reviewer who wrote neither the plan nor the change runs these checks.
+When no reviewer can run and the owner did not ask for one, the controller
+runs them on its own work, says so, and continues.
+
 Plan/spec reviewer checks:
 
 - review-only gate respected;
@@ -188,7 +192,7 @@ Skip:
 - ceremony that does not create evidence;
 - broad refactors before structural review;
 - more subagents than the file ownership split supports;
-- implementation before independent plan review;
+- implementation before the plan review, by a reviewer or by the controller's own fallback;
 - reviewer agents that also fix their own findings;
 - chat-only plans when a durable campaign record is required;
 - ad hoc build commands when repo wrappers exist;
@@ -199,7 +203,7 @@ Keep:
 - map first;
 - findings first;
 - explicit lanes;
-- independent reviewers;
+- independent reviewers, with the controller's own review as the stated fallback;
 - main-thread verification;
 - required campaign records in the approved location;
 - safety stops.

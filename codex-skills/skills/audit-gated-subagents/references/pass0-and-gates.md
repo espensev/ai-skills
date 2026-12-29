@@ -127,7 +127,7 @@ need disjoint ownership.
 |---|---|
 | Mapper | Inventory roots, consumers, hotspots, exclusions and dirty paths. Cite the inventory before proposing findings. |
 | Reviewer | Read the named targets. For each issue cite the trigger, consequence and source location. |
-| Builder | After approval, change only owned files and show the focused check and its result. |
+| Builder | Once authorized, change only owned files and show the focused check and its result. |
 | Verifier | Inspect the actual diff, rerun permitted checks independently and judge each agreed criterion. |
 | Skeptic | Try to disprove a material claim against the same source. Cite a guard, counterexample or other decisive evidence. |
 

@@ -180,7 +180,6 @@ single library's API and an OpenAI-specific docs skill for OpenAI products.
 - Source every important externally verifiable claim.
 - State when evidence is weak, mixed, inferred, or stale.
 - Keep the source set tight and relevant.
-- Do not delegate or parallelize research unless the user explicitly asks.
 
 ## Bounded Local Cycle
 

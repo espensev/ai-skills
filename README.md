@@ -147,7 +147,7 @@ opt-in; the release gate runs deterministic tests without provider calls.
 | Skill | Purpose |
 |---|---|
 | **manager** (Codex) | Check a saved campaign snapshot or manage plans, launches, worktrees and integration |
-| **audit-gated-subagents** (Codex) | Define audit scope, independent reviews and approval gates before remediation |
+| **audit-gated-subagents** (Codex) | Define audit scope and independent reviews before remediation. The owner's request is the authorization. |
 | **grand-sweep** (Codex) | Run a ZCode crew audit and report closure, coverage and verdict separately |
 | **handoff** | Verify earlier state and report or resume work as requested |
 | **discover** (Codex) | Answer bounded codebase questions inline, with evidence and constraints |

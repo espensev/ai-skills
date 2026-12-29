@@ -1,29 +1,34 @@
 ---
 name: audit-gated-subagents
-description: "Use when an audit or remediation needs a PASS 0 inventory, independent plan review or approval before dispatch. Do not use for parallel work alone."
+description: "Use when an audit or remediation needs a PASS 0 inventory and an independent plan review before fixes. Do not use for parallel work alone."
 ---
 
 # Audit-Gated Subagents
 
-The controller checks the evidence and enforces the requested gates.
-Workers may recommend a verdict. They cannot approve their own work or
-grant permission to merge, deploy or change live systems. Use `manager`
-for task state, worktrees, dependencies and integration once permitted.
+The controller checks the evidence and enforces the gates the owner asked
+for. The request is the authorization: dispatch reviewers and workers
+without asking again, and add no gate the owner did not ask for. Workers
+may recommend a verdict. They cannot approve their own work or grant
+permission to merge, deploy or change live systems. Use `manager` for task
+state, worktrees, dependencies and integration once the work is authorized.
 
 ## Establish the stopping point
+
+Stop only where the request says so.
 
 - **Read-only or review-only.** Inspect and report the requested scope.
   Return findings inline unless a saved review is authorized. Do not
   implement fixes.
-- **Review before any dispatch.** Prepare the inventory and proposed
-  assignments in the controller thread. Launch zero agents, including
-  reviewers, until that gate clears.
-- **Independent review before fixes.** When dispatch is allowed, assign a
-  reviewer who did not write the plan. Require a PASS on the plan and specs
-  before implementation. A reviewer PASS cannot replace user approval.
-- **Approved remediation.** Execute only the approved scope and independently
-  verify each implementation. Resume from the last verified phase when
-  evidence, scope and approvals still match.
+- **Plan shown before any dispatch, when the owner asks for that.**
+  Prepare the inventory and proposed assignments in the controller thread
+  and show them. Launch nothing until the owner answers.
+- **Independent review before fixes.** Assign a reviewer who did not
+  write the plan. Require a PASS on the plan and specs before
+  implementation. A reviewer PASS needs no further owner approval, and it
+  does not lift a hold the owner set.
+- **Authorized remediation.** Execute the authorized scope and
+  independently verify each implementation. Resume from the last verified
+  phase when evidence and scope still match.
 
 ## Run the authorized phases in order
 
@@ -43,11 +48,13 @@ for task state, worktrees, dependencies and integration once permitted.
    Keep comment-only work and generated-output cleanup narrowly scoped.
 4. **Review the plan and specs.** Check ownership, coverage and safety
    against PASS 0. If a reviewer returns FAIL, correct the packet within
-   scope and repeat the review. If independent review is unavailable,
-   report the missing evidence and leave the gate open.
-5. **Implement approved changes.** Check each assignment against current
-   work before dispatch. Pause any lane with conflicting edits, missing
-   ownership or missing validation. Keep operator decisions in the
+   scope and repeat the review. If the owner asked for an independent
+   review and no reviewer can run, report the missing evidence and leave
+   that gate open. Otherwise review the plan in the controller thread,
+   say so, and continue.
+5. **Implement the authorized changes.** Check each assignment against
+   current work before dispatch. Pause any lane with conflicting edits,
+   missing ownership or missing validation. Keep operator decisions in the
    controller thread.
 6. **Verify and report.** Have each change reviewed independently.
    The controller checks diffs, tests, remaining risks and the disposition

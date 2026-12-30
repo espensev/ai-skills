@@ -28,31 +28,41 @@ profile or bypassing the CDP rules for interactive inspection.
 
 | Port | Instance | Profile |
 |------|----------|---------|
-| 9000 | visible  | isolated `opera-visible` state dir |
-| 9001 | headless | isolated `opera-headless` state dir |
+| Agent status `Port` | headless MCP | private to this Codex account |
+| 9001 | headless | shared isolated `opera-headless` state dir |
+| 9000 | visible  | shared isolated `opera-visible` state dir |
 | returned `Port` | headless by default; visible opt-in | catalog-selected persistent provider profile; not isolated |
 
 All endpoints are loopback-only. Ports 9000 and 9001 use isolated profiles, so
 they do not touch persistent provider sessions. The signed-in persistent
 provider profile must not be described as isolated. Do not infer a provider
 profile from a site, task, URL, or apparent account need.
-More isolated instances on other ports are fine when a task needs a clean
-profile - each `devbrowser -Port` gets its own state dir.
+For a separate test profile, use `devbrowser -Mode Headless -Ensure -Port <n>`
+on an unused port outside 9010–9099. Never guess an account's private port.
 
 ## Launch / status: devbrowser
 
-`devbrowser` is a PowerShell function from the DevHome profile (available in
-any profile-loaded pwsh session; from bash run it via `pwsh -Command`).
+Use the PowerShell function in a profile-loaded `pwsh` session. Never pass
+named switches through a `.cmd` shim. Check that the current process uses the
+registered Codex account home before inspecting its private endpoint.
 
 ```powershell
-devbrowser                                  # status of port 9000 (default)
-devbrowser -Mode Headless -Port 9001        # launch/ensure headless instance
-devbrowser -Mode Visible                    # launch/ensure visible instance
-devbrowser -Mode Open -Port 9000 -Url 'https://example.com/'   # open a tab
+$env:CODEX_HOME
+devbrowser -Mode Status -Agent Codex       # read-only
+devbrowser -Mode Mcp -Agent Codex -WhatIf  # preview without launching
 ```
 
-If an endpoint probe fails, run `devbrowser` first - do not start Opera or
-Chrome yourself.
+For shared fallback or a task that needs the visible session, select one
+of these commands. `-Ensure` launches if stopped and reuses only the verified
+owner in the requested mode. Stop on an identity, ownership or mode conflict.
+
+```powershell
+devbrowser -Mode Headless -Ensure -Port 9001
+devbrowser -Mode Visible -Ensure
+```
+
+To open a tab on the verified visible instance, use
+`devbrowser -Mode Open -Port 9000 -Url 'https://example.com/'`.
 
 ## Explicit signed-in provider lane: providerbrowser
 
@@ -75,6 +85,7 @@ task, URL, or apparent account need.
 
 ```powershell
 $browser = providerbrowser <provider> -Url 'https://example.com/'
+if ($browser.ProfileOwnerVerified -ne $true) { throw 'Unverified provider profile' }
 $port = $browser.Port
 Invoke-RestMethod "http://127.0.0.1:$port/json/version"
 node <skill-dir>/cdp.mjs --port $port tabs
@@ -88,18 +99,8 @@ tabs. Close only disposable tabs the agent opened, and only when safe.
 
 ## Driving the browser
 
-**Option A - chrome-devtools-mcp (rich toolset).** Preferred for
-interactive work: click, fill, snapshots, console, network, performance
-tracing. The MCP server must attach to a DevHome CDP endpoint, for example
-`--browser-url http://127.0.0.1:9000` (use `9001` for the headless instance).
-Do not start it bare: a bare server launches a separate Chrome instance and
-violates this skill's browser-routing and profile-isolation contract. If the
-MCP configuration cannot pass `--browser-url`, use Option B instead.
-
-For the provider lane, direct `cdp.mjs --port $port` with the command-returned
-`Port` is the default. Use chrome-devtools-mcp only when its effective
-`--browser-url` is proven to target exactly the command-returned `Endpoint`.
-Never call `list_pages` before that proof.
+**Option A - chrome-devtools-mcp.** Prefer the verified private launcher
+for interactive work, console, network and performance tracing. Do not start it bare.
 
 ### MCP attachment preflight (required)
 
@@ -107,28 +108,42 @@ Before calling any chrome-devtools-mcp browser tool, verify the **effective MCP
 launch arguments**. Tool availability, an enabled plugin, or a successful MCP
 server startup is not proof that the server is attached to DevHome Opera.
 
-For Codex, inspect `codex mcp get chrome-devtools --json` or `codex mcp list`.
-The effective arguments must contain `--browser-url` targeting the intended
-DevHome endpoint. Read [CODEX-INTEGRATION.md](CODEX-INTEGRATION.md) before
+For Codex, inspect `codex mcp get chrome-devtools --json` and `codex mcp list`.
+Read [CODEX-INTEGRATION.md](CODEX-INTEGRATION.md) before
 changing the Codex MCP or plugin registration.
 
-Do not call `list_pages` or another browser MCP tool to test a bare or
-unverified registration: the first browser operation can launch the wrong
-Chrome/profile. If the argument is absent or cannot be proved, use `cdp.mjs`.
+- **Private.** Verify `pwsh -NoLogo -NoProfile -NonInteractive -Command`
+  loads the installed `$PROFILE.CurrentUserAllHosts` with output suppressed,
+  rejects a missing or changed account home and invokes
+  `DevHome.Profile\Invoke-DevHomeBrowserControl -Mode Mcp -Agent Codex`
+  without account, port or URL overrides. Require agent status `State = Ready`,
+  `LaunchMode = Headless`, `ProfileOwnerVerified = True` and the expected
+  `ProfilePath`, loopback `Endpoint` and `Port`. The launcher passes the exact
+  verified `WebSocketDebuggerUrl` to `--ws-endpoint`. Never construct it.
+  If Opera restarts, reconnect the server and verify the new endpoint.
+- **Shared.** An existing explicit `--browser-url http://127.0.0.1:9000`
+  (use `9001` for the headless instance) must match the verified shared
+  `Endpoint` and requested mode.
+- **Selected provider.** Prefer direct CDP with the returned `Port`. Allow MCP
+  only when its effective `--browser-url` exactly matches the returned `Endpoint`.
+
+Do not call `list_pages` or any browser MCP tool to test a bare or unverified
+registration. If attachment is unclear, use direct CDP on a verified endpoint.
 
 **Option B - direct CDP via `cdp.mjs`.** Zero-dependency Node script
-next to this SKILL.md (Node 22+, no npm install). Works on any port:
+next to this SKILL.md (Node 22+, no npm install). Replace `<skill-dir>` with
+that directory. Pass the verified `$port` on every call. Omitting it selects
+the shared visible instance on 9000.
 
 ```bash
-node <skill-dir>/cdp.mjs                          # status + tab list (port 9000)
-node <skill-dir>/cdp.mjs --port 9001 tabs         # list headless tabs
-node <skill-dir>/cdp.mjs --port $port tabs        # selected provider's returned Port
-node <skill-dir>/cdp.mjs new https://example.com/ # open tab, prints id
-node <skill-dir>/cdp.mjs goto 3 https://foo/      # navigate tab (index or id prefix)
-node <skill-dir>/cdp.mjs eval 3 "document.title"  # run JS, print result
-node <skill-dir>/cdp.mjs text 3                   # page innerText (read a page)
-node <skill-dir>/cdp.mjs screenshot 3 out.png     # capture PNG
-node <skill-dir>/cdp.mjs close 3                  # close tab
+node <skill-dir>/cdp.mjs --port $port status
+node <skill-dir>/cdp.mjs --port $port tabs
+node <skill-dir>/cdp.mjs --port $port new https://example.com/
+node <skill-dir>/cdp.mjs --port $port goto 3 https://foo/
+node <skill-dir>/cdp.mjs --port $port eval 3 "document.title"
+node <skill-dir>/cdp.mjs --port $port text 3
+node <skill-dir>/cdp.mjs --port $port screenshot 3 out.png
+node <skill-dir>/cdp.mjs --port $port close 3
 ```
 
 Tab argument is a `tabs` index or an id prefix. Exit code 1 with a clear
@@ -137,8 +152,8 @@ message on any failure (endpoint down, bad tab, page exception).
 **Option C - raw HTTP for quick checks.**
 
 ```bash
-curl -s http://127.0.0.1:9000/json/version   # is it up, what build
-curl -s http://127.0.0.1:9000/json/list      # all targets, ws URLs
+curl -s "http://127.0.0.1:$port/json/version"
+curl -s "http://127.0.0.1:$port/json/list"
 ```
 
 ## Rules of engagement
@@ -148,8 +163,6 @@ curl -s http://127.0.0.1:9000/json/list      # all targets, ws URLs
   disclose data without explicit instruction for that action.
 - Reuse the running instances; don't kill or restart ones you didn't start.
   The user often has work open in the visible instance.
-- Need isolation (clean cookies, parallel task)? Launch a new port via
-  `devbrowser -Mode Headless -Port <n>`, and close your tabs when done.
 - Headless-first for scraping/testing; use the visible instance when the user
   should see what's happening or has already staged state there.
 - `devbrowser` mutations are identity-gated to this machine (snd-desk); if it

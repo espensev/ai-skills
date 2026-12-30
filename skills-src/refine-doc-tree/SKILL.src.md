@@ -189,8 +189,8 @@ or the filename. Fall back to the page's `lastcommit`.
 | Age | Treatment |
 |---|---|
 | Under 6 months | Keep the detail. Fix only what misleads. |
-| 6 through 18 months | Keep outcomes, decisions in force and open items. Reduce completed steps, trials, measurements and superseded versions to one line each. |
-| Over 18 months | Keep purpose, outcome and lasting effect. Consider merging related records. |
+| 6 months to under 18 | Keep outcomes, decisions in force and open items. Reduce completed steps, trials, measurements and superseded versions to one line each. |
+| 18 months or over | Keep purpose, outcome and lasting effect. Consider merging related records. |
 
 Age never justifies a change to what holds now: procedures, commands, paths,
 flags, values, limits, warnings, holds, exceptions, owners, rulings and open

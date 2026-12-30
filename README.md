@@ -175,13 +175,12 @@ the physical Codex home.
 
 ### DevHome browser control
 
-`browser-control` routes all agent browser automation on this workstation to
-the isolated Opera Developer CDP endpoints managed by `devbrowser`. The rich
-Chrome DevTools MCP path is accepted only when its effective command includes
-the DevHome `--browser-url`; otherwise agents must use the bundled direct-CDP
-helper. Tool visibility alone is not attachment proof. The installed Codex
-skill includes the complete preflight, configuration boundary, fallback, and
-attended acceptance procedure in
+`browser-control` uses DevHome-managed Opera Developer. Verify the installed
+account launcher and its private headless endpoint before using MCP. An
+explicit `--browser-url` must match the verified shared endpoint or the
+provider profile the user selected. If MCP attachment is unclear, use the
+bundled direct-CDP helper on a verified endpoint. See the Codex preflight,
+configuration boundary and attended acceptance procedure in
 [`CODEX-INTEGRATION.md`](codex-skills/skills/browser-control/CODEX-INTEGRATION.md).
 
 ### Usage reporting

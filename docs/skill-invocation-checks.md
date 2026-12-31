@@ -114,7 +114,8 @@ entries matched `f3f7d38`: Codex `8f9aaf7d6c6b`, Claude `f7db67cab507`.
 The raw evidence was kept under `%TEMP%/skill-invocation-oygk3prc`; that
 folder no longer exists (checked 2026-12-29).
 After the three parser corrections, all three saved streams were regraded
-with the final parser (`8a4154da2d69`); they still passed. The independent
+with the final parser (runner sha256 `8a4154da2d69`, the file at `fdb9e8d5`);
+they still passed. The independent
 review reproduced the original false passes and verified their rejection.
 These three samples verify the runner's integration with the installed CLIs;
 they do not establish broader routing reliability.

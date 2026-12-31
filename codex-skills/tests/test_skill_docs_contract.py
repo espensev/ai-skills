@@ -116,8 +116,6 @@ class TestSkillDocsContract(unittest.TestCase):
     def test_expected_export_files_exist(self):
         expected = [
             ROOT / "AGENTS.md",
-            ROOT / "planning-contract.md",
-            ROOT / "plan-schema.md",
             ROOT / "analysis-schema.md",
             ROOT / "project.toml.template",
             ROOT / "pyproject.toml",
@@ -352,13 +350,10 @@ class TestSkillDocsContract(unittest.TestCase):
     def test_manager_uses_progressive_disclosure(self):
         manager = MANAGER_SKILL.read_text(encoding="utf-8")
         self.assertNotIn("### Phase 1: Load context", manager)
-        reference_path = MANAGER_SKILL.parent / "references" / "planning-handoff.md"
-        self.assertIn("references/planning-handoff.md", manager)
-        planning = reference_path.read_text(encoding="utf-8")
-        for step in ("planning-contract.md", "plan preflight", "plan create", "plan-add-agent",
-                     "plan finalize", "plan approve", "plan execute", "go <plan-id> --json"):
-            self.assertIn(step, planning)
-        self.assertIn("Return the prepared plan for a plan-only request", planning)
+        self.assertIn("DevHome\\docs\\planning-contract.md", manager)
+        self.assertFalse((MANAGER_SKILL.parent / "references" / "planning-handoff.md").exists())
+        for term in ("plan preflight", "plan create", "Return the draft for"):
+            self.assertIn(term, manager)
 
     def test_collision_prone_skills_use_trigger_first_descriptions(self):
         for skill in (

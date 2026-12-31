@@ -33,8 +33,7 @@ in the owning source before exporting them into consumer repos.
 
 Treat the following as package API changes, not casual doc edits:
 
-- `planning-contract.md`
-- `plan-schema.md`
+- consolidated planning contract and schema in `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`
 - CLI behavior in `scripts/task_manager.py`
 - install paths documented in `README.md`
 
@@ -62,8 +61,9 @@ After validating a reusable change here, sync only the install-time package
 artifacts into a consumer repository:
 
 1. Copy the relevant `skills/<skill>/` folders.
-2. Copy `planning-contract.md` and `project.toml.template` into the consumer
-   `.claude/skills/` directory.
+2. Copy `project.toml.template` into the consumer
+   `.claude/skills/` directory (the shared planning contract lives at
+   `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`).
 3. Copy `scripts/task_manager.py`, `scripts/memory_audit.py`,
    `scripts/analysis/`, and `scripts/task_runtime/` into the consumer
    repo `scripts/` directory.
@@ -86,4 +86,4 @@ artifacts into a consumer repository:
 | `skills/*/SKILL.md` | Installed skill behavior or operator guidance changed |
 | `README.md` | Public package entry point changed |
 | `analysis-schema.md` | Canonical analyzer schema or planning-context contract changed |
-| `plan-schema.md` | Persisted plan snapshot contract changed |
+| `DevHome/docs/planning-contract.md` | Planning contract or persisted plan snapshot schema changed |

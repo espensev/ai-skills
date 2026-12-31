@@ -64,11 +64,12 @@ module boundaries, imports, project graph, conflict zones and
 
 ## Command: `plan`
 
-Read the installed `.codex/skills/planning-contract.md`. For a saved campaign,
-run `plan preflight` before creation. Use `analysis_v2.planning_context` to
-assign dependencies and exclusive file ownership. Follow
-[references/planning-handoff.md](references/planning-handoff.md) for the
-commands, feedback inputs and degraded-analysis handling.
+Read `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md` (the consolidated
+planning contract, v1 plan schema, and planning handoff — replacing the former
+local `.codex/skills/planning-contract.md` and `references/planning-handoff.md`).
+For a saved campaign, run `plan preflight` before creation and use
+`analysis_v2.planning_context` to assign dependencies and exclusive file
+ownership.
 
 If the request limits writes to a draft or spec file, save it only there.
 Skip `plan create`, which syncs shared tasks and writes plan artifacts.

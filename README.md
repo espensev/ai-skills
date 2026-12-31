@@ -269,7 +269,7 @@ does not change provider configuration or apply a plan.
 
 Each ready package follows a **contract-first, read-all write-scoped** design:
 
-- Skills reference shared contracts (`planning-contract.md`) that define required plan elements and agent specs
+- Skills reference the consolidated DevHome planning contract (`%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`) for required plan elements, schema, and agent specs
 - Agents read the full repo for context but only write to explicitly scoped files
 - All material claims require source evidence (file path, line number, or command output)
 - Shared skills keep an equivalent workflow across providers. Declare any

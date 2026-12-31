@@ -276,10 +276,13 @@ if ($Runs) {
         # --no-relative names each file from the repository root, whatever the
         # user's Git configuration, so the root's prefix can be taken off.
         # --no-renames lists a removed page and an added page, not one pair.
-        $raw = & git -C $rootFull -c core.quotePath=false diff --numstat --no-renames --no-relative ($Commit + '^') $Commit -- . 2>$null
+        # -z ends each record with NUL and prints a name as it is, quotes or
+        # not, where the text form would quote some names.
+        $raw = (& git -C $rootFull -c core.quotePath=false diff --numstat -z --no-renames --no-relative ($Commit + '^') $Commit -- . 2>$null) -join "`n"
         if ($LASTEXITCODE -ne 0) { return $null }
-        foreach ($line in $raw) {
-            $p = ([string]$line).Split([char]9)
+        foreach ($record in $raw.Split([char]0)) {
+            if (-not $record) { continue }
+            $p = $record.Split([char]9)
             if ($p.Length -lt 3) { continue }
             $path = $p[2].Replace('\', '/')
             if ($runPrefix) {

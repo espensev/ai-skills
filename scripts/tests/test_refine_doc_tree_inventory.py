@@ -180,6 +180,23 @@ class RunsReport(unittest.TestCase):
     def test_a_bad_date_is_refused(self):
         self.assertNotEqual(self.report("-Runs", "-Since", "yesterday")[0], 0)
 
+    def test_names_git_quotes_in_text(self):
+        names = ["docs/café.md"]
+        self.git("checkout", "-q", "-b", "wt/refine-doc-tree-pass-20260108")
+        self.write("docs/café.md", ["café 1"])
+        try:
+            self.write('docs/say "hello".md', ["hi"])
+            names.append('docs/say "hello".md')
+        except OSError:
+            pass  # Windows allows no quote in a file name.
+        self.commit("names git quotes", "2026-01-08")
+        self.merge("Merge pull request #9 from fixture/wt/refine-doc-tree-pass-20260108", "wt/refine-doc-tree-pass-20260108", "2026-01-08")
+        sections, _ = parse(self.report("-Runs")[1])
+        rows = {row[10]: row for row in sections["date"]}
+        self.assertEqual(rows["9"][3:6], [str(len(names)), str(len(names)), "0"])
+        listed = {row[0] for row in sections["path"]} - {"a.md", "note book.md", "sub/b.md"}
+        self.assertEqual(sorted(listed), [name.removeprefix("docs/") for name in names])
+
     def test_unreadable_history_is_unknown_not_zero(self):
         shallow = self.base / "shallow"
         subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-local", str(self.repo), str(shallow)], check=True, capture_output=True)

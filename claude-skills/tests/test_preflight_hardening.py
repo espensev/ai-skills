@@ -179,6 +179,20 @@ class TestPreflightFixSafeIntegration(unittest.TestCase):
         payload = json.loads(buf.getvalue())
         self.assertNotIn("fix_actions", payload)
 
+    def test_devhome_contract_fallback_reports_resolved_path(self):
+        devhome_contract = self._proj.root / "fake_code" / "DevHome" / "docs" / "planning-contract.md"
+        devhome_contract.parent.mkdir(parents=True, exist_ok=True)
+        devhome_contract.write_text("# Consolidated planning contract\n", encoding="utf-8")
+
+        with patch_env(self._proj, project_name="Test") as stack:
+            stack.enter_context(mock.patch.object(task_manager, "ROOT", self._proj.root))
+            stack.enter_context(mock.patch.dict("os.environ", {"MACHINE_CODE_ROOT": str(self._proj.root / "fake_code")}))
+            self._proj.conventions_file.write_text("# Test\n", encoding="utf-8")
+            payload = task_manager._plan_preflight_payload()
+
+        self.assertEqual(payload["paths"]["planning_contract"], str(devhome_contract))
+        self.assertFalse(any("planning-contract.md" in e for e in payload["errors"]))
+
 
 # ===========================================================================
 # P4: Command timeouts

@@ -35,10 +35,9 @@ result is partial or heuristic-only.
 This package repo stores the export surface in package-root paths such as:
 
 - `README.md`
-- `planning-contract.md`
-- `plan-schema.md`
 - `analysis-schema.md`
 - `project.toml.template`
+- `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md` (consolidated planning contract and v1 plan schema, outside this repo)
 - `scripts/task_manager.py`
 - `scripts/analysis/`
 - `scripts/task_runtime/`
@@ -61,7 +60,7 @@ separately.
 After vendoring into a consumer repo, the runtime layout moves to target paths:
 
 - `.codex/skills/<skill>/SKILL.md`
-- `.codex/skills/planning-contract.md`
+- `.codex/skills/planning-contract.md` (optional local override; defaults to `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`)
 - `.codex/skills/project.toml`
 - `.codex/skills/project.toml.template`
 - `scripts/task_manager.py`

@@ -105,9 +105,7 @@ Codebase analysis providers and synthesis pipeline.
 | `docs/config-reference.md` | Configuration reference |
 | `docs/skill-portability-notes.md` | Package/install portability guidance |
 | `docs/json-output-examples.md` | CLI JSON output format examples |
-| `planning-contract.md` | Shared planning contract (13 standard plan elements) |
-| `plan-schema.md` | Plan JSON schema reference |
-| `analysis-schema.md` | Analysis v2 schema reference |
+| `analysis-schema.md` | Analysis v2 schema reference (planning contract and v1 plan schema live in `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`) |
 
 ## Tests
 

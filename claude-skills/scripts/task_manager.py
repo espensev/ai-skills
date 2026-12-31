@@ -1834,7 +1834,7 @@ def _plan_preflight_payload() -> dict:
         "warnings": warnings,
         "paths": {
             "config": _relative_path(config_path),
-            "planning_contract": _relative_path(contract_path),
+            "planning_contract": _relative_path(contract_path) if contract_path.exists() else (str(devhome_contract) if devhome_contract is not None else _relative_path(contract_path)),
             "conventions": conventions_path or conventions_value,
             "state": _relative_path(STATE_FILE),
             "plans": _relative_path(PLANS_DIR),

@@ -533,4 +533,42 @@ Describe "default target selection" -Tag 'TargetResolution' {
         $result | Should -HaveCount 1
         $result[0] | Should -BeExactly ($base + '\Skills')
     }
+
+    It "excludes ChatGPT Desktop homes and targets shared and managed CLI skill roots (<Kind>)" -ForEach $script:ResolverScenarios {
+        $previousCodexHome = [Environment]::GetEnvironmentVariable('CODEX_HOME', 'Process')
+        $previousCodeRoot = $env:MACHINE_CODE_ROOT
+        $previousHome = $env:HOME
+        $fixture = Join-Path $TestDrive "desktop-split-$Kind"
+        $desktopHome = Join-Path $fixture 'DevHome\state\codex-accounts'
+        $desktopCompat = Join-Path $fixture 'DevHome\state\codex\codex-app'
+        $agentsSkills = Join-Path $fixture 'DevHome\state\agents\skills'
+        $acct1Skills = Join-Path $desktopHome 'account1\skills'
+        $acct3Skills = Join-Path $desktopHome 'account3\skills'
+        $isolatedHome = Join-Path $fixture 'home'
+        New-Item -ItemType Directory -Path $desktopHome, $desktopCompat, $agentsSkills, $acct1Skills, $acct3Skills, $isolatedHome -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $acct3Skills 'project.toml.template') -Value '# managed'
+        New-Item -ItemType Junction -Path (Join-Path $isolatedHome '.codex') -Target $desktopCompat | Out-Null
+        New-Item -ItemType Junction -Path (Join-Path $isolatedHome '.agents') -Target (Join-Path $fixture 'DevHome\state\agents') | Out-Null
+        try {
+            [Environment]::SetEnvironmentVariable('CODEX_HOME', $desktopHome, 'Process')
+            $env:MACHINE_CODE_ROOT = $fixture
+            Set-Item Env:HOME $isolatedHome
+
+            . (Get-ResolverFunctions -ScriptPath $_.Script)
+            $targets = @(Get-DefaultCodexTargets)
+
+            $targets | Should -Not -Contain (Join-Path $desktopHome 'skills')
+            $targets | Should -Not -Contain (Join-Path $desktopCompat 'skills')
+            $targets | Should -Not -Contain (Join-Path $isolatedHome '.codex\skills')
+            $targets | Should -Not -Contain (Join-Path $fixture 'DevHome\state\codex\skills')
+            $targets | Should -Not -Contain $acct1Skills
+            $targets | Should -Contain $acct3Skills
+            (@($targets | Where-Object { (Get-PathIdentity $_) -ieq (Get-PathIdentity $agentsSkills) }).Count) | Should -Be 1
+        }
+        finally {
+            [Environment]::SetEnvironmentVariable('CODEX_HOME', $previousCodexHome, 'Process')
+            $env:MACHINE_CODE_ROOT = $previousCodeRoot
+            if ($null -eq $previousHome) { Remove-Item Env:HOME -ErrorAction SilentlyContinue } else { Set-Item Env:HOME $previousHome }
+        }
+    }
 }

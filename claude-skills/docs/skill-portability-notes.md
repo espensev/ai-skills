@@ -35,10 +35,9 @@ result is partial or heuristic-only.
 This package repo stores the export surface in package-root paths such as:
 
 - `README.md`
-- `planning-contract.md`
-- `plan-schema.md`
 - `analysis-schema.md`
 - `project.toml.template`
+- `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md` (consolidated planning contract and v1 plan schema, outside this repo)
 - `scripts/task_manager.py`
 - `scripts/memory_audit.py`
 - `scripts/analysis/`
@@ -57,7 +56,7 @@ copies under `CLAUDE_CONFIG_DIR` independently of the campaign files below.
 After vendoring into a consumer repo, the runtime layout moves to target paths:
 
 - `.claude/skills/<skill>/SKILL.md`
-- `.claude/skills/planning-contract.md`
+- `.claude/skills/planning-contract.md` (optional local override; defaults to `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`)
 - `.claude/skills/project.toml`
 - `.claude/skills/project.toml.template`
 - `scripts/task_manager.py`

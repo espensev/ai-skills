@@ -114,9 +114,7 @@ and hook trust remain user-controlled Codex state.
 | `docs/codex-launch-mapping.md` | Codex-specific mapping from portable launch tiers to concrete subagent models such as `gpt-5.3-codex-spark` |
 | `docs/skill-portability-notes.md` | Package/install portability guidance |
 | `docs/json-output-examples.md` | CLI JSON output format examples |
-| `planning-contract.md` | Shared planning contract (13 standard plan elements) |
-| `plan-schema.md` | Plan JSON schema reference |
-| `analysis-schema.md` | Analysis v2 schema reference |
+| `analysis-schema.md` | Analysis v2 schema reference (planning contract and v1 plan schema live in `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`) |
 
 ## Tests
 

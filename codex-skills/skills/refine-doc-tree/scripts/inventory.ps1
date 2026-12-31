@@ -261,22 +261,24 @@ if ($Runs) {
         }
     }
 
+    # Git names the root's place in the repository itself, whatever path
+    # spelling or link reached it.
     $runPrefix = ''
-    if ($gitTop) {
-        $rootSlash = $rootFull.Replace('\', '/')
-        if ($rootSlash.StartsWith($gitTop + '/', [StringComparison]::OrdinalIgnoreCase)) { $runPrefix = $rootSlash.Substring($gitTop.Length + 1) + '/' }
-    }
+    if ($gitTop) { $runPrefix = ((& git -C $rootFull rev-parse --show-prefix 2>$null) -join '').Replace('\', '/') }
     function Get-ChangedPages {
         # The documents a commit changed under the root, with their lines. The
         # inventory's rules decide what is a page, so an asset or an ignored
         # page is not a page here either. A deleted page still counts, because
-        # its path needs no file.
+        # its path needs no file. Returns nothing when Git cannot read the
+        # diff, as in a shallow checkout: the counts are then unknown, not zero.
         param([string]$Commit)
         $files = New-Object System.Collections.Generic.List[object]
         # --no-relative names each file from the repository root, whatever the
         # user's Git configuration, so the root's prefix can be taken off.
         # --no-renames lists a removed page and an added page, not one pair.
-        foreach ($line in (& git -C $rootFull -c core.quotePath=false diff --numstat --no-renames --no-relative ($Commit + '^') $Commit -- . 2>$null)) {
+        $raw = & git -C $rootFull -c core.quotePath=false diff --numstat --no-renames --no-relative ($Commit + '^') $Commit -- . 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        foreach ($line in $raw) {
             $p = ([string]$line).Split([char]9)
             if ($p.Length -lt 3) { continue }
             $path = $p[2].Replace('\', '/')
@@ -325,7 +327,7 @@ if ($Runs) {
             foreach ($pass in $passes) { if ($pass.pr -eq $pr) { $known = $true } }
             if (-not $known) {
                 $files = Get-ChangedPages $mergeByPr[$pr].commit
-                if ($files.Count -gt 0) { $passes.Add(@{ date = $mergeByPr[$pr].date; budget = ''; values = @{}; pr = $pr; prField = $true; commit = $mergeByPr[$pr].commit; files = $files; inLedger = $false }) }
+                if ($null -ne $files -and $files.Count -gt 0) { $passes.Add(@{ date = $mergeByPr[$pr].date; budget = ''; values = @{}; pr = $pr; prField = $true; commit = $mergeByPr[$pr].commit; files = $files; inLedger = $false }) }
             }
         }
     }
@@ -558,12 +560,9 @@ if ($gitTop) {
         if (-not $lastCommit.ContainsKey($path)) { $lastCommit[$path] = $date }
     }
     # Porcelain paths are relative to the repository; pages are relative to the
-    # root. Compare both with forward slashes, whatever the root was typed as.
-    $rootSlash = $rootFull.Replace('\', '/')
-    $prefix = ''
-    if ($rootSlash.StartsWith($gitTop + '/', [StringComparison]::OrdinalIgnoreCase)) {
-        $prefix = $rootSlash.Substring($gitTop.Length + 1) + '/'
-    }
+    # root. Git names the root's place in the repository itself, whatever path
+    # spelling or link reached it.
+    $prefix = ((& git -C $rootFull rev-parse --show-prefix 2>$null) -join '').Replace('\', '/')
     # --untracked-files=all names each new page; otherwise Git may fold a new
     # folder into one line and its pages would not count as the owner's work.
     # --no-renames lists a staged rename as a deletion and an addition, so the

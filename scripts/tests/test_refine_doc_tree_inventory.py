@@ -180,6 +180,42 @@ class RunsReport(unittest.TestCase):
     def test_a_bad_date_is_refused(self):
         self.assertNotEqual(self.report("-Runs", "-Since", "yesterday")[0], 0)
 
+    def test_unreadable_history_is_unknown_not_zero(self):
+        shallow = self.base / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-local", str(self.repo), str(shallow)], check=True, capture_output=True)
+        shutil.copytree(self.docs / ".refine-doc-tree", shallow / "docs/.refine-doc-tree")
+        # The only commit is the boundary. Pull request 7 resolves to it, and its parent is missing.
+        with (shallow / "docs/.refine-doc-tree/ledger.tsv").open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write("run\t2026-01-07\tlight deep=4 PR=7\n")
+        sections, summary = parse(self.report("-Runs", root=shallow / "docs")[1])
+        rows = {row[10]: row for row in sections["date"]}
+        self.assertEqual(rows["7"][3:6], ["", "", ""])
+        self.assertEqual([summary[key] for key in ("runs", "with_changes", "uncounted", "pages", "added", "deleted")],
+                         ["6", "0", "5", "0", "0", "0"])
+
+    def test_a_link_to_the_repository(self):
+        alias = self.base / "alias"
+        try:
+            if os.name == "nt":
+                import _winapi
+                _winapi.CreateJunction(str(self.repo), str(alias))
+            else:
+                alias.symlink_to(self.repo, target_is_directory=True)
+        except (ImportError, OSError, AttributeError) as error:
+            self.skipTest(f"cannot create a link: {error}")
+
+        def remove_link():
+            try:
+                os.rmdir(alias)
+            except OSError:
+                alias.unlink()
+
+        self.addCleanup(remove_link)
+        # Git names the root's place itself, so the link spells the same tree.
+        linked, expected = parse(self.report("-Runs", root=alias / "docs")[1]), parse(self.report("-Runs")[1])
+        self.assertEqual(linked[1], expected[1])
+        self.assertEqual({row[0]: row[1:4] for row in linked[0]["path"]}, {row[0]: row[1:4] for row in expected[0]["path"]})
+
     def test_the_survey_is_unchanged(self):
         code, out = self.report("-Format", "summary")
         self.assertEqual(code, 0, out)

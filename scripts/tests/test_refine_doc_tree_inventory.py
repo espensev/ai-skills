@@ -180,6 +180,23 @@ class RunsReport(unittest.TestCase):
     def test_a_bad_date_is_refused(self):
         self.assertNotEqual(self.report("-Runs", "-Since", "yesterday")[0], 0)
 
+    def test_no_passes(self):
+        # A day after every pass leaves no pass. The proposals are not dated by the filter.
+        sections, summary = parse(self.report("-Runs", "-Since", "2030-01-01")[1])
+        self.assertEqual((sections["date"], sections["path"]), ([], []))
+        self.assertEqual([summary[key] for key in ("runs", "with_changes", "uncounted", "pages", "added", "deleted", "docs")],
+                         ["0", "0", "0", "0", "0", "0", "3"])
+        # A repository without a pass and without a ledger. Without the ignore file, the ignored page is a page.
+        fresh = self.base / "fresh"
+        shutil.copytree(self.docs, fresh, ignore=shutil.ignore_patterns(".refine-doc-tree"))
+        subprocess.run(["git", "-C", str(fresh), "init", "-q", "-b", "main"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(fresh), "-c", "core.autocrlf=false", "add", "-A"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(fresh), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-m", "base"],
+                       check=True, capture_output=True)
+        sections, summary = parse(self.report("-Runs", root=fresh)[1])
+        self.assertEqual((sections["date"], sections["path"], sections["proposal"]), ([], [], []))
+        self.assertEqual([summary[key] for key in ("runs", "git", "docs", "lines_now")], ["0", "yes", "4", "42"])
+
     def test_names_git_quotes_in_text(self):
         names = ["docs/café.md"]
         self.git("checkout", "-q", "-b", "wt/refine-doc-tree-pass-20260108")

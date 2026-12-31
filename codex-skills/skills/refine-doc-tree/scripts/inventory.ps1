@@ -366,7 +366,8 @@ if ($Runs) {
     # request Git cannot find, or its run line names none at all. PR=none means
     # the pass changed nothing.
     $changed = 0; $uncounted = 0; $addedTotal = 0; $deletedTotal = 0
-    $runRows = foreach ($pass in $passes) {
+    # @() keeps an empty list when no pass is left, so the summary counts zero runs.
+    $runRows = @(foreach ($pass in $passes) {
         $added = 0; $deleted = 0; $count = 0
         if ($null -ne $pass.files) {
             $count = $pass.files.Count
@@ -386,7 +387,7 @@ if ($Runs) {
             Lines = $value.lines; Pr = $pass.pr; PrField = $pass.prField; Ledger = $pass.inLedger
             Commit = if ($pass.commit) { $pass.commit.Substring(0, 7) } else { '' }
         }
-    }
+    })
     $sized = @($runRows | Where-Object { $_.Lines })
     $treeLines = ''
     if ($sized.Count) { $treeLines = ($sized[0].Lines -split '->')[0] + '->' + ($sized[-1].Lines -split '->')[-1] }

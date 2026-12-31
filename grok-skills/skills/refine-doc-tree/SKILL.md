@@ -1,6 +1,6 @@
 ---
 name: refine-doc-tree
-description: "Use when the user asks to refine, tidy or improve a whole folder of documents over time, such as a docs tree, a guides folder or a notes vault, or to resume that work. Runs one bounded pass per call: fixes what misleads readers now, cuts what no reader needs, records progress in a ledger and stops at the budget. Do not use for a single page (use refine-documents), for accuracy-only checks (use docs-sync) or for a rewrite of the whole tree in one run."
+description: "Use when the user asks to refine, tidy or improve a whole folder of documents over time, such as a docs tree, a guides folder or a notes vault, or to resume that work, or to see what the passes changed. Runs one bounded pass per call: fixes what misleads readers now, cuts what no reader needs, records progress in a ledger and stops at the budget. Do not use for a single page (use refine-documents), for accuracy-only checks (use docs-sync) or for a rewrite of the whole tree in one run."
 ---
 
 # Refine doc tree
@@ -25,6 +25,7 @@ at `<root>/.refine-doc-tree/ledger.tsv` carries progress between passes.
 | Improve the tree | `/refine-doc-tree <root>` | One pass; up to 8 pages read closely |
 | Choose the budget | `/refine-doc-tree <root> light`, `normal` or `deep` | 4, 8 or 16 pages read closely |
 | Report only | `/refine-doc-tree <root> survey` | Read the tree and the ledger, change nothing |
+| Show the edits | `/refine-doc-tree <root> runs` | What each pass changed and how many lines; totals and open proposals; changes nothing |
 | Narrow the pass | "only `docs/guide/`", "links only" | Keep the rest of the tree untouched |
 | Allow a merge | "merge duplicates", "one merge a pass" | Merge within the limit named; without one, propose |
 
@@ -303,10 +304,14 @@ Pass on docs/ (normal): 5 pages refined, 3 clean, 9 link fixes in 6 pages.
 Changed: guide/setup.md: moved the warning before step 2 (warnings precede the step).
 Condensed: records/2026-03-trial.md 412 -> 38 lines (9 months old).
 Trend: lines 5210 -> 4890; broken links 9 -> 0; pages never refined 41 -> 33; proposals open 2.
+All passes: 12 so far, 30 pages, +210 -> -180 lines.
 Needs you: P1 merge guide/old-api.md into guide/api.md (same procedure; api.md is indexed).
 Next: guide/errors.md (changed); reference/flags.md (never refined, 14 links in).
 Not landed: edits sit in the working tree.
 ```
+
+The `All passes` line is the summary of `inventory.ps1 -Runs` (see Show the
+edits), read after the run line is written.
 
 Deliver by the delivery rules of the tree when the user asked to land the
 pass. Otherwise leave the edits uncommitted and say so.
@@ -349,3 +354,24 @@ Each proposal is work for the owner, so keep the list short:
 Never split, rename or delete a page in a pass unless the user asked for it
 in that pass or the owner accepted the proposal. A merge follows Merge two
 pages. Those are the owner's words and the owner's structure.
+
+## Show the edits
+
+A request to see what the passes changed, how much they edited or what they
+cost is read-only. Run the inventory with `-Runs`:
+
+    pwsh -NoProfile -File <skill-dir>/scripts/inventory.ps1 -Root <root> -Runs [-Since 2026-01-01]
+
+One line per pass: its date, budget, pages read, the pages it changed and the
+lines it added and removed, counted from the commit that merged its pull
+request. Then one line per page: the passes that touched it, the lines in and
+out, the first and the last date. Then the proposals, and one summary line
+with the totals, the tree's pages and lines now, and its size at the first and
+the last pass that recorded it. A pass with `PR=none` changed nothing. A pass
+whose pull request Git cannot find, or whose run line names none, leaves its
+counts empty. Without Git, only the run lines are listed. `-Since` starts the
+list at that day.
+
+Lead with the totals, then the pages with the most change, then the open
+proposals the owner owes. Link each pass to its pull request. Do not start a
+pass from this request.

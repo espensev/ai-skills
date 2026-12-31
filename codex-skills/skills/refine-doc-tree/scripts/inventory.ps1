@@ -2,10 +2,13 @@
 .SYNOPSIS
     Inventory a tree of documents for refine-doc-tree and keep its ledger.
 .DESCRIPTION
-    Without -Mark or -Run, list every document under -Root with its ledger
+    Without -Mark, -Run or -Runs, list every document under -Root with its ledger
     state and cheap signals, most urgent first, then one summary line.
     With -Mark, set the status of the named pages in the ledger.
     With -Run, append a run line to the ledger.
+    With -Runs, list the passes of the tree: for each pass the pages it changed
+    and the lines it added and removed, then the pages over all passes, the
+    proposals and one summary line. -Since leaves out earlier passes.
     The script reads documents only. It writes nothing but the ledger.
     Signals are leads, not verdicts: a page is judged by reading it.
 .EXAMPLE
@@ -14,6 +17,8 @@
     pwsh -NoProfile -File inventory.ps1 -Root docs -Mark passed -Paths guide/setup.md,guide/cli.md
 .EXAMPLE
     pwsh -NoProfile -File inventory.ps1 -Root docs -Run "light deep=4 clean=2 broken=9->0"
+.EXAMPLE
+    pwsh -NoProfile -File inventory.ps1 -Root docs -Runs -Since 2026-10-01
 #>
 [CmdletBinding()]
 param(
@@ -30,6 +35,12 @@ param(
     [string[]]$Paths = @(),
 
     [string]$Run,
+
+    [switch]$Runs,
+
+    # With -Runs: the first day of the passes to list, as yyyy-MM-dd.
+    [ValidatePattern('^\d{4}-\d{2}-\d{2}$')]
+    [string]$Since,
 
     [ValidateRange(0, 100000)]
     [int]$Top = 0,
@@ -221,6 +232,156 @@ else {
         foreach ($part in $rel.Split('/')) { if ($skipFolders -contains $part) { $skipped = $true; break } }
         if (-not $skipped) { $docPaths.Add($rel) }
     }
+}
+
+if ($Runs) {
+    # A pass is known from its run line and from the commit that merged its
+    # pull request. Git counts the pages and the lines; the ledger adds what
+    # the pass read. A run line with PR=none changed nothing.
+    $passes = New-Object System.Collections.Generic.List[object]
+    $proposals = New-Object System.Collections.Generic.List[object]
+    foreach ($line in $ledgerOther) {
+        $parts = $line.Split([char]9)
+        if ($parts[0] -eq 'run' -and $parts.Length -ge 3) {
+            $values = @{}
+            $budget = ''
+            foreach ($token in ($parts[2] -split ' ')) {
+                if ($token -match '^([A-Za-z][A-Za-z0-9]*)=(.+)$') {
+                    if (-not $values.ContainsKey($Matches[1])) { $values[$Matches[1]] = $Matches[2] }
+                }
+                elseif ($token -and -not $budget) { $budget = $token }
+            }
+            $pr = ''
+            if ($values.ContainsKey('PR') -and $values.PR -match '^\d+$') { $pr = $values.PR }
+            # A run line from before the PR field names no pull request, so its edits are unknown.
+            $passes.Add(@{ date = $parts[1]; budget = $budget; values = $values; pr = $pr; prField = $values.ContainsKey('PR'); commit = ''; files = $null; inLedger = $true })
+        }
+        elseif ($parts[0] -eq 'proposal' -and $parts.Length -ge 5) {
+            $proposals.Add(@{ id = $parts[1]; state = $parts[$parts.Length - 1]; date = $parts[$parts.Length - 2]; text = ($parts[2..($parts.Length - 3)] -join ' | ') })
+        }
+    }
+
+    $runPrefix = ''
+    if ($gitTop) {
+        $rootSlash = $rootFull.Replace('\', '/')
+        if ($rootSlash.StartsWith($gitTop + '/', [StringComparison]::OrdinalIgnoreCase)) { $runPrefix = $rootSlash.Substring($gitTop.Length + 1) + '/' }
+    }
+    $mergeByPr = @{}
+    if ($gitTop) {
+        # A pass merges from a lane named refine-doc-tree-pass. Only the subject
+        # counts: a body that mentions the lane is not a pass. A run line may
+        # also name a pull request merged another way: a squash merge ends its
+        # subject with the number in brackets.
+        foreach ($line in (& git -C $rootFull log --first-parent --merges --grep=refine-doc-tree-pass --format=%H%x09%cs%x09%s 2>$null)) {
+            $p = ([string]$line).Split([char]9)
+            if ($p.Length -ge 3 -and $p[2] -match '^Merge pull request #(\d+) from \S*refine-doc-tree-pass') { $mergeByPr[$Matches[1]] = @{ commit = $p[0]; date = $p[1] } }
+        }
+        foreach ($pass in $passes) {
+            if ($pass.pr -and -not $mergeByPr.ContainsKey($pass.pr)) {
+                $pattern = '(^Merge pull request #' + $pass.pr + ' |\(#' + $pass.pr + '\)$)'
+                $hit = & git -C $rootFull log --first-parent -E -1 --format=%H%x09%cs --grep=$pattern 2>$null
+                if ($hit) { $p = ([string]$hit).Split([char]9); $mergeByPr[$pass.pr] = @{ commit = $p[0]; date = $p[1] } }
+            }
+        }
+        # A pass that left a merge but no run line is still an edit of the tree.
+        foreach ($pr in @($mergeByPr.Keys)) {
+            $known = $false
+            foreach ($pass in $passes) { if ($pass.pr -eq $pr) { $known = $true } }
+            if (-not $known) { $passes.Add(@{ date = $mergeByPr[$pr].date; budget = ''; values = @{}; pr = $pr; prField = $true; commit = $mergeByPr[$pr].commit; files = $null; inLedger = $false }) }
+        }
+    }
+    # Two run lines that name one pull request, as after a repeated merge, are one pass.
+    $seenPr = @{}
+    $unique = New-Object System.Collections.Generic.List[object]
+    foreach ($pass in $passes) {
+        if ($pass.pr) {
+            if ($seenPr.ContainsKey($pass.pr)) { continue }
+            $seenPr[$pass.pr] = $true
+        }
+        $unique.Add($pass)
+    }
+    $passes = @($unique | Where-Object { -not $Since -or $_.date -ge $Since } |
+        Sort-Object -Property @{ Expression = { $_.date } }, @{ Expression = { if ($_.pr) { [int]$_.pr } else { 0 } } })
+
+    $pages = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+    foreach ($pass in $passes) {
+        if ($pass.pr -and $mergeByPr.ContainsKey($pass.pr)) { $pass.commit = $mergeByPr[$pass.pr].commit }
+        if (-not $pass.commit) { continue }
+        $pass.files = New-Object System.Collections.Generic.List[object]
+        # --no-relative names each file from the repository root, whatever the
+        # user's Git configuration, so the root's prefix can be taken off.
+        # --no-renames lists a removed page and an added page, not one pair.
+        foreach ($line in (& git -C $rootFull -c core.quotePath=false diff --numstat --no-renames --no-relative ($pass.commit + '^') $pass.commit -- . 2>$null)) {
+            $p = ([string]$line).Split([char]9)
+            if ($p.Length -lt 3) { continue }
+            $path = $p[2].Replace('\', '/')
+            if ($runPrefix) {
+                if (-not $path.StartsWith($runPrefix, [StringComparison]::Ordinal)) { continue }
+                $path = $path.Substring($runPrefix.Length)
+            }
+            $added = 0; $deleted = 0
+            if ($p[0] -match '^\d+$') { $added = [int]$p[0] }
+            if ($p[1] -match '^\d+$') { $deleted = [int]$p[1] }
+            $pass.files.Add(@{ path = $path; added = $added; deleted = $deleted })
+            if (-not $pages.ContainsKey($path)) { $pages[$path] = @{ path = $path; passes = 0; added = 0; deleted = 0; first = $pass.date; last = $pass.date } }
+            $pages[$path].passes++
+            $pages[$path].added += $added
+            $pages[$path].deleted += $deleted
+            $pages[$path].last = $pass.date
+        }
+    }
+
+    # A pass whose edits Git cannot count has empty counts: it names a pull
+    # request Git cannot find, or its run line names none at all. PR=none means
+    # the pass changed nothing.
+    $changed = 0; $uncounted = 0; $addedTotal = 0; $deletedTotal = 0
+    $runRows = foreach ($pass in $passes) {
+        $added = 0; $deleted = 0; $count = 0
+        if ($pass.files) {
+            $count = $pass.files.Count
+            foreach ($file in $pass.files) { $added += $file.added; $deleted += $file.deleted }
+            if ($count -gt 0) { $changed++ }
+            $addedTotal += $added; $deletedTotal += $deleted
+        }
+        elseif ($pass.pr -or -not $pass.prField) { $uncounted++; $count = ''; $added = ''; $deleted = '' }
+        $value = @{}
+        foreach ($key in 'deep', 'lines', 'condensed', 'merged') {
+            $value[$key] = if ($pass.values.ContainsKey($key)) { $pass.values[$key] } else { '' }
+        }
+        [pscustomobject]@{
+            Date = $pass.date; Budget = $pass.budget; Read = $value.deep; Pages = $count
+            Added = $added; Deleted = $deleted; Condensed = $value.condensed; Merged = $value.merged
+            Never = if ($pass.values.ContainsKey('never')) { ($pass.values.never -split '->')[-1] } else { '' }
+            Lines = $value.lines; Pr = $pass.pr; PrField = $pass.prField; Ledger = $pass.inLedger
+            Commit = if ($pass.commit) { $pass.commit.Substring(0, 7) } else { '' }
+        }
+    }
+    $sized = @($runRows | Where-Object { $_.Lines })
+    $treeLines = ''
+    if ($sized.Count) { $treeLines = ($sized[0].Lines -split '->')[0] + '->' + ($sized[-1].Lines -split '->')[-1] }
+    $open = @($proposals | Where-Object { $_.state -eq 'open' }).Count
+    # The tree as it is now gives the edited lines a scale.
+    $linesNow = 0
+    foreach ($rel in $docPaths) {
+        try { $text = Get-NormalizedText (Join-Path $rootFull $rel) } catch { continue }
+        $linesNow += [regex]::Matches($text, "`n").Count + [int](-not ($text.EndsWith("`n") -or $text.Length -eq 0))
+    }
+
+    if ($Format -eq 'tsv') {
+        Write-Output ('#' + (@('date', 'budget', 'read', 'pages', 'added', 'deleted', 'condensed', 'merged', 'never', 'lines', 'pr', 'ledger', 'commit') -join $tab))
+        foreach ($row in $runRows) {
+            Write-Output (@($row.Date, $row.Budget, $row.Read, $row.Pages, $row.Added, $row.Deleted, $row.Condensed, $row.Merged, $row.Never, $row.Lines,
+                    $(if ($row.Pr) { $row.Pr } elseif ($row.PrField) { 'none' } else { '-' }), $(if ($row.Ledger) { 'yes' } else { 'no' }), $row.Commit) -join $tab)
+        }
+        Write-Output ('#' + (@('path', 'passes', 'added', 'deleted', 'first', 'last') -join $tab))
+        foreach ($page in (@($pages.Values) | Sort-Object -Property @{ Expression = { $_.added + $_.deleted }; Descending = $true }, @{ Expression = { $_.path } } | Select-Object -First $Top)) {
+            Write-Output (@($page.path, $page.passes, $page.added, $page.deleted, $page.first, $page.last) -join $tab)
+        }
+        Write-Output ('#' + (@('proposal', 'state', 'date', 'text') -join $tab))
+        foreach ($item in $proposals) { Write-Output (@($item.id, $item.state, $item.date, $item.text) -join $tab) }
+    }
+    Write-Output ("# runs=$(@($runRows).Count) with_changes=$changed uncounted=$uncounted pages=$($pages.Count) added=$addedTotal deleted=$deletedTotal docs=$($docPaths.Count) lines_now=$linesNow tree_lines=$treeLines proposals_open=$open proposals_total=$($proposals.Count) since=$(if ($Since) { $Since } else { 'all' }) git=$(if ($gitTop) { 'yes' } else { 'no' })")
+    exit 0
 }
 
 # Pass 1: read every document once. Code fences and inline code are dropped

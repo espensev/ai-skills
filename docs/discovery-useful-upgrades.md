@@ -19,19 +19,18 @@ files, 33 unshipped) stayed reference material, and the larger Gemini/ECC
 import stayed out of the ready export.
 
 Findings that hold: the shipping surface is the manifest-driven provider
-packages plus export tooling; `wt-cli` is separate source-only tooling;
-`telemetry-live-ops` is machine-local and must stay out of portable
-manifests; promote imported skills one at a time, adapted per provider,
-with manifest changes and export validation.
+packages plus export tooling; `telemetry-live-ops` is machine-local and
+must stay out of portable manifests; promote imported skills one at a
+time, adapted per provider, with manifest changes and export validation.
 
 Still unimplemented candidates: adapt and promote `tdd`; adapt the
 merge-conflict checklist into a skill that allows abort and escalation;
-use `writing-great-skills` guidance as an internal authoring reference;
-decide whether `wt-cli` gets a release lane. The Gemini wrapper
-reconciliation question ended with the package's retirement on
-2026-08-09.
+use `writing-great-skills` guidance as an internal authoring reference.
+The Gemini wrapper reconciliation question ended with the package's
+retirement on 2026-08-09.
 
-## Open question
-
-Should `wt-cli` become a separately published tool, or remain a local
-source helper?
+`wt-cli`, treated here as source-only tooling with an open release-lane
+question, was removed on 2026-08-09: its only documented consumer was the
+retired `worktree-manager`, and current managers use the Python task
+runtime ([the August audit](reviews/review-2026-08-09-ai-skills-current-use-audit.md)).
+That question is closed.

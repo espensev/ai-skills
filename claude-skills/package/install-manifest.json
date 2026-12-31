@@ -21,11 +21,9 @@
     "telemetry-live-ops"
   ],
   "contract_files": [
-    "planning-contract.md",
     "project.toml.template"
   ],
   "optional_contract_files": [
-    "plan-schema.md",
     "analysis-schema.md"
   ],
   "runtime_files": [

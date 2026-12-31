@@ -1739,11 +1739,21 @@ def _preflight_safe_fix() -> list[str]:
     return actions
 
 
+def _devhome_planning_contract() -> Path | None:
+    import os
+    code_root = os.environ.get("MACHINE_CODE_ROOT", "").strip()
+    if not code_root:
+        return None
+    candidate = Path(code_root) / "DevHome" / "docs" / "planning-contract.md"
+    return candidate if candidate.is_file() else None
+
+
 def _plan_preflight_payload() -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     config_path = ROOT / ".claude" / "skills" / "project.toml"
     contract_path = ROOT / ".claude" / "skills" / "planning-contract.md"
+    devhome_contract = _devhome_planning_contract()
     detected = _detect_project_type(ROOT)
     detected_language = str(detected.get("language", "unknown") or "unknown")
     language_labels = {
@@ -1760,8 +1770,8 @@ def _plan_preflight_payload() -> dict:
 
     if not config_path.exists():
         errors.append("Missing .claude/skills/project.toml. Run init --force first.")
-    if not contract_path.exists():
-        errors.append("Missing .claude/skills/planning-contract.md in the installed runtime.")
+    if not contract_path.exists() and devhome_contract is None:
+        errors.append("Missing planning-contract.md (checked .claude/skills/planning-contract.md and DevHome/docs/planning-contract.md).")
 
     conventions_value = str(CONVENTIONS_FILE or "").strip()
     conventions_path = ""

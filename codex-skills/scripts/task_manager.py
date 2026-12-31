@@ -1771,11 +1771,21 @@ def _preflight_safe_fix() -> list[str]:
     return actions
 
 
+def _devhome_planning_contract() -> Path | None:
+    import os
+    code_root = os.environ.get("MACHINE_CODE_ROOT", "").strip()
+    if not code_root:
+        return None
+    candidate = Path(code_root) / "DevHome" / "docs" / "planning-contract.md"
+    return candidate if candidate.is_file() else None
+
+
 def _plan_preflight_payload() -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     config_path = _config_path_for()
     contract_path = _contract_path_for()
+    devhome_contract = _devhome_planning_contract()
     live_cfg = _runtime_load_config(config_path) if config_path.exists() else {}
     effective_cfg = copy.deepcopy(_CFG)
     for section, value in live_cfg.items():
@@ -1801,8 +1811,8 @@ def _plan_preflight_payload() -> dict:
 
     if not config_path.exists():
         errors.append("Missing .codex/skills/project.toml. Run init --force first.")
-    if not contract_path.exists():
-        errors.append("Missing .codex/skills/planning-contract.md in the installed runtime.")
+    if not contract_path.exists() and devhome_contract is None:
+        errors.append("Missing planning-contract.md (checked .codex/skills/planning-contract.md and DevHome/docs/planning-contract.md).")
 
     project_cfg = effective_cfg.get("project", {}) if isinstance(effective_cfg.get("project"), dict) else {}
     conventions_value = str(project_cfg.get("conventions", CONVENTIONS_FILE) or "").strip()

@@ -40,8 +40,6 @@ class TestSkillDocsContract(unittest.TestCase):
     def test_expected_export_files_exist(self):
         expected = [
             ROOT / "CLAUDE.md",
-            ROOT / "planning-contract.md",
-            ROOT / "plan-schema.md",
             ROOT / "analysis-schema.md",
             ROOT / "project.toml.template",
             ROOT / "pyproject.toml",

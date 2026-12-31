@@ -120,7 +120,7 @@
     },
     {
       "name": "planner",
-      "replacement": "planning-contract.md and scripts/task_manager.py"
+      "replacement": "%MACHINE_CODE_ROOT%DevHome\\docs\\planning-contract.md and scripts/task_manager.py"
     },
     {
       "name": "prototype",
@@ -128,7 +128,7 @@
     },
     {
       "name": "refactor-planner",
-      "replacement": "planning-contract.md"
+      "replacement": "%MACHINE_CODE_ROOT%DevHome\\docs\\planning-contract.md"
     },
     {
       "name": "resolving-merge-conflicts",

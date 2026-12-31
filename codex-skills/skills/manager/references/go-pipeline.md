@@ -4,7 +4,8 @@ An explicit review or approval gate overrides `go`. Route gated remediation
 to `audit-gated-subagents` and launch zero agents before the requested review
 and any required approval. For an authorized autonomous campaign, proceed in order.
 
-1. **Analyze and plan.** Use [planning-handoff.md](planning-handoff.md).
+1. **Analyze and plan.** Follow `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`
+   (planning contract, v1 schema, and planning handoff).
    Check the plan, approval state and generated specs. Resume at the first
    unfinished step for an existing campaign.
 2. **Reserve and attach.** After approval, registration and spec validation,

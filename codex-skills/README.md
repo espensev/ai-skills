@@ -18,10 +18,10 @@ consumer-repo copy instructions.
 | Path | Purpose |
 |---|---|
 | `skills/<skill>/SKILL.md` | Installable skill definitions |
-| `planning-contract.md` | Shared planning contract copied into `.codex/skills/` |
-| `plan-schema.md` | Optional schema reference copied into `.codex/skills/` |
 | `analysis-schema.md` | Optional analysis schema reference for `analysis_v2` |
 | `project.toml.template` | Config template rendered into `.codex/skills/project.toml` by `init --force` |
+
+The shared planning contract, v1 plan schema, and planning handoff live in DevHome at `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`.
 | `pyproject.toml` | Local validation and development tooling config |
 | `AGENTS.md` | Package development conventions |
 | [`agent-definitions/`](agent-definitions/README.md) | Codex worker files generated from the Claude agent definitions, with check and compare commands |
@@ -186,7 +186,7 @@ for d in \
   cp -r "$d" <project>/.codex/skills/
 done
 
-cp planning-contract.md project.toml.template <project>/.codex/skills/
+cp project.toml.template <project>/.codex/skills/
 cp scripts/task_manager.py <project>/scripts/
 cp -r scripts/analysis <project>/scripts/
 cp -r scripts/task_runtime <project>/scripts/
@@ -199,8 +199,8 @@ python scripts/task_manager.py init --force
 directories, and writes a stub conventions file at the configured
 `[project].conventions` path when it is missing.
 
-If you also want the schema reference docs in the installed tree, copy
-`plan-schema.md` and `analysis-schema.md` into `<project>/.codex/skills/`.
+If you also want the analysis schema reference doc in the installed tree, copy
+`analysis-schema.md` into `<project>/.codex/skills/`.
 
 ### Global install
 
@@ -228,7 +228,7 @@ for d in \
   cp -r "$d" ~/.codex/skills/
 done
 
-cp planning-contract.md project.toml.template ~/.codex/skills/
+cp project.toml.template ~/.codex/skills/
 ```
 
 The `init --force` command renders `.codex/skills/project.toml` from
@@ -309,7 +309,7 @@ After vendoring, the target repo should have this runtime layout:
 | Installed location | Purpose |
 |---|---|
 | `.codex/skills/manager/SKILL.md` | Manager skill runtime doc |
-| `.codex/skills/planning-contract.md` | Shared planning contract |
+| `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md` | Consolidated planning contract and v1 plan schema (optional local override at `.codex/skills/planning-contract.md`) |
 | `.codex/skills/project.toml` | Generated project-local config |
 | `scripts/task_manager.py` | Backend command surface |
 | `scripts/analysis/*.py` | Analyzer provider/runtime modules |

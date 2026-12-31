@@ -13,10 +13,10 @@ vendor into their own `.claude/skills` runtime tree.
 |---|---|
 | `skills/<skill>/SKILL.md` | Installable skill definitions |
 | [`agent-definitions/`](agent-definitions/README.md) | Claude worker assignments, verdicts and read-only comparison instructions |
-| `planning-contract.md` | Shared planning contract copied into `.claude/skills/` |
-| `plan-schema.md` | Optional schema reference copied into `.claude/skills/` |
 | `analysis-schema.md` | Optional analysis schema reference for `analysis_v2` |
 | `project.toml.template` | Config template rendered into `.claude/skills/project.toml` by `init --force` |
+
+The shared planning contract, v1 plan schema, and planning handoff live in DevHome at `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`.
 | `pyproject.toml` | Local validation and development tooling config |
 | `CLAUDE.md` | Package development conventions |
 | `scripts/task_manager.py` | Backend CLI copied into the target repo `scripts/` directory |
@@ -103,7 +103,7 @@ for d in \
   cp -r "$d" "$project_root/.claude/skills/"
 done
 
-cp planning-contract.md project.toml.template "$project_root/.claude/skills/"
+cp project.toml.template "$project_root/.claude/skills/"
 cp scripts/task_manager.py "$project_root/scripts/"
 cp scripts/memory_audit.py "$project_root/scripts/"
 cp -r scripts/analysis "$project_root/scripts/"
@@ -117,8 +117,8 @@ python scripts/task_manager.py init --force
 directories, and writes a stub conventions file at the configured
 `[project].conventions` path when it is missing.
 
-If you also want the schema reference docs in the installed tree, copy
-`plan-schema.md` and `analysis-schema.md` into `"$project_root/.claude/skills/"`.
+If you also want the analysis schema reference doc in the installed tree, copy
+`analysis-schema.md` into `"$project_root/.claude/skills/"`.
 
 ### Global install
 
@@ -143,7 +143,7 @@ for d in \
   cp -r "$d" "$skill_root/"
 done
 
-cp planning-contract.md project.toml.template "$skill_root/"
+cp project.toml.template "$skill_root/"
 ```
 
 The `init --force` command renders `.claude/skills/project.toml` from
@@ -225,7 +225,7 @@ After vendoring, the target repo should have this runtime layout:
 
 | Installed location | Purpose |
 |---|---|
-| `.claude/skills/planning-contract.md` | Shared planning contract |
+| `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md` | Consolidated planning contract and v1 plan schema (optional local override at `.claude/skills/planning-contract.md`) |
 | `.claude/skills/project.toml` | Generated project-local config |
 | `scripts/task_manager.py` | Backend command surface |
 | `scripts/memory_audit.py` | Memory audit command surface |

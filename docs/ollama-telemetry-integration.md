@@ -29,8 +29,7 @@ For this workstation, select the physical checkout for the current process:
 $env:OLLAMA_TELEMETRY_REPO = Join-Path $env:MACHINE_CODE_ROOT 'AI4000\observability\ollama-telemetry'
 ```
 
-The former `%MACHINE_CODE_ROOT%Development\web\SevHQ\SevIQ\apps\ollama-telemetry`
-path remains a compatibility junction to this checkout. The setting above does
+The setting above does
 not persist environment changes, restart the telemetry services, or deploy code.
 
 Portable skills should resolve that env var or a project config value. They

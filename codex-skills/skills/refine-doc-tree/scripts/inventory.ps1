@@ -266,6 +266,33 @@ if ($Runs) {
         $rootSlash = $rootFull.Replace('\', '/')
         if ($rootSlash.StartsWith($gitTop + '/', [StringComparison]::OrdinalIgnoreCase)) { $runPrefix = $rootSlash.Substring($gitTop.Length + 1) + '/' }
     }
+    function Get-ChangedPages {
+        # The documents a commit changed under the root, with their lines. The
+        # inventory's rules decide what is a page, so an asset or an ignored
+        # page is not a page here either. A deleted page still counts, because
+        # its path needs no file.
+        param([string]$Commit)
+        $files = New-Object System.Collections.Generic.List[object]
+        # --no-relative names each file from the repository root, whatever the
+        # user's Git configuration, so the root's prefix can be taken off.
+        # --no-renames lists a removed page and an added page, not one pair.
+        foreach ($line in (& git -C $rootFull -c core.quotePath=false diff --numstat --no-renames --no-relative ($Commit + '^') $Commit -- . 2>$null)) {
+            $p = ([string]$line).Split([char]9)
+            if ($p.Length -lt 3) { continue }
+            $path = $p[2].Replace('\', '/')
+            if ($runPrefix) {
+                if (-not $path.StartsWith($runPrefix, [StringComparison]::Ordinal)) { continue }
+                $path = $path.Substring($runPrefix.Length)
+            }
+            if (-not $extSet.ContainsKey([IO.Path]::GetExtension($path).ToLowerInvariant())) { continue }
+            if (Test-Ignored $path) { continue }
+            $added = 0; $deleted = 0
+            if ($p[0] -match '^\d+$') { $added = [int]$p[0] }
+            if ($p[1] -match '^\d+$') { $deleted = [int]$p[1] }
+            $files.Add(@{ path = $path; added = $added; deleted = $deleted })
+        }
+        return ,$files
+    }
     $mergeByPr = @{}
     if ($gitTop) {
         # A pass merges from a lane named refine-doc-tree-pass. Only the subject
@@ -278,16 +305,28 @@ if ($Runs) {
         }
         foreach ($pass in $passes) {
             if ($pass.pr -and -not $mergeByPr.ContainsKey($pass.pr)) {
+                # Git matches a pattern anywhere in a message, so a later commit
+                # whose body names the pull request can come first. Its subject
+                # must be the merge, or end with the number in brackets.
                 $pattern = '(^Merge pull request #' + $pass.pr + ' |\(#' + $pass.pr + '\)$)'
-                $hit = & git -C $rootFull log --first-parent -E -1 --format=%H%x09%cs --grep=$pattern 2>$null
-                if ($hit) { $p = ([string]$hit).Split([char]9); $mergeByPr[$pass.pr] = @{ commit = $p[0]; date = $p[1] } }
+                foreach ($hit in (& git -C $rootFull log --first-parent -E --format=%H%x09%cs%x09%s --grep=$pattern 2>$null)) {
+                    $p = ([string]$hit).Split([char]9)
+                    if ($p.Length -ge 3 -and ($p[2] -match ('^Merge pull request #' + $pass.pr + ' ') -or $p[2] -match ('\(#' + $pass.pr + '\)$'))) {
+                        $mergeByPr[$pass.pr] = @{ commit = $p[0]; date = $p[1] }
+                        break
+                    }
+                }
             }
         }
-        # A pass that left a merge but no run line is still an edit of the tree.
+        # A pass that left a merge but no run line is still an edit of the tree,
+        # as long as the merge touched this tree.
         foreach ($pr in @($mergeByPr.Keys)) {
             $known = $false
             foreach ($pass in $passes) { if ($pass.pr -eq $pr) { $known = $true } }
-            if (-not $known) { $passes.Add(@{ date = $mergeByPr[$pr].date; budget = ''; values = @{}; pr = $pr; prField = $true; commit = $mergeByPr[$pr].commit; files = $null; inLedger = $false }) }
+            if (-not $known) {
+                $files = Get-ChangedPages $mergeByPr[$pr].commit
+                if ($files.Count -gt 0) { $passes.Add(@{ date = $mergeByPr[$pr].date; budget = ''; values = @{}; pr = $pr; prField = $true; commit = $mergeByPr[$pr].commit; files = $files; inLedger = $false }) }
+            }
         }
     }
     # Two run lines that name one pull request, as after a repeated merge, are one pass.
@@ -307,26 +346,13 @@ if ($Runs) {
     foreach ($pass in $passes) {
         if ($pass.pr -and $mergeByPr.ContainsKey($pass.pr)) { $pass.commit = $mergeByPr[$pass.pr].commit }
         if (-not $pass.commit) { continue }
-        $pass.files = New-Object System.Collections.Generic.List[object]
-        # --no-relative names each file from the repository root, whatever the
-        # user's Git configuration, so the root's prefix can be taken off.
-        # --no-renames lists a removed page and an added page, not one pair.
-        foreach ($line in (& git -C $rootFull -c core.quotePath=false diff --numstat --no-renames --no-relative ($pass.commit + '^') $pass.commit -- . 2>$null)) {
-            $p = ([string]$line).Split([char]9)
-            if ($p.Length -lt 3) { continue }
-            $path = $p[2].Replace('\', '/')
-            if ($runPrefix) {
-                if (-not $path.StartsWith($runPrefix, [StringComparison]::Ordinal)) { continue }
-                $path = $path.Substring($runPrefix.Length)
-            }
-            $added = 0; $deleted = 0
-            if ($p[0] -match '^\d+$') { $added = [int]$p[0] }
-            if ($p[1] -match '^\d+$') { $deleted = [int]$p[1] }
-            $pass.files.Add(@{ path = $path; added = $added; deleted = $deleted })
+        if ($null -eq $pass.files) { $pass.files = Get-ChangedPages $pass.commit }
+        foreach ($file in $pass.files) {
+            $path = $file.path
             if (-not $pages.ContainsKey($path)) { $pages[$path] = @{ path = $path; passes = 0; added = 0; deleted = 0; first = $pass.date; last = $pass.date } }
             $pages[$path].passes++
-            $pages[$path].added += $added
-            $pages[$path].deleted += $deleted
+            $pages[$path].added += $file.added
+            $pages[$path].deleted += $file.deleted
             $pages[$path].last = $pass.date
         }
     }
@@ -337,7 +363,7 @@ if ($Runs) {
     $changed = 0; $uncounted = 0; $addedTotal = 0; $deletedTotal = 0
     $runRows = foreach ($pass in $passes) {
         $added = 0; $deleted = 0; $count = 0
-        if ($pass.files) {
+        if ($null -ne $pass.files) {
             $count = $pass.files.Count
             foreach ($file in $pass.files) { $added += $file.added; $deleted += $file.deleted }
             if ($count -gt 0) { $changed++ }

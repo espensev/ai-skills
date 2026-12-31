@@ -368,12 +368,14 @@ cost is read-only. Run the inventory with `-Runs`:
 
 One line per pass: its date, budget, pages read, the pages it changed and the
 lines it added and removed, counted from the commit that merged its pull
-request. Then one line per page: the passes that touched it, the lines in and
-out, the first and the last date. Then the proposals, and one summary line
-with the totals, the tree's pages and lines now, and its size at the first and
-the last pass that recorded it. A pass with `PR=none` changed nothing. A pass
-whose pull request Git cannot find, or whose run line names none, leaves its
-counts empty. Without Git, only the run lines are listed. `-Since` starts the
+request. A page is what the inventory counts as a page: an asset or an ignored
+page is not counted. Then one line per page: the passes that touched it, the
+lines in and out, the first and the last date. Then the proposals, and one
+summary line with the totals, the tree's pages and lines now, and its size at
+the first and the last pass that recorded it. A pass with `PR=none` changed
+nothing. A pass whose pull request Git cannot find, or whose run line names
+none, leaves its counts empty. A merge that touched nothing in the tree is not
+a pass of it. Without Git, only the run lines are listed. `-Since` starts the
 list at that day.
 
 Lead with the totals, then the pages with the most change, then the open

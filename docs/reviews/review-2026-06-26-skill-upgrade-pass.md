@@ -8,45 +8,21 @@
 ## Historical Status
 
 The Gemini wrapper drift below became legacy-package hygiene after the
-Antigravity split. Both provider packages were removed on 2026-08-09; the body
-below remains a record of the June upgrade pass.
+Antigravity split. Both provider packages were removed on 2026-08-09; the
+findings below remain a record of the June upgrade pass.
+
+Full text through 2026-08-09: git show de057c5:docs/reviews/review-2026-06-26-skill-upgrade-pass.md
 
 ## Findings
 
-### High
+High: none. Medium: none.
 
-- None.
+- Low, [axis: standards]: `continuous-learning.toml`, `tdd.toml` and `telemetry-live-ops.toml` under `gemini-skills/.gemini/commands/` were tracked command wrappers outside `gemini-skills/package/install-manifest.json`. `scripts/Test-ReadyPackages.ps1` reported the three files as extra wrappers. Ready-package exports stayed correct because export and bootstrap are manifest-driven, but the source command folder was not a clean mirror of the shipping manifest. Recommended: move source-only wrappers out of `.gemini/commands/`, promote their target skills deliberately, or keep them with an explicit source-only policy.
 
-### Medium
-
-- None.
-
-### Low
-
-- [axis: standards] `gemini-skills/.gemini/commands/continuous-learning.toml`, `tdd.toml`, and `telemetry-live-ops.toml` are tracked command wrappers but remain outside `gemini-skills/package/install-manifest.json`.
-  Evidence: `scripts/Test-ReadyPackages.ps1` reports the three files as extra wrappers.
-  Impact: ready-package exports are still correct because export/bootstrap are manifest-driven, but the source command folder is not a clean mirror of the shipping manifest.
-  Recommendation: either move source-only wrappers out of `.gemini/commands/`, promote their target skills deliberately, or keep them with an explicit source-only policy.
-
-## Changes Made
+## Outcome
 
 - Added `scripts/Test-ReadyPackages.ps1` as the root ready-package validation and export-smoke gate.
-- Promoted `diagnosing-bugs` across:
-  - `claude-skills/skills/diagnosing-bugs/SKILL.md`
-  - `codex-skills/skills/diagnosing-bugs/SKILL.md`
-  - `gemini-skills/skills/diagnosing-bugs/SKILL.md`
-  - `gemini-skills/.gemini/commands/diagnosing-bugs.toml`
-- Updated manifests so the shipped counts are now Claude 20, Codex 32, Gemini 29, total 81.
-- Updated root/provider READMEs, release readiness docs, discovery notes, and package contract tests.
-
-## Verification
-
-- `.\scripts\Test-ReadyPackages.ps1` - pass, with the known extra-wrapper warning.
-- `python -m pytest tests/test_skill_docs_contract.py -q` in `claude-skills/` - pass, 9 passed.
-- `python -m pytest tests/test_skill_docs_contract.py -q` in `codex-skills/` - pass, 9 passed.
-- `git diff --check` - pass; only CRLF conversion warnings were emitted.
-
-## Coverage Notes
-
-- Deep-reviewed and changed the ready-package shipping path only: manifests, provider READMEs, the promoted skill bodies, Gemini wrapper, root validation, and docs.
-- Did not bulk-promote the imported top-level `skills/` tree or the large Gemini/ECC import. Those remain reference material until individual skills are adapted and manifest-listed.
+- Promoted `diagnosing-bugs` to Claude, Codex and Gemini, including `gemini-skills/.gemini/commands/diagnosing-bugs.toml`.
+- Updated the manifests to Claude 20, Codex 32 and Gemini 29 (81 in total), and the root and provider READMEs, release-readiness docs, discovery notes and package contract tests.
+- Verified with `.\scripts\Test-ReadyPackages.ps1` (pass, with the known extra-wrapper warning), the package contract tests (9 passed each in `claude-skills/` and `codex-skills/`) and `git diff --check` (pass, CRLF conversion warnings only).
+- Covered the ready-package shipping path only. The imported top-level `skills/` tree and the large Gemini and ECC import were not bulk-promoted; they remain reference material until individual skills are adapted and manifest-listed.

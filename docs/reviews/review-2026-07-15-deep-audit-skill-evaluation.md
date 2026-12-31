@@ -127,5 +127,6 @@ after its intentional source deletion. That point-in-time count and live-root
 comparison are superseded by the follow-up at the top of this review; they are
 not claims about the current installed projections.
 
-The hands-on Claude behavior benchmark is intentionally deferred and specified
-in [the evaluation plan](../plans/2026-07-15-deep-audit-claude-evaluation-plan.md).
+The hands-on Claude behavior benchmark is intentionally deferred; the plan that
+specified it was removed on 2026-12-31 (full text:
+`git show ea87145:docs/plans/2026-07-15-deep-audit-claude-evaluation-plan.md`).

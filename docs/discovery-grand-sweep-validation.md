@@ -3,7 +3,7 @@
 **Goal:** Continue improving and validating the grand-sweep workflow.
 **Date:** 2026-10-01
 **Status:** Partial: local engine documentation is available; live workflow tools are not exposed in this session.
-**Recommended next:** Direct source-only checker regression fix and documented engine-contract refinements.
+**Recommended next:** none; the source-only checker fix and engine-contract refinements landed 2026-10-01 (Implementation Evidence below). Live campaign validation remains unverified.
 
 ## Questions
 
@@ -47,11 +47,11 @@ The repository already uses synthetic copied-script Pester fixtures in `scripts/
 
 ## Recommendation
 
-Proceed with the narrow checker fix and make the recovery/accounting rules reflect the installed contract. Keep live campaign validation as a separately identified limitation; do not substitute a mock engine or launch another backend.
+The narrow checker fix landed and the recovery/accounting rules reflect the installed contract (see Implementation Evidence). Live campaign validation remains a separately identified limitation; do not substitute a mock engine or launch another backend.
 
 ## Implementation Evidence
 
 - Added a separate eight-line source-only metadata/support loop to `scripts/Test-ReadyPackages.ps1:425` without adding source-only skills to the shipping list.
 - Added `scripts/tests/Test-ReadyPackages.SourceOnly.Tests.ps1`, using fresh fixtures and native checker processes. Builder evidence: before the fix, eight new negative cases failed while five existing-boundary cases passed; after the fix, all 13 cases passed. Independent verification is recorded in the review report.
-- Stronger checking exposed missing discovery triggers in `claude-skills/skills/cc-workflow-builder/SKILL.md:3` and `claude-skills/skills/verify/SKILL.md:3`. Corrected only those descriptions; source-only selection and behavior were preserved.
+- Stronger checking exposed missing discovery triggers in `claude-skills/skills/cc-workflow-builder/SKILL.md:3` and `claude-skills/skills/verify/SKILL.md:3` (cc-workflow-builder was later retired; the verify recipe is now `claude-skills/skills/devhome-shell-verify`). Corrected only those descriptions; source-only selection and behavior were preserved.
 - Refined grand-sweep preflight, recovery, limits and accounting using the installed contract. No applications, live workflows or external stop controller were run.

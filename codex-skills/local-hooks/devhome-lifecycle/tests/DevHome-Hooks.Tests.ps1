@@ -780,12 +780,15 @@ This paragraph is intentionally ignored.
             $output.decision | Should -BeExactly 'block'
             $output.reason | Should -Match 'Handoff Relay'
             $output.reason | Should -Match ([regex]::Escape($target))
-            $output.reason | Should -Match 'not Codex native memory'
+            $output.reason | Should -Match 'separate from your native memory'
             $output.reason | Should -Match 'Write the handoff to the file at Draft'
-            $output.reason | Should -Match 'finish with 1-2 useful, self-contained sentences'
+            $output.reason | Should -Match 'close with two or three self-contained sentences'
             $output.reason | Should -Not -Match 'respond only with'
-            $output.reason | Should -Match 'use exactly `Preparing handoff\.`'
-            $output.reason | Should -Match 'Do not describe the proposed handoff contents'
+            $output.reason | Should -Match 'exactly `Preparing handoff\.`'
+            $output.reason | Should -Match 'belong in the draft and in your closing'
+            $output.reason | Should -Match '`## Summary`.*`## Next gate`'
+            $output.reason | Should -Match '`\[verified\] \.\.\. Evidence: \.\.\.`'
+            $output.reason | Should -Match 'at least one under every heading'
             $output.systemMessage | Should -BeExactly 'Preparing handoff.'
             $result.Output | Should -Not -Match 'System32'
             Test-Path -LiteralPath $target | Should -BeFalse -Because 'the hook delegates summarization to the active agent'
@@ -841,12 +844,14 @@ This paragraph is intentionally ignored.
             }
             $result.ExitCode | Should -Be 0
             $instruction = Get-HandoffRelayInstruction -Output $result.Output
-            $instruction | Should -Match 'finish with 1-2 useful, self-contained sentences'
-            $instruction | Should -Match "summarize the task's concrete outcome or finding"
-            $instruction | Should -Match 'suggested next action or unresolved blocker'
-            $instruction | Should -Match 'no follow-up is needed.*without inventing work'
-            $instruction | Should -Match 'Never end with only a handoff status or a generic acknowledgement'
-            $instruction | Should -Match 'Do not claim publication from the draft write'
+            $instruction | Should -Match 'close with two or three self-contained sentences'
+            $instruction | Should -Match 'Lead with the concrete outcome or finding'
+            $instruction | Should -Match 'next action that moves the work forward, or the blocker and who resolves it'
+            $instruction | Should -Match 'one line per decision with your suggested answer'
+            $instruction | Should -Match 'complete and needs no follow-up, say so'
+            $instruction | Should -Match 'A handoff status or a generic acknowledgement alone is not a closing'
+            $instruction | Should -Match 'the draft write is not publication'
+            $instruction | Should -Match 'the repair that keeps the capability'
             $instruction | Should -Not -Match 'respond only with|Handoff prepared for automatic publication'
         }
 

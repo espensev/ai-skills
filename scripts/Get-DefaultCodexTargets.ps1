@@ -28,29 +28,44 @@ function Get-DefaultCodexTargets {
         }
     }
 
-    $profileHome = Join-Path $HOME '.codex'
     $paths = @()
     $candidates = @()
     if ($env:CODEX_HOME) { $candidates += $env:CODEX_HOME }
-    # The DevHome profile alias can reach the CLI companion via the legacy
-    # codex-app junction. Discover that CLI through its own managed directory.
+    $candidates += Join-Path $HOME '.codex'
     $mapped = $desktop -and $desktop -ine $accounts
     $excluded = @()
     if ($codeRoot) {
-        $excluded = @($profileHome, $accounts, $desktop, (Join-Path $stateRoot 'codex/codex-app'))
+        $excluded = @($accounts, $desktop, (Join-Path $stateRoot 'codex/codex-app'))
     }
-    if (-not $codeRoot) { $candidates += $profileHome }
     if ($codeRoot -and (Test-Path -LiteralPath $accounts -PathType Container)) {
         $candidates += @(Get-ChildItem -LiteralPath $accounts -Directory -ErrorAction SilentlyContinue |
             Select-Object -ExpandProperty FullName)
     }
 
-    foreach ($candidate in $candidates) {
+    :nextHome foreach ($candidate in $candidates) {
         $homePath = [IO.Path]::GetFullPath($candidate).TrimEnd('\', '/')
-        $resolved = (Get-PathIdentity $homePath).TrimEnd('\', '/')
-        if ($homePath -in $excluded -or $resolved -in $excluded) { continue }
-        # A mapped CLI can legitimately use either of the old folder names.
-        if (-not $mapped -and (Split-Path -Leaf $resolved) -in 'codex-app', 'codex-accounts') { continue }
+        $resolved = $homePath
+        # A plain profile is a CLI home. Check each junction hop so the legacy
+        # codex/codex-app alias stays excluded even when it leads to a CLI.
+        for ($hop = 0; ; $hop++) {
+            if ($resolved -in $excluded) { continue nextHome }
+            if (-not $mapped -and (Split-Path -Leaf $resolved) -in 'codex-app', 'codex-accounts') {
+                continue nextHome
+            }
+            $item = Get-Item -LiteralPath $resolved -Force -ErrorAction SilentlyContinue
+            if ($item -and $item.LinkType) {
+                $target = [string]@($item.Target)[0]
+                if (-not $target) { throw "Unresolved Codex home link: $resolved" }
+                $resolved = [IO.Path]::GetFullPath($target, (Split-Path -Parent $resolved)).TrimEnd('\', '/')
+            }
+            else {
+                # The home itself may sit immediately below a linked parent.
+                $identity = (Get-PathIdentity $resolved).TrimEnd('\', '/')
+                if ($identity -ieq $resolved) { break }
+                $resolved = $identity
+            }
+            if ($hop -ge 31) { throw "Too many Codex home links: $homePath" }
+        }
 
         $skills = Join-Path $candidate 'skills'
         # Only maintain account homes that already have a managed installation.

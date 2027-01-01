@@ -7,6 +7,9 @@ complete and deployable from this repository.
 **Status:** complete
 **Recommended next:** Plan a narrow packaging and deployment-contract change;
 do not deploy the current dirty checkout.
+**Document role:** pre-implementation discovery snapshot; counts, versions, and
+status statements below describe the checkout inspected on 2026-08-30, not
+live status.
 
 ## Questions
 
@@ -191,6 +194,11 @@ promotion need separate gates.
 - After the owned change is isolated and committed, which exact Codex and Claude
   provider versions and Remember acceptance result should be captured in the
   next lock?
+- Resolved 2026-11-22: the seven backed-up directories were retired as unused
+  skills and are listed in
+  [`../scripts/retired-skills.json`](../scripts/retired-skills.json). The
+  `verify` recipe continues as the source-only generated skill
+  `devhome-shell-verify` (renamed 2026-12-18).
 
 ## Recommendation
 

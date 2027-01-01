@@ -6,6 +6,9 @@ review-controller and Handoff Relay workflow reproducible and durable.
 **Status:** complete
 **Recommended next:** Ready to plan the package/acceptance changes; do not
 promote the current environment lock first.
+**Document role:** read-only discovery snapshot; counts, versions, and gate
+results below describe the checkout and environment observed on 2026-08-30, not
+live status.
 
 ## Questions
 
@@ -131,6 +134,11 @@ owned change:
 - Actual end-to-end Claude specialist execution was not run in this read-only
   discovery; only source, package, hashes, gates, and environment observation
   were checked.
+- Later change: the former Windows Remember adapter was retired in lifecycle
+  0.3.1, and Remember capture now belongs to the upstream
+  `remember@remember-dev` plugin, so the Remember gates and risks above describe
+  the retired adapter
+  ([lifecycle README](../codex-skills/local-hooks/devhome-lifecycle/README.md)).
 
 ## Recommendation
 

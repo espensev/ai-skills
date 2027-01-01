@@ -68,8 +68,8 @@ When preparing assignments or judging returns, load [the PASS 0 checklist and pa
 Use the repository's existing review or status location for required records.
 Save the structural map, findings, plan, worker and verifier packets and
 gate decisions as each becomes due. If a required record cannot be saved
-within scope, show the proposed content inline and stop before the dependent
-action.
+within scope, show the proposed content inline, leave the action that
+depends on it, and continue the rest.
 
 Separate work status from the verdict. A completed review can return FAIL.
 Require evidence for each criterion, including what was inspected for a

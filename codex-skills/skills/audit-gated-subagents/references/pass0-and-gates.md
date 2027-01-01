@@ -3,8 +3,8 @@
 Use this reference for full audit-gated campaigns. Keep the controller in charge
 of scope, safety, integration, and final acceptance. For report-only work,
 use just the requested checks and report inline. A required campaign record
-must be saved before the action it governs. Stop before that action if
-writing the record is outside the authorized scope.
+must be saved before the action it governs. If writing the record is outside
+the authorized scope, leave that action and continue the rest.
 
 ## PASS 0 Structural Map
 

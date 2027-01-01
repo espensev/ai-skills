@@ -7,7 +7,8 @@ description: "Use for bounded codebase questions about dependencies, impact, pat
 
 Answer the question from repository evidence. Return findings inline by default.
 Read-only requests leave files untouched. Discovery alone never authorizes
-implementation, campaign planning or agent dispatch.
+implementation or campaign planning. The researchers it dispatches stay
+read-only.
 
 ## Frame the question
 
@@ -38,8 +39,8 @@ they could change the answer. State search limits that affect completeness.
 | Public interface | Trace exports, route registrations, configuration keys and signatures to their definitions. |
 
 If a question grows beyond roughly 20 files, split it by module or entry point.
-Use parallel research only when authorized and useful for independent work,
-with at most three researchers. A small lookup needs no delegation.
+Use parallel research when it is useful for independent work, with at most
+three researchers. A small lookup needs no delegation.
 
 ## Optimization questions
 

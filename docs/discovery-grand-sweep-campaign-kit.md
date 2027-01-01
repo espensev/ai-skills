@@ -31,7 +31,7 @@ review, apply mode no longer deletes recursively: it copies the canonical
 files, removes only the computed extras, and drops empty directories; it
 refuses a target that is a file or a reparse point. Running
 `scripts/tests/*.Tests.ps1` requires Pester 5+ (the gate uses the DevHome
-runtime, which provides Pester 6.2.0 — the tests there run 11/11); bare
+runtime, which provides Pester 6.2.0); bare
 `pwsh -NoProfile` on this machine only sees Pester 3.4.0 and cannot run
 them.
 
@@ -73,4 +73,5 @@ as primary evidence and settled several claims.
 
 Eval: `grand-sweep-basic-001` keeps its original tokens and gains kit checks
 (`crew.py`, `freeze`, `lifecycle`, `build/kit`, `repository root`); the mock
-response and committed snapshot still score 35/35 offline.
+response and committed snapshot still pass offline
+(`codex-skills/eval/results/latest.json`: 5.0/5.0).

@@ -431,6 +431,8 @@ Describe "default target selection" -Tag 'TargetResolution' {
             param ([string]$ScriptPath)
 
             $text = Get-Content -Raw -LiteralPath $ScriptPath
+            $shared = Join-Path (Split-Path -Parent $ScriptPath) 'Get-DefaultCodexTargets.ps1'
+            $text += "`n" + (Get-Content -Raw -LiteralPath $shared)
             $tokens = $null
             $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)

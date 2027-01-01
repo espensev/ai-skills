@@ -100,77 +100,6 @@ function Get-UniquePaths {
     return @($Result)
 }
 
-function Get-DefaultCodexTargets {
-    $Paths = @()
-    $resolveIdentity = {
-        param ([string]$Path)
-        if ([string]::IsNullOrWhiteSpace($Path)) { return '' }
-        return (Get-PathIdentity $Path).TrimEnd(
-            [System.IO.Path]::DirectorySeparatorChar,
-            [System.IO.Path]::AltDirectorySeparatorChar
-        )
-    }
-    $testDesktopHome = {
-        param ([string]$HomePath)
-        $resolved = & $resolveIdentity $HomePath
-        if ([string]::IsNullOrWhiteSpace($resolved)) { return $false }
-        $leaf = Split-Path -Leaf $resolved
-        return ($leaf -ieq 'codex-app' -or $leaf -ieq 'codex-accounts')
-    }
-    $testManagedAccountSkills = {
-        param ([string]$SkillsRoot)
-        return (
-            (Test-Path -LiteralPath (Join-Path $SkillsRoot 'project.toml.template') -PathType Leaf) -or
-            (Test-Path -LiteralPath (Join-Path $SkillsRoot 'qa\SKILL.md') -PathType Leaf)
-        )
-    }
-
-    if (-not [string]::IsNullOrWhiteSpace($env:CODEX_HOME) -and -not (& $testDesktopHome $env:CODEX_HOME)) {
-        $resolvedCodexHome = & $resolveIdentity $env:CODEX_HOME
-        $codexParent = Split-Path -Parent $resolvedCodexHome
-        $codexParentLeaf = if ($codexParent) { Split-Path -Leaf $codexParent } else { '' }
-        $codexHomeSkills = Join-Path $env:CODEX_HOME 'skills'
-        if ($codexParentLeaf -ine 'codex-accounts' -or (& $testManagedAccountSkills $codexHomeSkills)) {
-            $Paths += $codexHomeSkills
-        }
-    }
-
-    $AgentsSkills = Join-Path $HOME '.agents\skills'
-    if (Test-Path -LiteralPath $AgentsSkills -PathType Container) {
-        $Paths += $AgentsSkills
-    }
-
-    $HomeCodex = Join-Path $HOME '.codex'
-    if (-not (& $testDesktopHome $HomeCodex)) {
-        $Paths += (Join-Path $HomeCodex 'skills')
-    }
-
-    if (-not [string]::IsNullOrWhiteSpace($env:MACHINE_CODE_ROOT)) {
-        if (-not (Test-FullyQualifiedPath $env:MACHINE_CODE_ROOT)) {
-            throw 'MACHINE_CODE_ROOT must be fully qualified'
-        }
-        $AgentsStateSkills = Join-Path $env:MACHINE_CODE_ROOT 'DevHome/state/agents/skills'
-        if (Test-Path -LiteralPath $AgentsStateSkills -PathType Container) {
-            $Paths += $AgentsStateSkills
-        }
-        $LegacyCodexSkills = Join-Path $env:MACHINE_CODE_ROOT 'DevHome/state/codex/skills'
-        if (Test-Path -LiteralPath $LegacyCodexSkills -PathType Container) {
-            $Paths += $LegacyCodexSkills
-        }
-        $AccountsRoot = Join-Path $env:MACHINE_CODE_ROOT 'DevHome/state/codex-accounts'
-        if (Test-Path -LiteralPath $AccountsRoot -PathType Container) {
-            foreach ($acct in Get-ChildItem -LiteralPath $AccountsRoot -Directory -ErrorAction SilentlyContinue) {
-                $acctSkills = Join-Path $acct.FullName 'skills'
-                if (& $testManagedAccountSkills $acctSkills) {
-                    $Paths += $acctSkills
-                }
-            }
-        }
-    }
-
-    return Get-UniquePaths @($Paths)
-}
-
 function Get-DefaultClaudeTargets {
     $Paths = @()
     # CLAUDE_CONFIG_DIR is the native selector set by the Claude account
@@ -421,7 +350,8 @@ function Compare-ProviderPackage {
     }
 }
 
-if (-not $CodexTargets) {
+if ($Provider -ne 'Claude' -and -not $CodexTargets) {
+    . (Join-Path $ScriptRoot 'Get-DefaultCodexTargets.ps1')
     $CodexTargets = Get-DefaultCodexTargets
 }
 if (-not $ClaudeTargets) {

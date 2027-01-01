@@ -7,7 +7,8 @@ description: "Use for bounded codebase questions about dependencies, impact, pat
 
 Answer the question from repository evidence. Return findings inline by default.
 Read-only requests leave files untouched. Discovery alone never authorizes
-implementation, campaign planning or agent dispatch.
+implementation or campaign planning. The researchers it dispatches stay
+read-only.
 
 ## Frame the question
 

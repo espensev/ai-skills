@@ -32,7 +32,13 @@ function Get-DefaultCodexTargets {
     $paths = @()
     $candidates = @()
     if ($env:CODEX_HOME) { $candidates += $env:CODEX_HOME }
-    # On DevHome the profile junction belongs to Desktop, even when absent.
+    # The DevHome profile alias can reach the CLI companion via the legacy
+    # codex-app junction. Discover that CLI through its own managed directory.
+    $mapped = $desktop -and $desktop -ine $accounts
+    $excluded = @()
+    if ($codeRoot) {
+        $excluded = @($profileHome, $accounts, $desktop, (Join-Path $stateRoot 'codex/codex-app'))
+    }
     if (-not $codeRoot) { $candidates += $profileHome }
     if ($codeRoot -and (Test-Path -LiteralPath $accounts -PathType Container)) {
         $candidates += @(Get-ChildItem -LiteralPath $accounts -Directory -ErrorAction SilentlyContinue |
@@ -42,9 +48,9 @@ function Get-DefaultCodexTargets {
     foreach ($candidate in $candidates) {
         $homePath = [IO.Path]::GetFullPath($candidate).TrimEnd('\', '/')
         $resolved = (Get-PathIdentity $homePath).TrimEnd('\', '/')
-        if (($codeRoot -and $homePath -ieq $profileHome) -or
-            (Split-Path -Leaf $resolved) -in 'codex-app', 'codex-accounts' -or
-            $resolved -ieq $desktop -or $homePath -ieq $desktop) { continue }
+        if ($homePath -in $excluded -or $resolved -in $excluded) { continue }
+        # A mapped CLI can legitimately use either of the old folder names.
+        if (-not $mapped -and (Split-Path -Leaf $resolved) -in 'codex-app', 'codex-accounts') { continue }
 
         $skills = Join-Path $candidate 'skills'
         # Only maintain account homes that already have a managed installation.

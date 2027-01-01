@@ -143,12 +143,17 @@ or unrecognized transcripts retain the recovery path. Tool activity is a
 conservative checkpoint signal, including read-only tools; this is not yet an
 explicit project opt-in policy or a semantic change detector.
 
-In that recovery protocol, the agent edits only the draft, then ends with 1-2 useful, self-contained
-sentences summarizing the task outcome and the most relevant next action or
-blocker. If no follow-up is needed, it says so without inventing work. A handoff
-status or generic acknowledgement alone is insufficient. It condenses the
-earlier answer without repeating it in full or repeating its Run closeout,
-and does not claim publication from the draft write.
+In that recovery protocol, the agent edits only the draft, then closes with two
+or three self-contained sentences: the concrete outcome with the commits, pull
+requests or paths that show it, then the next action that moves the work
+forward, or the blocker and who resolves it. Each decision the owner owes gets
+one line with a suggested answer. When the work is complete and needs no
+follow-up, it says so. A handoff status or generic acknowledgement alone is
+insufficient. It condenses the earlier answer, leaves its Run closeout where it
+stands, and leaves the publication result to the relay. Both prompts share one
+format text: every heading needs a bullet, owner decisions and open defects go
+under Open risks with the suggested answer or the repair that keeps the
+capability, and Next gate names the next action before the plan for later work.
 The second Stop validates the state and draft, takes a per-project lock, rejects
 a changed canonical hash as a preserved conflict, and atomically publishes
 `remember.md`.

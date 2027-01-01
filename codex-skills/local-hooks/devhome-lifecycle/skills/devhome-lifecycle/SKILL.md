@@ -93,11 +93,14 @@ session-scoped temporary state, structurally cleans the seven-section handoff,
 then hash-checks and atomically publishes under a project lock. Exact section
 names are accepted with or without Markdown heading prefixes. Stop preparation and
 the final outcome surface as bounded plain-language UI messages; internal error
-codes stay in health records. After a Stop recovery prompt, end with 1-2 self-contained
-sentences summarizing the task outcome and a useful next action or blocker;
-state when no follow-up is needed without inventing work. Never end with only
-handoff status or a generic acknowledgement, repeat the full substantive answer
-or Run closeout, or claim publication from a draft write. Read
+codes stay in health records. After a Stop recovery prompt, close with two or
+three self-contained sentences: the concrete outcome with the commits, pull
+requests or paths that show it, then the next action that moves the work
+forward, or the blocker and who resolves it. Give each decision the owner owes
+one line with your suggested answer, and say so when the work is complete and
+needs no follow-up. Condense the earlier answer, leave its Run closeout where it
+stands, and leave the publication result to the relay; a handoff status or a
+generic acknowledgement alone is not a closing. Read
 the global most-recent redacted
 result at `D:\DevHome\state\remember\handoff-relay\latest-status.json`; it can
 be overwritten by a later project. Do not edit or promote draft/conflict files
@@ -105,7 +108,10 @@ by hand. State-less raw drafts are quarantined as orphaned on the next attempt
 for that project. The cleaner removes unsupported forms and explicit
 speculation. Both prompts state the exact section budgets from the validator's
 shared definition, including labels and evidence. Follow those budgets and put
-the current user priority first; link deferred work separately. Over-budget
+the current user priority first as the next action; link the plan for later
+work separately. Record each decision the owner owes and each open defect under
+Open risks, with your suggested answer or the repair that keeps the capability.
+Over-budget
 content fails the whole draft with `draft-budget-exceeded`, retaining the old
 canonical context and the original draft, without another continuation. Exact
 duplicates can be removed, but facts and gates are never clipped to fit.

@@ -1175,8 +1175,24 @@ function Get-HandoffBudgetInstruction {
         $spec = $specs[$section]
         $lines += "- ${section}: $($spec.MaxItems) bullets, $($spec.MaxWords) words total, $($spec.MaxItemWords) words per bullet."
     }
-    $lines += "Body: $MaxPublishedWords words total. Each bullet: $MaxItemCharacters Unicode text elements and $MaxItemUtf8Bytes UTF-8 bytes. Over-budget drafts are retained as failures; no facts are clipped to fit. Put the current priority first in Next gate and link a separate note for deferred work."
+    $lines += "Body: $MaxPublishedWords words total. Each bullet: $MaxItemCharacters Unicode text elements and $MaxItemUtf8Bytes UTF-8 bytes. Count before you write: the relay publishes a draft only when it fits every maximum, and keeps an over-budget draft whole and unpublished. Fit by tightening the wording and moving detail to the linked plan, so every fact stays."
     return $lines -join "`n"
+}
+
+# One wording of the handoff format for both prompts. A doubled backtick is a
+# literal backtick in an expandable here-string; a single one is swallowed.
+function Get-HandoffFormatInstruction {
+    $budgetInstruction = Get-HandoffBudgetInstruction
+    return @"
+Use these exact Markdown headings in this order: ``## Summary``, ``## Outcome``, ``## Verified state``, ``## Changed surfaces``, ``## Verification``, ``## Open risks``, ``## Next gate``. Write bullets only, at least one under every heading. ``None.`` serves where a section has nothing to report; Verified state always names at least one checked fact.
+- Summary, Outcome, Changed surfaces and Verification: plain facts you checked in this session.
+- Verified state: ``[verified] ... Evidence: ...``, each naming a checkable token in backticks: a commit sha, branch, path, or test name.
+- Open risks: ``[risk] ... Basis: ...``, or ``None.`` Whatever you could not check goes here with its basis. So does each decision the owner owes, with your suggested answer, and each open defect, with its cause and the repair that keeps the capability.
+- Next gate: first the current priority as the next action, concrete enough to start at once; then the issue, pull request or note that holds the plan for later work.
+Current verified state outranks the old handoff. The relay publishes bullets only: it drops code fences, prose outside bullets and, in the first five sections, any bullet that hedges (maybe, likely, seems, unclear).
+
+$budgetInstruction
+"@.Trim()
 }
 
 function ConvertTo-CleanHandoff {
@@ -1671,7 +1687,7 @@ function Initialize-HandoffDraft {
 function Write-DraftInstruction {
     param([object] $Context, [object] $Paths, [switch] $BeforeModel, [int] $QuarantinedDrafts = 0)
 
-    $budgetInstruction = Get-HandoffBudgetInstruction
+    $formatInstruction = Get-HandoffFormatInstruction
     if ($BeforeModel) {
         $instruction = @"
 Handoff Relay: an active draft transaction is ready for this turn.
@@ -1680,15 +1696,13 @@ Canonical: $($Context.Target)
 Workspace: $($Context.Workspace)
 Draft: $($Paths.Draft)
 
-This turn's handoff destination is Draft. The canonical declaration remains routing information; do not also write canonical. This is bounded Remember project state, not Codex native memory.
+Write this turn's handoff to Draft, the only handoff file you write. Canonical stays routing information: the relay publishes to it. This is bounded Remember project state, separate from your native memory.
 
-Complete all requested work and verification first. Immediately before your final answer, write the current handoff using a dedicated apply_patch call that adds only Draft. In code mode use exactly text(await tools.apply_patch("PATCH")); and replace "PATCH" with the full patch as one double-quoted JSON string. Encode each line break as \n. Then give the normal useful final answer, including any required Run closeout. Do not shorten the requested deliverable or claim publication: Stop validates, hash-checks and atomically publishes afterward. No preparation tool call is needed.
+Finish all requested work and its verification first. Immediately before your final answer, write the current handoff in a dedicated apply_patch call that adds only Draft. In code mode use exactly text(await tools.apply_patch("PATCH")); and replace "PATCH" with the full patch as one double-quoted JSON string. Encode each line break as \n. Then give your normal final answer at full length, with any required Run closeout: lead with the result, name the next action that moves the work forward, and give a suggested answer for each decision the owner owes. Stop validates, hash-checks and atomically publishes afterward, and the relay reports that result itself. Start the draft directly; it needs no preparation tool call.
 
-If more work or user steering arrives after drafting, finish that work; Stop will request a fresh draft. For a short tool-free Q&A ending in a question mark, with question and reply each at most 500 characters and no handoff request, skip drafting. Background work retains the existing bypass. Missing instructions or an uncertain draft retain Stop recovery.
+When more work or user steering arrives after drafting, finish that work; Stop then requests a fresh draft. A short tool-free Q&A needs no draft: a question ending in a question mark, question and reply each at most 500 characters, and no handoff request. Background work keeps its existing bypass. Stop recovers a missing instruction or an uncertain draft.
 
-Use these exact headings in order: ## Summary, ## Outcome, ## Verified state, ## Changed surfaces, ## Verification, ## Open risks, ## Next gate. Use bullets only, [verified] ... Evidence: ... for verified facts, and [risk] ... Basis: ... or None. for risks. Each [verified] bullet names a checkable token in backticks: a commit sha, branch, path, or test name; anything you cannot check belongs under Open risks with its basis. Current verified state outranks old notes. Include no speculation, process narration, code fences or unsupported claims.
-
-$budgetInstruction
+$formatInstruction
 "@.Trim()
         @{ hookSpecificOutput = @{ hookEventName = 'UserPromptSubmit'; additionalContext = $instruction } } |
             ConvertTo-Json -Depth 10 -Compress | Write-Output
@@ -1696,21 +1710,19 @@ $budgetInstruction
     }
 
     $instruction = @"
-Handoff Relay: prepare the concise next-session handoff before finishing.
+Handoff Relay: write the concise handoff that lets the next session continue this work at once.
 
 Canonical: $($Context.Target)
 Workspace: $($Context.Workspace)
 Draft: $($Paths.Draft)
 
-Write the handoff to the file at Draft with a file-editing tool; do not edit the canonical file. The relay will clean, validate, hash-check, lock, and atomically publish it on the next Stop pass. This is bounded Remember project state, not Codex native memory.
+Write the handoff to the file at Draft with a file-editing tool. Draft is the only file you edit: on the next Stop pass the relay cleans, validates, hash-checks and locks it, then publishes it atomically to Canonical. This is bounded Remember project state, separate from your native memory.
 
-After the draft write succeeds, finish with 1-2 useful, self-contained sentences: summarize the task's concrete outcome or finding, then give the most relevant suggested next action or unresolved blocker. If the task is complete and no follow-up is needed, say so without inventing work. Never end with only a handoff status or a generic acknowledgement. Condense the earlier answer instead of repeating it in full; do not repeat its Run closeout. Do not claim publication from the draft write; the relay will surface the publication result separately.
+Before the file edit, write one line of commentary, exactly ``Preparing handoff.`` The handoff contents, verification and outcome belong in the draft and in your closing.
 
-Before the file edit, keep any commentary to a single line: use exactly ``Preparing handoff.`` Do not describe the proposed handoff contents, verification, or outcome in commentary.
+After the draft write succeeds, close with two or three self-contained sentences. Lead with the concrete outcome or finding and the commits, pull requests or paths that show it. Then name the next action that moves the work forward, or the blocker and who resolves it. When the owner owes a decision, add one line per decision with your suggested answer. When the work is complete and needs no follow-up, say so. Condense the earlier answer and leave its Run closeout where it stands. A handoff status or a generic acknowledgement alone is not a closing, and the draft write is not publication: the relay reports the publication result separately.
 
-Use these exact Markdown headings in this order: `## Summary`, `## Outcome`, `## Verified state`, `## Changed surfaces`, `## Verification`, `## Open risks`, `## Next gate`. Use bullets only. Verified-state bullets use `[verified] ... Evidence: ...` and each names a checkable token in backticks: a commit sha, branch, path, or test name; anything you cannot check belongs under Open risks with its basis. Risk bullets use `[risk] ... Basis: ...`, or `None.`. Do not include guesses, speculation, unsupported claims, process narration, code fences, or extra prose. Current verified state outranks the old handoff.
-
-$budgetInstruction
+$formatInstruction
 "@.Trim()
     $preparationMessage = 'Preparing handoff.'
     if ($quarantinedDrafts -gt 0) {

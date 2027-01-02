@@ -48,6 +48,16 @@ Check for client-specific commands and local dependencies first. For example,
 `devhome-shell-verify` requires DevHome. The release installer and exporter still target
 Claude and Codex only.
 
+## ZCode subagents
+
+ZCode's standing team is authored in
+[`zcode-skills/agent-definitions/`](zcode-skills/agent-definitions/README.md):
+six workers generated from the Claude definitions and six authored for ZCode,
+five of them for documentation (a survey, a refine, a prune by age, a merge of
+two pages and a critic for the edit). Project the folder into the ZCode home
+with `scripts/Sync-ZCodeAgents.ps1 -Apply`. The projection removes nothing,
+and its contracts run in the release readiness suite.
+
 ## Quick Start
 
 **Run the release checklist**:
@@ -284,6 +294,7 @@ ready and applies the `portable-runtime` strategy to Claude and Codex.
 codex-skills/       Codex package — skills, contracts, Python runtime
 claude-skills/      Claude package — skills, contracts, Python runtime
 grok-skills/        Grok skills for direct installation
+zcode-skills/       ZCode agent definitions, projected into the ZCode home
 skills-src/         Shared sources for Claude, Codex and Grok
 scripts/            Export automation and cross-provider wanted-state observer
 docs/               Release notes and readiness tracking

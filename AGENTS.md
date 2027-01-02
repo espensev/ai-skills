@@ -62,6 +62,12 @@ documents.
   Follow the [Grok instructions](README.md#grok-skills) for direct installation.
   Author `expert-team` and its crew under `grok-skills/`. Keep them outside
   the generator and the portable manifests.
+- Author ZCode workers under `zcode-skills/agent-definitions/`. The six
+  shared workers are generated from the Claude definitions by
+  `scripts/build_zcode_agents.py`; edit them there or in `source.json`, then
+  regenerate and run `--check`. `scripts/Sync-ZCodeAgents.ps1` projects the
+  folder into the ZCode home and removes nothing. Keep the folder outside
+  the skill generator and the portable manifests.
 - Before changing installed skills or hooks, [check each account](docs/local-agent-skill-access.md#check-each-account).
   Resolve differences in the owning source before a refresh. Keep account
   settings, credentials and session history separate.

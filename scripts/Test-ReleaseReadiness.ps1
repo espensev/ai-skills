@@ -244,6 +244,14 @@ if (-not $SkipUnitTests) {
         }
     }
 
+    Invoke-Step "ZCode agents projection contracts" {
+        $ZCodeAgentsSyncTestPath = Join-Path $RepoRoot (Join-Path "scripts" (Join-Path "tests" "Sync-ZCodeAgents.Tests.ps1"))
+        $ZCodeAgentsSyncResult = Invoke-Pester -Path $ZCodeAgentsSyncTestPath -Output Normal -PassThru
+        if ($ZCodeAgentsSyncResult.FailedCount -ne 0) {
+            throw "ZCode agents projection contracts failed: $($ZCodeAgentsSyncResult.FailedCount)"
+        }
+    }
+
     Invoke-Step "Telemetry repository resolution contracts" {
         $TelemetryTestPath = Join-Path $RepoRoot "scripts\tests\TelemetryRepositoryRoot.Tests.ps1"
         $TelemetryResult = Invoke-Pester -Path $TelemetryTestPath -Output Normal -PassThru

@@ -259,7 +259,10 @@ The plugin account defaults to `main`, at `D:\DevHome\state\codex`.
 plugin cache. Account names use letters, digits and hyphens, begin with a letter,
 and contain at most 32 characters; matching is case-insensitive. Missing account
 homes and paths that escape the physical DevHome state root are rejected.
-Ambient `CODEX_HOME` never selects the plugin target. Ordinary skill installation
+Ambient `CODEX_HOME` never selects the plugin target. The script starts
+the Codex program that `CODEX_EXE` names, because the launcher behind a plain
+`codex` selects its own account. It asks only about the `ai-skills` marketplace,
+so another source with a missing folder does not stop it. Ordinary skill installation
 keeps its existing destination rules, and the three Codex runtime files remain
 at `D:\DevHome\state\codex` for every plugin account.
 

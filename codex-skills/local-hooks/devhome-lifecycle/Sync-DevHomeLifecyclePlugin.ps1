@@ -16,8 +16,10 @@ param(
     [Parameter(Mandatory = $false)]
     [switch] $Force,
 
+    # The published Codex program. The DevHome launcher behind a plain 'codex'
+    # selects its own account and would change that one instead of -Account.
     [Parameter(Mandatory = $false)]
-    [string] $CodexCommand = 'codex',
+    [string] $CodexCommand = $($env:CODEX_EXE ?? 'codex'),
 
     [Parameter(Mandatory = $false)]
     [string] $VerifierPath = $(

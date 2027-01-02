@@ -382,6 +382,20 @@ exit /b 64
         $result.PluginInstalled | Should -BeTrue
     }
 
+    It 'starts the published Codex program by default, not the launcher behind codex' {
+        $savedExecutable = $env:CODEX_EXE
+        try {
+            $env:CODEX_EXE = $script:Fake.CodexCommand
+            $result = & $script:Synchronizer -CodexHome $script:Fake.CodexHome -AllowTestOnlyCodexHomeOverride -Check
+        }
+        finally {
+            $env:CODEX_EXE = $savedExecutable
+        }
+
+        $result.CodexExecutable | Should -BeExactly $script:Fake.CodexCommand
+        $result.Status | Should -BeExactly 'MISSING'
+    }
+
     It 'registers the marketplace, installs the plugin, and proves the closed payload converged' {
         $result = Invoke-TestSynchronizer
         $state = Get-FakeState

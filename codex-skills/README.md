@@ -20,8 +20,6 @@ consumer-repo copy instructions.
 | `skills/<skill>/SKILL.md` | Installable skill definitions |
 | `analysis-schema.md` | Optional analysis schema reference for `analysis_v2` |
 | `project.toml.template` | Config template rendered into `.codex/skills/project.toml` by `init --force` |
-
-The shared planning contract, v1 plan schema, and planning handoff live in DevHome at `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`.
 | `pyproject.toml` | Local validation and development tooling config |
 | `AGENTS.md` | Package development conventions |
 | [`agent-definitions/`](agent-definitions/README.md) | Codex worker files generated from the Claude agent definitions, with check and compare commands |
@@ -41,6 +39,8 @@ The shared planning contract, v1 plan schema, and planning handoff live in DevHo
 | `tests/` | Portability and runtime verification tests |
 | `local-hooks/devhome-lifecycle/` | Source-only local plugin and DevHome lifecycle hook authority; excluded from portable installs and exports |
 | `.github/workflows/validate.yml` | Package validation pipeline |
+
+The shared planning contract, v1 plan schema, and planning handoff live in DevHome at `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`.
 
 Select or refresh that machine-local companion only from the Ai-Skills
 repository root:

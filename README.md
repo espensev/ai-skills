@@ -272,8 +272,10 @@ The read-only cross-provider observer at
 [`scripts/AiEnvironment`](scripts/AiEnvironment/README.md) compares reviewed
 intent, a candidate or accepted lock, and the effective Codex/Claude state. It
 reports source, projection, activation, trust, compatibility, and acceptance as
-separate reason-coded lanes. Phase 1 exposes `Get`, `Plan`, and `Test` only; it
-does not change provider configuration or apply a plan.
+separate reason-coded lanes. It exports six functions: `Get-AiEnvironmentState`,
+`New-AiEnvironmentPlan`, `Test-AiEnvironment` and `Save-AiEnvironmentState`, plus
+the Phase 2 lock pair `Update-AiEnvironmentLock` and `Approve-AiEnvironmentLock`.
+It does not change provider configuration or apply a plan.
 
 ## Architecture
 

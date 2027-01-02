@@ -277,5 +277,5 @@ Python standard library.
 ## References
 
 - `docs/skill-portability-notes.md`
-- `references/`
+- [references/execution-model.md](references/execution-model.md)
 - `tests/`

@@ -58,27 +58,22 @@ if ($state.stderrNoise) {
     Write-FakeStderr 'warning: synthetic stderr noise on a successful call'
 }
 
-if ($state.failure -eq 'marketplace-list-nonzero' -and $key -eq 'plugin marketplace list --json') {
+$query = 'plugin list -m ai-skills --available --json'
+# Codex fails these as a whole when any one configured marketplace points at a
+# missing folder; the query filtered to another marketplace still answers.
+if ($state.failure -eq 'neighbour-broken' -and $key -in @('plugin marketplace list --json', 'plugin list --json')) {
     Save-State
-    Write-FakeStderr 'synthetic marketplace list failure'
+    Write-FakeStderr 'failed to load configured marketplace snapshot(s): remember-dev'
+    exit 1
+}
+if ($state.failure -eq 'plugin-list-nonzero' -and $key -eq $query) {
+    Save-State
+    Write-FakeStderr 'synthetic plugin list failure'
     exit 19
 }
-if ($state.failure -eq 'marketplace-list-invalid-json' -and $key -eq 'plugin marketplace list --json') {
+if ($state.failure -eq 'plugin-list-invalid-json' -and $key -eq $query) {
     Save-State
     Write-Output '{invalid-json'
-    exit 0
-}
-
-if ($key -eq 'plugin marketplace list --json') {
-    $marketplaces = @()
-    if (-not [string]::IsNullOrWhiteSpace([string]$state.marketplaceRoot)) {
-        $marketplaces = @([ordered]@{
-            name = 'ai-skills'
-            root = [string]$state.marketplaceRoot
-        })
-    }
-    Save-State
-    [ordered]@{ marketplaces = $marketplaces } | ConvertTo-Json -Depth 8
     exit 0
 }
 
@@ -94,35 +89,43 @@ if ($cliArgs.Count -eq 5 -and $cliArgs[0] -eq 'plugin' -and $cliArgs[1] -eq 'mar
     exit 0
 }
 
-if ($key -eq 'plugin list --json') {
+if ($key -eq $query) {
+    # An unregistered marketplace lists nothing, installed plugin or not.
     $installed = @()
     $available = @()
-    $inventoryRoot = if ($state.installed -and -not [string]::IsNullOrWhiteSpace([string]$state.installedSourceRoot)) {
-        [string]$state.installedSourceRoot
-    }
-    else {
-        [string]$state.marketplaceRoot
-    }
-    if (-not [string]::IsNullOrWhiteSpace($inventoryRoot)) {
+    if (-not [string]::IsNullOrWhiteSpace([string]$state.marketplaceRoot)) {
+        $inventoryRoot = if ($state.installed) { [string]$state.installedSourceRoot } else { [string]$state.marketplaceRoot }
         $sourcePath = Join-Path $inventoryRoot 'codex-skills\local-hooks\devhome-lifecycle'
         $manifestPath = Join-Path $sourcePath '.codex-plugin\plugin.json'
-        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
-            $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
-            $entry = [ordered]@{
-                pluginId = 'devhome-lifecycle@ai-skills'
-                name = 'devhome-lifecycle'
-                marketplaceName = 'ai-skills'
-                version = if ($state.installed) { [string]$state.installedVersion } else { [string]$manifest.version }
-                installed = [bool]$state.installed
-                enabled = [bool]$state.installed -and [bool]$state.pluginEnabled
-                source = [ordered]@{ source = 'local'; path = $sourcePath }
+        $version = if ($state.installed) {
+            [string]$state.installedVersion
+        }
+        elseif (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            [string](Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json).version
+        }
+        else {
+            '0.0.0'
+        }
+        $entry = [ordered]@{
+            pluginId = 'devhome-lifecycle@ai-skills'
+            name = 'devhome-lifecycle'
+            marketplaceName = 'ai-skills'
+            version = $version
+            installed = [bool]$state.installed
+            enabled = [bool]$state.installed -and [bool]$state.pluginEnabled
+            source = [ordered]@{ source = 'local'; path = $sourcePath }
+        }
+        if ($state.failure -ne 'marketplace-source-missing') {
+            $entry.marketplaceSource = [ordered]@{
+                sourceType = 'local'
+                source = '\\?\' + [string]$state.marketplaceRoot
             }
-            if ($state.installed) {
-                $installed = @($entry)
-            }
-            else {
-                $available = @($entry)
-            }
+        }
+        if ($state.installed) {
+            $installed = @($entry)
+        }
+        else {
+            $available = @($entry)
         }
     }
     Save-State
@@ -212,7 +215,7 @@ foreach (`$index in 1..2) {
 "@ | Set-Content -LiteralPath $twoResultVerifier -Encoding utf8NoBOM
 
             # One real executable for the native-boundary case: cmd.exe only, no
-            # PowerShell engine. It answers the three read-only queries of -Check.
+            # PowerShell engine. It answers the two read-only queries of -Check.
             $nativeCodexCommand = Join-Path $root 'native-codex.cmd'
             $nativeCodexBatch = @'
 @echo off
@@ -221,12 +224,8 @@ if "%~1"=="--version" (
   exit /b 0
 )
 echo warning: synthetic native stderr 1>&2
-if "%~2"=="marketplace" (
-  echo {"marketplaces":[]}
-  exit /b 0
-)
 if "%~2"=="list" (
-  echo {"installed":[]}
+  echo {"installed":[],"available":[]}
   exit /b 0
 )
 echo unsupported native fake command 1>&2
@@ -372,6 +371,31 @@ exit /b 64
         Test-Path -LiteralPath $script:Fake.IdentityMarker | Should -BeFalse
     }
 
+    It 'reports the right status in check mode while another marketplace is broken' {
+        Set-FakeState { param($state) $state.failure = 'neighbour-broken' }
+        (Invoke-TestSynchronizer -Check).Status | Should -BeExactly 'MISSING'
+        $null = Invoke-TestSynchronizer
+
+        $result = Invoke-TestSynchronizer -Check -VerifierPath $script:Fake.BadVerifier
+
+        $result.Status | Should -BeExactly 'CURRENT'
+        $result.PluginInstalled | Should -BeTrue
+    }
+
+    It 'starts the published Codex program by default, not the launcher behind codex' {
+        $savedExecutable = $env:CODEX_EXE
+        try {
+            $env:CODEX_EXE = $script:Fake.CodexCommand
+            $result = & $script:Synchronizer -CodexHome $script:Fake.CodexHome -AllowTestOnlyCodexHomeOverride -Check
+        }
+        finally {
+            $env:CODEX_EXE = $savedExecutable
+        }
+
+        $result.CodexExecutable | Should -BeExactly $script:Fake.CodexCommand
+        $result.Status | Should -BeExactly 'MISSING'
+    }
+
     It 'registers the marketplace, installs the plugin, and proves the closed payload converged' {
         $result = Invoke-TestSynchronizer
         $state = Get-FakeState
@@ -418,7 +442,7 @@ exit /b 64
             Test-Path -LiteralPath $ambientCodexHome | Should -BeFalse
             (Get-Content -LiteralPath $cachedHook -Tail 1) | Should -Not -BeExactly '# stale account cache'
 
-            Set-FakeState { param($state) $state.failure = 'marketplace-list-nonzero' }
+            Set-FakeState { param($state) $state.failure = 'plugin-list-nonzero' }
             { Invoke-TestSynchronizer -Account 'account3' -Check } | Should -Throw '*Codex command failed*'
             $env:CODEX_HOME | Should -BeExactly $ambientCodexHome
         }
@@ -692,7 +716,7 @@ exit /b 64
         Test-Path -LiteralPath $script:Fake.IdentityMarker | Should -BeFalse
     }
 
-    It 'registers a missing marketplace without refreshing a current installed cache' {
+    It 'registers a missing marketplace and adds the plugin Codex no longer lists for it' {
         $null = Invoke-TestSynchronizer
         Set-FakeState {
             param($state)
@@ -704,8 +728,8 @@ exit /b 64
         $result = Invoke-TestSynchronizer
 
         $result.Status | Should -BeExactly 'CURRENT'
-        $result.Action | Should -BeExactly 'REGISTERED'
-        @((Get-FakeState).mutations) | Should -Be @('marketplace-add')
+        $result.Action | Should -BeExactly 'REGISTERED_AND_INSTALLED'
+        @((Get-FakeState).mutations) | Should -Be @('marketplace-add', 'plugin-add')
     }
 
     It 'force refreshes a current installed plugin' {
@@ -725,9 +749,21 @@ exit /b 64
         $null = New-Item -ItemType Directory -Path $otherRoot -Force
         Set-FakeState { param($state) $state.marketplaceRoot = $otherRoot }
 
+        $check = Invoke-TestSynchronizer -Check
+        $check.Status | Should -BeExactly 'CONFLICT'
+        # Codex reports the source with a \\?\ prefix.
+        $check.MarketplaceRoot | Should -BeExactly $otherRoot
         { Invoke-TestSynchronizer } | Should -Throw '*ai-skills*points elsewhere*'
         @((Get-FakeState).mutations) | Should -HaveCount 0
         Test-Path -LiteralPath $script:Fake.IdentityMarker | Should -BeFalse
+    }
+
+    It 'fails clearly when Codex does not name the marketplace source' {
+        $null = Invoke-TestSynchronizer
+        Set-FakeState { param($state) $state.failure = 'marketplace-source-missing' }
+
+        { Invoke-TestSynchronizer -Check } |
+            Should -Throw "*did not name the source of the 'ai-skills' marketplace*"
     }
 
     It 'rejects identity failure before the first Codex mutation' {
@@ -964,12 +1000,12 @@ description: Synthetic cache-only capability used by the convergence test.
         $result.NextStep | Should -BeLike '*disabled*'
     }
 
-    It 'reads the installed record without requesting the available catalog' {
+    It 'asks Codex only about the ai-skills marketplace' {
         $null = Invoke-TestSynchronizer -Check
 
         $calls = @((Get-FakeState).calls)
-        $calls | Should -Contain 'plugin list --json'
-        @($calls | Where-Object { $_ -like '*--available*' }) | Should -HaveCount 0
+        @($calls | Where-Object { $_ -ne '--version' }) |
+            Should -Be @('plugin list -m ai-skills --available --json')
     }
 
     It 'parses Codex JSON when the CLI also writes to stderr' {
@@ -1032,16 +1068,16 @@ description: Synthetic cache-only capability used by the convergence test.
     }
 
     It 'surfaces a nonzero Codex CLI result with command context' {
-        Set-FakeState { param($state) $state.failure = 'marketplace-list-nonzero' }
+        Set-FakeState { param($state) $state.failure = 'plugin-list-nonzero' }
 
         { Invoke-TestSynchronizer -Check } |
-            Should -Throw '*Codex command failed*plugin marketplace list --json*synthetic marketplace list failure*'
+            Should -Throw '*Codex command failed*plugin list -m ai-skills --available --json*synthetic plugin list failure*'
     }
 
     It 'rejects invalid JSON from the Codex CLI with command context' {
-        Set-FakeState { param($state) $state.failure = 'marketplace-list-invalid-json' }
+        Set-FakeState { param($state) $state.failure = 'plugin-list-invalid-json' }
 
         { Invoke-TestSynchronizer -Check } |
-            Should -Throw '*Codex command returned invalid JSON*plugin marketplace list --json*'
+            Should -Throw '*Codex command returned invalid JSON*plugin list -m ai-skills --available --json*'
     }
 }

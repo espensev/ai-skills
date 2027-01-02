@@ -16,8 +16,10 @@ param(
     [Parameter(Mandatory = $false)]
     [switch] $Force,
 
+    # The published Codex program. The DevHome launcher behind a plain 'codex'
+    # selects its own account and would change that one instead of -Account.
     [Parameter(Mandatory = $false)]
-    [string] $CodexCommand = 'codex',
+    [string] $CodexCommand = $($env:CODEX_EXE ?? 'codex'),
 
     [Parameter(Mandatory = $false)]
     [string] $VerifierPath = $(
@@ -516,40 +518,37 @@ function Get-CodexVersion {
     return $result.StandardOutput.Trim()
 }
 
-function Get-MarketplaceRegistration {
-    $result = Invoke-CodexJson -Arguments @('plugin', 'marketplace', 'list', '--json')
-    if ($result.PSObject.Properties.Name -notcontains 'marketplaces') {
-        throw 'Codex marketplace list JSON did not contain a marketplaces collection.'
+function Get-CodexPluginState {
+    # Only this marketplace: 'plugin marketplace list' fails when any configured
+    # marketplace is broken, and an unfiltered 'plugin list' fetches the whole
+    # remote catalog. --available keeps a registered but uninstalled plugin
+    # listed, so one query answers both questions.
+    $result = Invoke-CodexJson -Arguments @('plugin', 'list', '-m', $MarketplaceName, '--available', '--json')
+    foreach ($collection in @('installed', 'available')) {
+        if ($result.PSObject.Properties.Name -notcontains $collection) {
+            throw "Codex plugin list JSON did not contain an $collection collection."
+        }
     }
 
-    $registrations = @($result.marketplaces | Where-Object { $_.name -ceq $MarketplaceName })
-    if ($registrations.Count -gt 1) {
+    # An unregistered marketplace lists nothing; every record names its source.
+    $records = @(@($result.installed) + @($result.available) | Where-Object { $_.marketplaceName -ceq $MarketplaceName })
+    if (@($records | Where-Object { $null -eq $_.marketplaceSource.source }).Count -gt 0) {
+        throw "Codex plugin list JSON did not name the source of the '$MarketplaceName' marketplace."
+    }
+    $roots = @($records | ForEach-Object { [string]$_.marketplaceSource.source } | Sort-Object -Unique)
+    if ($roots.Count -gt 1) {
         throw "Codex reported multiple '$MarketplaceName' marketplace registrations."
-    }
-    if ($registrations.Count -eq 0) {
-        return $null
-    }
-
-    return $registrations[0]
-}
-
-function Get-InstalledPlugin {
-    # No --available: that adds the whole remote catalog (about 1.9 MB on Codex
-    # 0.155.1) to read one installed record.
-    $result = Invoke-CodexJson -Arguments @('plugin', 'list', '--json')
-    if ($result.PSObject.Properties.Name -notcontains 'installed') {
-        throw 'Codex plugin list JSON did not contain an installed collection.'
     }
 
     $installedRecords = @($result.installed | Where-Object { $_.pluginId -ceq $PluginId })
     if ($installedRecords.Count -gt 1) {
         throw "Codex reported multiple installed '$PluginId' plugins."
     }
-    if ($installedRecords.Count -eq 0) {
-        return $null
-    }
 
-    return $installedRecords[0]
+    [pscustomobject]@{
+        Marketplace = if ($roots.Count -eq 1) { [pscustomobject]@{ root = $roots[0] } } else { $null }
+        InstalledPlugin = if ($installedRecords.Count -eq 1) { $installedRecords[0] } else { $null }
+    }
 }
 
 function Get-PayloadDrift {
@@ -599,7 +598,8 @@ function Get-PayloadDrift {
 }
 
 function Get-ConvergenceState {
-    $marketplace = Get-MarketplaceRegistration
+    $codexState = Get-CodexPluginState
+    $marketplace = $codexState.Marketplace
     $installedPlugin = $null
     $drift = [System.Collections.Generic.List[object]]::new()
     $status = 'CURRENT'
@@ -628,7 +628,7 @@ function Get-ConvergenceState {
     }
 
     if ($status -ne 'CONFLICT') {
-        $installedPlugin = Get-InstalledPlugin
+        $installedPlugin = $codexState.InstalledPlugin
         if ($null -eq $installedPlugin) {
             if ($status -eq 'CURRENT') {
                 $status = 'MISSING'
@@ -807,7 +807,7 @@ if ($marketplaceWasMissing) {
     $null = Invoke-CodexJson -Arguments @(
         'plugin', 'marketplace', 'add', $RepoRoot, '--json'
     )
-    $registeredMarketplace = Get-MarketplaceRegistration
+    $registeredMarketplace = (Get-CodexPluginState).Marketplace
     if (
         $null -eq $registeredMarketplace -or
         [string]::IsNullOrWhiteSpace([string]$registeredMarketplace.root) -or

@@ -1,5 +1,9 @@
 # Project Status: Campaign Skills Runtime
 
+> **Snapshot dated 2026-03-14.** This page was last changed on 2026-03-19 and its
+> metrics were not measured again. Later work is in the package's `git log` and
+> the [product cost optimization backlog](product-cost-optimization-backlog.md).
+
 ## Overview
 
 The Campaign Skills Runtime is a high-performance, multi-agent orchestration engine. Recent efforts have focused on **Cost and Performance Optimization**, resulting in significant reductions in analysis latency, token footprint, and verification time.

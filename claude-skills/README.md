@@ -15,8 +15,6 @@ vendor into their own `.claude/skills` runtime tree.
 | [`agent-definitions/`](agent-definitions/README.md) | Claude worker assignments, verdicts and read-only comparison instructions |
 | `analysis-schema.md` | Optional analysis schema reference for `analysis_v2` |
 | `project.toml.template` | Config template rendered into `.claude/skills/project.toml` by `init --force` |
-
-The shared planning contract, v1 plan schema, and planning handoff live in DevHome at `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`.
 | `pyproject.toml` | Local validation and development tooling config |
 | `CLAUDE.md` | Package development conventions |
 | `scripts/task_manager.py` | Backend CLI copied into the target repo `scripts/` directory |
@@ -34,6 +32,8 @@ The shared planning contract, v1 plan schema, and planning handoff live in DevHo
 | `examples/` | Example plan artifacts and bridge scripts |
 | `tests/` | Portability and runtime verification tests |
 | `.github/workflows/validate.yml` | Package validation pipeline |
+
+The shared planning contract, v1 plan schema, and planning handoff live in DevHome at `%MACHINE_CODE_ROOT%DevHome\docs\planning-contract.md`.
 
 ## Skills
 

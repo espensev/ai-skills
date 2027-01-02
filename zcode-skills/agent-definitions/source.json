@@ -1,0 +1,48 @@
+{
+  "schema": "ai-skills/zcode-agents/v1",
+  "description": "ZCode agents generated from claude-skills/agent-definitions. Each entry lists exact text to replace for ZCode (every old text must occur once in the source) and may name the model, thought level and color; otherwise defaults apply. The authored list names ZCode-only workers in this folder that the generator leaves alone.",
+  "defaults": {
+    "model": "account:zai-individual-coding-plan/GLM-5.4",
+    "thoughtLevel": "high"
+  },
+  "agents": {
+    "adversarial-critic": {
+      "replacements": []
+    },
+    "builder": {
+      "replacements": [],
+      "thoughtLevel": "low",
+      "color": "blue"
+    },
+    "qa-engineer": {
+      "replacements": []
+    },
+    "research-scout": {
+      "replacements": [],
+      "model": "account:zai-individual-coding-plan/GLM-5.3-Flash"
+    },
+    "review-specialist": {
+      "replacements": []
+    },
+    "system-fixer": {
+      "replacements": [
+        {
+          "old": "Use for scoped repairs to Claude Code agents, skills, settings, hooks, MCP configuration or links.",
+          "new": "Use for scoped repairs to ZCode agents, skills, settings, hooks, MCP servers or links."
+        },
+        {
+          "old": "- On DevHome use the selected `CLAUDE_CONFIG_DIR` for Claude state. If it is\n  missing or invalid, report the missing selector. Resolve children with\n  `Join-Path` in PowerShell or the language's path API. Check applicable\n  project overrides separately. Inspect only relevant non-secret fields.\n",
+          "new": "- On DevHome the ZCode home is the `state\\zcode` folder below\n  `MACHINE_CODE_ROOT`, and the user profile's `.zcode` links to it. Skills\n  and agents also load from the shared agents root, a workspace and plugins,\n  so find which root holds the copy in use. Resolve children with\n  `Join-Path` in PowerShell or the language's path API. Check applicable\n  project overrides separately. Inspect only relevant non-secret fields.\n"
+        }
+      ]
+    }
+  },
+  "authored": [
+    "code-reviewer",
+    "doc-auditor",
+    "doc-critic",
+    "doc-merger",
+    "doc-pruner",
+    "doc-refiner"
+  ]
+}

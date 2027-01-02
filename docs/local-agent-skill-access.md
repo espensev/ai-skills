@@ -74,6 +74,7 @@ enters it.
 | Part | Base | Homes |
 |---|---|---|
 | Agents | The [Claude definitions](../claude-skills/agent-definitions/README.md) and the [Codex definitions](../codex-skills/agent-definitions/README.md) generated from them | All four Claude homes and all five Codex homes |
+| ZCode agents | The [ZCode definitions](../zcode-skills/agent-definitions/README.md): the same six workers generated for ZCode, plus the document workers and the code reviewer | The ZCode home, `state\zcode` below `MACHINE_CODE_ROOT`; its user-profile `.zcode` is a link to it |
 | Plugins | `whisperstream@whisperstream` | Claude `main`, `alt` and `account3`; all five Codex homes |
 
 Claude `account4` is reserved for Z.AI and takes no plugin from the base.

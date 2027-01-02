@@ -66,6 +66,20 @@ Describe "Sync-ZCodeAgents" -Tag 'ZCodeAgents' {
             ($out -join "`n") | Should -Match 'in-sync'
         }
 
+        It "reports a file that differs only in capitalization as changed" {
+            $source = Join-Path $TestDrive 'case-source'
+            $target = Join-Path $TestDrive 'case-target'
+            New-AgentSource -Root $source
+            & $script:SyncScript -SourceRoot $source -TargetAgentsRoot $target -Apply | Out-Null
+            [System.IO.File]::WriteAllText(
+                (Join-Path $target 'alpha.md'),
+                [System.IO.File]::ReadAllText((Join-Path $source 'alpha.md')).Replace('Read only.', 'READ ONLY.'))
+
+            $out = & $script:SyncScript -SourceRoot $source -TargetAgentsRoot $target 2>&1
+            $LASTEXITCODE | Should -Not -Be 0
+            ($out -join "`n") | Should -Match 'changed: alpha\.md'
+        }
+
         It "lists a worker the source does not hold as unmanaged and stays in sync" {
             $target = Join-Path $TestDrive 'unmanaged-target'
             & $script:SyncScript -TargetAgentsRoot $target -Apply | Out-Null

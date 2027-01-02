@@ -32,7 +32,7 @@
         },
         {
           "old": "- On DevHome use the selected `CLAUDE_CONFIG_DIR` for Claude state. If it is\n  missing or invalid, report the missing selector. Resolve children with\n  `Join-Path` in PowerShell or the language's path API. Check applicable\n  project overrides separately. Inspect only relevant non-secret fields.\n",
-          "new": "- On DevHome the ZCode home is the `state\\zcode` folder below\n  `MACHINE_CODE_ROOT`, and the user profile's `.zcode` links to it. Skills\n  and agents also load from the shared agents root, a workspace and plugins,\n  so find which root holds the copy in use. Resolve children with\n  `Join-Path` in PowerShell or the language's path API. Check applicable\n  project overrides separately. Inspect only relevant non-secret fields.\n"
+          "new": "- On DevHome the ZCode home is the `DevHome\\state\\zcode` folder below\n  `MACHINE_CODE_ROOT`, and the user profile's `.zcode` links to it. Skills\n  and agents also load from the shared agents root, a workspace and plugins,\n  so find which root holds the copy in use. Resolve children with\n  `Join-Path` in PowerShell or the language's path API. Check applicable\n  project overrides separately. Inspect only relevant non-secret fields.\n"
         }
       ]
     }

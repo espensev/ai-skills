@@ -61,7 +61,10 @@ class ZCodeAgents(unittest.TestCase):
                 text = (TARGET / f"{name}.md").read_text(encoding="utf-8")
                 for stale in ("Claude", "CLAUDE_CONFIG_DIR", "sonnet", "opus", "haiku", "chief-operator", "OneDrive", "superpowers:"):
                     self.assertNotIn(stale, text)
-        self.assertIn("MACHINE_CODE_ROOT", (TARGET / "system-fixer.md").read_text(encoding="utf-8"))
+        system_fixer = (TARGET / "system-fixer.md").read_text(encoding="utf-8")
+        self.assertIn("MACHINE_CODE_ROOT", system_fixer)
+        # The home the sync projects into: DevHome\state\zcode below the code root.
+        self.assertIn("`DevHome\\state\\zcode` folder below\n  `MACHINE_CODE_ROOT`", system_fixer)
 
     def test_authored_workers_are_valid_and_disjoint_from_the_generated_set(self):
         self.assertTrue(set(PLAN["authored"]).isdisjoint(PLAN["agents"]))

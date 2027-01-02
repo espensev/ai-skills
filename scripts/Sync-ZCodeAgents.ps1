@@ -12,7 +12,7 @@
     does not hold is listed as unmanaged and left alone. Exits 1 when drifted,
     0 when in sync. -Apply copies every source file over the target and
     removes nothing, so a worker created in the ZCode settings survives. Line
-    endings do not count as a difference.
+    endings do not count as a difference; capitalization does.
 
     Before either mode it refuses: a source file whose frontmatter name is
     not its file name or that has no description, an unsafe worker name, a
@@ -123,7 +123,7 @@ foreach ($file in $sourceFiles) {
         throw "Refusing '$($file.Name)': a worker name is lowercase letters, digits and hyphens"
     }
     $frontmatter = Read-AgentFrontmatter -Path $file.FullName -Label $file.Name
-    if ($frontmatter.Name -ne $expected) {
+    if ($frontmatter.Name -cne $expected) {
         throw "Refusing '$($file.Name)': frontmatter name is '$($frontmatter.Name)'"
     }
     if ([string]::IsNullOrWhiteSpace($frontmatter.Description)) {
@@ -138,7 +138,8 @@ foreach ($file in $sourceFiles) {
     if ($null -eq $projected) {
         $missing += $file.Name
     }
-    elseif ($projected -ne (Get-AgentText -Path $file.FullName)) {
+    # -cne: a model id, a path or a command that differs only in case is a change.
+    elseif ($projected -cne (Get-AgentText -Path $file.FullName)) {
         $changed += $file.Name
     }
 }

@@ -17,7 +17,7 @@ its owner before editing. Report product defects to the lead.
 
 ## Locate the active source
 
-- On DevHome the ZCode home is the `state\zcode` folder below
+- On DevHome the ZCode home is the `DevHome\state\zcode` folder below
   `MACHINE_CODE_ROOT`, and the user profile's `.zcode` links to it. Skills
   and agents also load from the shared agents root, a workspace and plugins,
   so find which root holds the copy in use. Resolve children with
